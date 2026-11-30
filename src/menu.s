@@ -1,0 +1,599 @@
+; Pantalla de título y mapa del mundo (fase 7a). Tiles de MENU.CHR y
+; pantallas TITULO.PAN y MAPA.PAN (tools/menu.py; formato allí): se dibujan
+; enteras con la pantalla recién borrada (vid_init), sin esperar al VBLANK.
+; Lo que cambia después (cursor, nombre del nivel) va por la cola de vídeo.
+.include "hardware.s"
+.include "gfx.inc"
+.include "nivel.inc"
+.include "menu.inc"
+.import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara, vid_anim
+.import spr_x, spr_xh, spr_y, spr_t, spr_f
+.import carga_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
+.importzp v_lo, v_hi, joy_new, anim_base, niv_num
+.export titulo, mapa, historia
+.exportzp progreso, p_visto
+
+COL_CURSOR = 12
+
+.zeropage
+progreso: .res 1            ; niveles del mundo superados (abre el siguiente)
+p_visto: .res 1             ; tramos del camino ya dibujados (los nuevos se animan)
+m_n:    .res 1
+m_i:    .res 1
+m_t:    .res 1
+m_modo: .res 1              ; tramo: bit 7 = animado
+m_hay:  .res 1              ; 1 = hay partida guardada
+m_chr:  .res 1              ; tiles de la pantalla (0 menú, n historia)
+m_sel:  .res 1              ; opción o nodo elegido
+m_p:    .res 2              ; puntero a los tiles de la pantalla
+m_q:    .res 2              ; y a sus paletas
+m_pb:   .res 1
+m_f:    .res 1
+m_c:    .res 1
+m_x:    .res 1
+m_y:    .res 1
+.code
+
+; Título: devuelve A = 0 (nueva partida), 1 (continuar: la partida guardada
+; queda en sav) o 2 (volver al monitor). CONTINUAR sólo si hay partida.
+.proc titulo
+    lda #<n_titulo
+    ldx #>n_titulo
+    ldy #0
+    jsr pantalla
+    ldx #64                 ; Yara junto al menú
+    ldy #120
+    jsr yara_en
+    lda #0
+    sta m_sel
+    jsr sav_lee
+    lda #0
+    bcs @sin
+    jsr pon_continuar
+    lda #1
+@sin:
+    sta m_hay
+    jsr cursor
+@bucle:
+    jsr frame
+    lda joy_new
+    and #J_UP|J_DOWN
+    beq @fire
+    lda #' '                ; borra el cursor y lo mueve
+    jsr cursor_a
+    lda joy_new
+    and #J_DOWN
+    beq @sube
+    inc m_sel               ; abajo: 0 -> 1 -> 2 -> 0 (sin el 1 si no hay)
+    lda m_sel
+    cmp #3
+    bcc @salta
+    lda #0
+    sta m_sel
+    beq @salta
+@sube:
+    dec m_sel               ; arriba: al revés
+    bpl @salta1
+    lda #2
+    sta m_sel
+@salta1:
+    lda m_sel
+    cmp #1
+    bne @movido
+    lda m_hay
+    bne @movido
+    dec m_sel               ; (sin partida: de 1 a 0)
+    beq @movido
+@salta:
+    lda m_sel
+    cmp #1
+    bne @movido
+    lda m_hay
+    bne @movido
+    inc m_sel               ; (sin partida: de 1 a 2)
+@movido:
+    jsr cursor
+    lda #FX_JADE
+    jsr snd_play
+@fire:
+    lda joy_new
+    and #J_FIRE
+    beq @bucle
+    lda m_sel
+    rts
+.endproc
+
+; Mapa del mundo 1: Yara elige entre los niveles abiertos (los superados y el
+; siguiente). Devuelve el elegido en niv_num.
+.proc mapa
+    lda #<n_mapa
+    ldx #>n_mapa
+    ldy #0
+    jsr pantalla
+    ldx #N_NODOS - 1        ; nodos: superado, abierto o cerrado
+@n: stx m_sel
+    lda #TM_NODO_CERRADO
+    cpx progreso
+    bcc @hecho
+    bne @pon
+    cpx #N_NIV_W1           ; (el siguiente, si existe)
+    bcs @pon
+    lda #TM_NODO_ABIERTO
+    bne @pon
+@hecho:
+    lda #TM_NODO_HECHO
+@pon:
+    jsr nodo
+    ldx m_sel
+    dex
+    bpl @n
+    jsr anim_carga          ; el río fluye (la animación viene tras MAPA.PAN)
+    ldx #0                  ; los tramos del camino ya vistos
+@t: cpx p_visto
+    bcs @nuevos
+    cpx #N_NIV_W1 - 1
+    bcs @nuevos
+    stx m_t
+    clc
+    jsr tramo
+    ldx m_t
+    inx
+    bne @t
+@nuevos:
+    lda p_visto             ; Yara donde estaba
+    jsr a_sel
+    jsr elige
+@tn:
+    lda p_visto             ; los tramos nuevos se dibujan paso a paso
+    cmp progreso
+    bcs @listo
+    cmp #N_NIV_W1 - 1       ; (sólo hacia niveles que existen; el último
+    bcs @listo              ; es el campamento del Cazador, el 1-5)
+    tax
+    sec
+    jsr tramo
+    inc p_visto
+    bne @tn
+@listo:
+    lda progreso            ; y salta al último abierto
+    jsr a_sel
+    jsr elige
+@bucle:
+    jsr frame
+    lda joy_new
+    and #J_RIGHT|J_UP
+    beq @izq
+    lda m_sel               ; al siguiente, si está abierto
+    cmp progreso
+    bcs @fire
+    cmp #N_NIV_W1 - 1
+    bcs @fire
+    inc m_sel
+    bne @mueve
+@izq:
+    lda joy_new
+    and #J_LEFT|J_DOWN
+    beq @fire
+    lda m_sel
+    beq @fire
+    dec m_sel
+@mueve:
+    jsr elige
+    lda #FX_SALTO
+    jsr snd_play
+@fire:
+    lda joy_new
+    and #J_FIRE
+    beq @bucle
+    ldx m_sel
+    inx
+    stx niv_num
+    rts
+.endproc
+
+; La historia del comienzo (partida nueva): N_PAGINAS páginas, cada una con
+; sus tiles (Hn.CHR) y su pantalla (Hn.PAN); FIRE pasa de página.
+.proc historia
+    lda #1
+    sta m_sel
+@pag:
+    lda m_sel
+    ora #'0'                ; (en RAM: se cambia el dígito)
+    sta n_hpan+1
+    lda #<n_hpan
+    ldx #>n_hpan
+    ldy m_sel
+    jsr pantalla
+    ldx m_sel
+    lda hist_anim-1,x       ; sus tiles animados (las llamas): tras la pantalla
+    beq @yara
+    jsr anim_carga
+@yara:
+    ldx m_sel
+    lda hist_yara_x-1,x     ; y Yara, si sale
+    beq @espera
+    ldy hist_yara_y-1,x
+    tax
+    jsr yara_en
+@espera:
+    jsr frame
+    lda joy_new
+    and #J_FIRE
+    beq @espera
+    inc m_sel
+    lda m_sel
+    cmp #N_PAGINAS + 1
+    bcc @pag
+    rts
+.endproc
+
+; Los tiles animados que vienen tras la pantalla cargada (CARGA + 1500).
+.proc anim_carga
+    lda #<(CARGA + 1500)
+    ldx #>(CARGA + 1500)
+    ldy #0
+    jmp vid_anim
+.endproc
+
+; m_sel = A, pero no más allá del último nivel del mundo.
+.proc a_sel
+    cmp #N_NIV_W1
+    bcc @s
+    lda #N_NIV_W1 - 1
+@s: sta m_sel
+    rts
+.endproc
+
+; Tramo X del camino (tools/menu.py): con C = 0, de golpe (pantalla recién
+; dibujada); con C = 1, celda a celda por la cola, con un chasquido cada una.
+.proc tramo
+    ror m_modo              ; (bit 7 = C; m_t es el contador de quien llama)
+    lda tramo_ini+1,x
+    sta m_n
+    lda tramo_ini,x
+@c: cmp m_n
+    bcs @fin
+    sta m_i
+    tay
+    ldx tramo_celdas,y      ; fila, columna, tile
+    lda tramo_celdas+1,y
+    jsr dir_v
+    ldy m_i
+    lda tramo_celdas+2,y
+    bit m_modo
+    bmi @cola
+    jsr vid_celda
+    lda v_hi
+    ora #AREA_ATTR
+    sta v_hi
+    lda #PAL_TEXTO
+    jsr vid_celda
+    jmp @sig
+@cola:
+    jsr vq_put
+    jsr attr_texto
+    lda #FX_JADE
+    jsr snd_play
+    ldx #4
+@e: txa
+    pha
+    jsr frame
+    pla
+    tax
+    dex
+    bne @e
+@sig:
+    lda m_i
+    clc
+    adc #3
+    bne @c
+@fin:
+    rts
+.endproc
+
+; Pantalla nueva: borra la VRAM, carga los tiles (Y = 0: MENU.CHR; n: los
+; de la página n de la historia) y la pantalla A/X, y la dibuja.
+.proc pantalla
+    sty m_chr
+    pha
+    txa
+    pha
+    jsr vid_init
+    jsr anim_init
+    lda #PISTA_SELVA
+    jsr snd_pista
+    pla
+    tax
+    pla
+    ldy m_chr
+    jsr carga_menu
+    lda #<CARGA             ; tiles en CARGA, paletas en CARGA + 1200
+    sta m_p
+    lda #>CARGA
+    sta m_p+1
+    lda #<(CARGA + 1200)
+    sta m_q
+    lda #>(CARGA + 1200)
+    sta m_q+1
+    lda #0
+    sta m_f
+@fila:
+    lda #0
+    sta m_c
+@celda:
+    lda m_f                 ; v = fila * 64 + columna
+    and #3
+    lsr
+    ror
+    ror
+    ora m_c
+    sta v_lo
+    lda m_f
+    lsr
+    lsr
+    sta v_hi
+    ldy #0
+    lda (m_p),y
+    jsr vid_celda
+    lda m_c                 ; cada 4 celdas, otro byte de paletas
+    and #3
+    bne @pal
+    lda (m_q),y
+    sta m_pb
+    inc m_q
+    bne @pal
+    inc m_q+1
+@pal:
+    lda v_hi
+    ora #AREA_ATTR
+    sta v_hi
+    lda m_pb
+    and #3
+    jsr vid_celda
+    lsr m_pb
+    lsr m_pb
+    inc m_p
+    bne @sig
+    inc m_p+1
+@sig:
+    inc m_c
+    lda m_c
+    cmp #40
+    bne @celda
+    inc m_f
+    lda m_f
+    cmp #30
+    bne @fila
+    rts
+.endproc
+
+; Un frame: OAM, VBLANK, sonido y mandos.
+.proc frame
+    jsr spr_prepara
+    jsr vid_frame
+    jsr vid_flush
+    jsr snd_frame
+    jmp input_read
+.endproc
+
+; «CONTINUAR» en la fila del medio (directo: la pantalla está recién hecha).
+.proc pon_continuar
+    ldx #FILA_MENU + 2
+    lda #14
+    jsr dir_v
+    ldy #0
+@c: lda txt_cont,y
+    beq @fin
+    jsr vid_celda
+    lda v_hi
+    pha
+    ora #AREA_ATTR
+    sta v_hi
+    lda #PAL_TEXTO
+    jsr vid_celda
+    pla
+    sta v_hi
+    inc v_lo
+    iny
+    bne @c
+@fin:
+    rts
+.endproc
+
+; Cursor «>» en la opción m_sel (filas FILA_MENU, + 2 y + 4).
+.proc cursor
+    lda #'>'
+.endproc                    ; (sigue)
+.proc cursor_a
+    pha
+    lda m_sel
+    asl
+    adc #FILA_MENU
+    tax
+    lda #COL_CURSOR
+    jsr dir_v
+    pla
+    jsr vq_put
+    jmp attr_texto
+.endproc
+
+; v_lo/v_hi de la celda (fila X, columna A).
+.proc dir_v
+    sta v_lo
+    txa
+    and #3
+    lsr
+    ror
+    ror
+    ora v_lo
+    sta v_lo
+    txa
+    lsr
+    lsr
+    sta v_hi
+    rts
+.endproc
+
+; Paleta del texto en la celda v (por la cola).
+.proc attr_texto
+    lda v_hi
+    pha
+    ora #AREA_ATTR
+    sta v_hi
+    lda #PAL_TEXTO
+    jsr vq_put
+    pla
+    sta v_hi
+    rts
+.endproc
+
+; Nodo m_sel con los 4 tiles desde A (ya hay pantalla: directo a la VRAM).
+.proc nodo
+    sta m_x
+    ldx m_sel
+    lda nodos_col,x
+    sta m_c
+    lda nodos_fila,x
+    tax
+    lda m_c
+    jsr dir_v
+    lda m_x
+    jsr vid_celda
+    inc v_lo
+    lda m_x
+    clc
+    adc #1
+    jsr vid_celda
+    lda v_lo                ; fila siguiente: +64 - 1
+    clc
+    adc #63
+    sta v_lo
+    bcc @b
+    inc v_hi
+@b: lda m_x
+    clc
+    adc #2
+    jsr vid_celda
+    inc v_lo
+    lda m_x
+    clc
+    adc #3
+    jmp vid_celda
+.endproc
+
+; Yara sobre el nodo m_sel y su nombre abajo («1-n  NOMBRE»).
+.proc elige
+    ldx m_sel
+    lda nodos_col,x         ; x = col * 8, y = (fila + 1) * 8 - 16
+    asl
+    asl
+    asl
+    pha
+    lda nodos_fila,x
+    asl
+    asl
+    asl
+    sec
+    sbc #8
+    tay
+    pla
+    tax
+    jsr yara_en
+    ldx #27                 ; nombre: fila 27, columnas 2-23
+    lda #2
+    jsr dir_v
+    lda #'1'
+    jsr letra
+    lda #'-'
+    jsr letra
+    lda m_sel
+    clc
+    adc #'1'
+    jsr letra
+    lda #' '
+    jsr letra
+    lda #' '
+    jsr letra
+    ldx m_sel
+    lda nombres_lo,x
+    sta m_p
+    lda nombres_hi,x
+    sta m_p+1
+    ldy #0
+    sty m_c
+@c: ldy m_c
+    lda (m_p),y
+    beq @blanco
+    jsr letra
+    inc m_c
+    bne @c
+@blanco:                    ; rellena hasta la columna 23 (borra el anterior)
+    lda v_lo
+    and #63
+    cmp #24
+    bcs @fin
+    lda #' '
+    jsr letra
+    jmp @blanco
+@fin:
+    rts
+.endproc
+
+; Encola la letra A en v con la paleta del texto y avanza una columna.
+.proc letra
+    jsr vq_put
+    jsr attr_texto
+    inc v_lo
+    rts
+.endproc
+
+; Yara de pie (frame de reposo con la lanza) en x = X, y = Y (sprites 0-7).
+.proc yara_en
+    stx m_x
+    sty m_y
+    lda #F_QUIETA1_L
+    jsr anim_pon
+    ldx #0
+@s: txa
+    and #1
+    asl
+    asl
+    asl
+    adc m_x
+    sta spr_x,x
+    lda #0
+    sta spr_xh,x
+    sta spr_f,x
+    txa
+    lsr
+    asl
+    asl
+    asl
+    adc m_y
+    sta spr_y,x
+    txa
+    clc
+    adc anim_base
+    sta spr_t,x
+    inx
+    cpx #8
+    bne @s
+    rts
+.endproc
+
+.rodata
+n_titulo: .byte "TITULO.PAN", 0
+txt_cont: .byte "CONTINUAR", 0
+n_mapa:   .byte "MAPA.PAN", 0
+n_hpan:   .byte "H?.PAN", 0
+.include "historia.inc"     ; N_PAGINAS, anim_h1 (las llamas), Yara
+nodos_fila: NODOS_FILA
+nodos_col:  NODOS_COL
+nom1: NOMBRE_1
+nom2: NOMBRE_2
+nom3: NOMBRE_3
+nom4: NOMBRE_4
+nom5: NOMBRE_5
+nombres_lo: .lobytes nom1, nom2, nom3, nom4, nom5
+nombres_hi: .hibytes nom1, nom2, nom3, nom4, nom5
+.include "menu_anim.inc"    ; los tramos del camino

@@ -1,0 +1,299 @@
+; Obsidiana - arranque, título -> mapa -> nivel (fase 7a) y bucle de frame.
+; Las variantes de prueba (NIVEL_FIJO) van directas a su nivel.
+.include "hardware.s"
+.include "gfx.inc"
+.import vid_init, vid_frame, vid_flush, spr_prepara, vid_celda, vid_anim, anim_liana
+.import spr_x, spr_xh, spr_y, spr_t, spr_f
+.import input_init, input_read
+.import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
+.import act_init, act_reinicia, act_frame, act_dibuja
+.import obj_init, obj_nivel, obj_frame
+.import carga_yara, carga_juego, titulo, mapa, historia, sav_guarda, sav
+.import sal_init, sal_frame
+.import hud_init, hud_frame, pon_celda
+.import snd_init, snd_frame, snd_play, snd_pista
+.import niv_carga, cam_init, cam_sigue
+.importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
+.importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade
+.exportzp us_cpu_max, us_vbl_max, frames
+.zeropage
+frames:     .res 2
+us_ini:     .res 2          ; µs al empezar el VBLANK
+us_cpu:     .res 2          ; µs usados en el último frame (VBLANK + lógica)
+us_cpu_max: .res 2
+us_vbl:     .res 2          ; µs del volcado en el VBLANK
+us_vbl_max: .res 2
+t0:         .res 1
+no_cuenta:  .res 1          ; 1 = este frame no cuenta para el máximo
+.code
+reset:
+    sei
+    cld
+    ldx #$FF
+    txs
+    lda #$A5                ; ¿llega la RAM hasta $7FFF? (hardware de 32 KB)
+    sta $7FFF
+    cmp $7FFF
+    bne sin_ram
+    lda #$5A
+    sta $7FFF
+    cmp $7FFF
+    beq con_ram
+sin_ram:
+    jsr vid_init
+    ldx #0
+@a: lda txt_ram,x
+    beq parado
+    stx t0
+    lda #10
+    sta c_fila
+    txa
+    clc
+    adc #9
+    sta c_col
+    lda #PAL_TEXTO
+    sta c_pal
+    lda txt_ram,x
+    jsr pon_celda
+    ldx t0
+    inx
+    bne @a
+parado:
+    jmp parado
+
+con_ram:
+    jsr vid_init
+    jsr snd_init
+    jsr input_init
+    jsr carga_yara          ; la caché de Yara, para todo el juego
+    lda #0
+    sta frames
+    sta frames+1
+.ifdef DEPURA
+    jsr borra_max
+.endif
+.ifdef NIVEL_FIJO
+    ; Variantes de prueba: directas al nivel. Superado, otra vez con las
+    ; mismas vidas y jade; fin de partida, partida nueva.
+    lda #1
+    sta niv_num
+@nueva_p:
+    jsr partida_nueva
+@prueba:
+    jsr jugar
+    bcs @prueba
+    bcc @nueva_p
+.else
+@titulo:
+    jsr titulo              ; A = 0 nueva partida, 1 continuar, 2 al monitor
+    beq @nueva
+    cmp #1
+    beq @continua
+    lda #1                  ; sin BOOT.INI
+    sta SYSFLAGS
+    jmp (RESET_VEC)
+@continua:
+    jsr partida_nueva       ; la guardada (sav, leída en el título)
+    lda sav+3
+    sta progreso
+    sta p_visto             ; (su camino, ya dibujado)
+    lda sav+4
+    sta y_vidas
+    lda sav+5
+    sta o_jade
+    jmp @mapa
+@nueva:
+    jsr historia            ; la historia del comienzo
+    jsr partida_nueva
+    lda #0
+    sta progreso
+    sta p_visto
+@mapa:
+    jsr mapa                ; niv_num = el elegido
+    jsr jugar
+    bcc @titulo             ; fin de partida
+    lda niv_num             ; superado: abre el siguiente
+    cmp progreso
+    bcc @guarda
+    sta progreso
+@guarda:
+    jsr sav_guarda          ; y se guarda la partida
+    jmp @mapa
+.endif
+
+; Partida nueva: sin jade ni sellos, vidas a tope.
+.proc partida_nueva
+    jsr obj_init
+    jmp jug_partida
+.endproc
+
+; Juega el nivel niv_num: lo carga de la SD y vuelve con C = 1 si Yara sale
+; por el pórtico o C = 0 si se acaba la partida.
+.proc jugar
+    jsr vid_init
+    jsr carga_juego         ; «SELVA 1-n / CARGANDO», W1.CHR y el nivel
+    lda #<anim_liana        ; las lianas se mecen
+    ldx #>anim_liana
+    ldy #0
+    jsr vid_anim
+    lda CARGA+1             ; versión 3 o 4: con dos tiles animados tras el
+    cmp #3                  ; nivel en CARGA (las llamas de la aldea del 1-1;
+    bcc @sin_llamas         ; el agua y los troncos del río del 1-4)
+    lda #<(CARGA + $C00)
+    ldx #>(CARGA + $C00)
+    ldy #1
+    jsr vid_anim
+    lda #<(CARGA + $D00)
+    ldx #>(CARGA + $D00)
+    ldy #2
+    jsr vid_anim
+@sin_llamas:
+    lda #PISTA_SELVA
+    jsr snd_pista
+    jsr niv_carga
+    jsr hud_init
+    lda #0
+    sta no_cuenta
+    jsr anim_init
+    jsr act_init
+    jsr obj_nivel
+    jsr sal_init
+    jsr jug_nivel
+    lda y_wx
+    ldx y_wx+1
+    jsr cam_init
+    jsr jug_dibuja
+    jsr spr_prepara
+    ; (sigue en el bucle)
+.endproc
+
+bucle:
+    jsr vid_frame
+.ifdef DEPURA                   ; medición de tiempos: sólo en las pruebas
+    jsr lee_us
+    stx us_ini
+    sta us_ini+1
+.endif
+    jsr vid_flush
+.ifdef DEPURA
+    jsr lee_us              ; tiempo del volcado
+    jsr resta_ini
+    stx us_vbl
+    sta us_vbl+1
+    ldx #us_vbl-us_cpu      ; actualizar máximo
+    jsr maximo
+.endif
+    jsr snd_frame
+    inc frames
+    bne @lee
+    inc frames+1
+@lee:
+    jsr input_read
+    lda joy                 ; A + B a la vez: volver al monitor
+    and #J_PAUSE|J_BOT_A
+    cmp #J_PAUSE|J_BOT_A
+    bne @sigue
+    lda #1                  ; sin BOOT.INI
+    sta SYSFLAGS
+    jmp (RESET_VEC)
+@sigue:
+    lda n_fin               ; fin del nivel en curso: todo quieto
+    bne @fin_nivel
+    jsr jug_frame
+    jsr obj_frame
+    jsr act_frame
+    lda y_reaparece         ; perdió una vida (1) o la partida (2)
+    beq @camara
+    cmp #2
+    bne @vida
+    lda #FX_FIN             ; fin de partida
+    jsr snd_play
+    clc
+    rts
+@fin_nivel:
+    jsr sal_frame           ; Z = 1: se acabó la secuencia
+    bne @camara
+    sec                     ; nivel superado
+    rts
+@vida:
+    lda #0
+@reinicia:
+    jsr act_reinicia
+    lda #0
+    sta y_reaparece
+@camara:
+    lda y_wx
+    ldx y_wx+1
+    jsr cam_sigue
+    jsr jug_dibuja
+    jsr act_dibuja
+    jsr hud_frame
+    jsr spr_prepara
+.ifdef DEPURA
+    jsr lee_us              ; tiempo total del frame
+    jsr resta_ini
+    stx us_cpu
+    sta us_cpu+1
+    lda no_cuenta           ; recarga del nivel (fin de partida)
+    bne @no_max
+    lda cam_cols            ; un salto de cámara (reaparecer) redibuja toda la
+    cmp #3                  ; ventana: ese frame no cuenta para el máximo
+    bcs @no_max
+    ldx #0
+    jsr maximo
+@no_max:
+.endif
+    lda #0
+    sta no_cuenta
+    jmp bucle
+
+.ifdef DEPURA
+
+; Lee los µs del timer (latch): X = bajo, A = alto.
+.proc lee_us
+    lda #$02
+    sta TIM_LATCH
+    ldx TIM_USEC0
+    lda TIM_USEC1
+    rts
+.endproc
+
+; X/A -= us_ini.
+.proc resta_ini
+    sta t0
+    txa
+    sec
+    sbc us_ini
+    tax
+    lda t0
+    sbc us_ini+1
+    rts
+.endproc
+
+; X = 0 (us_cpu) o us_vbl-us_cpu: si el valor supera su máximo, lo copia.
+.proc maximo
+    lda us_cpu_max,x        ; us_*_max va 2 bytes detrás de us_*
+    cmp us_cpu,x
+    lda us_cpu_max+1,x
+    sbc us_cpu+1,x
+    bcs @no
+    lda us_cpu,x
+    sta us_cpu_max,x
+    lda us_cpu+1,x
+    sta us_cpu_max+1,x
+@no:
+    rts
+.endproc
+
+.proc borra_max
+    lda #0
+    sta us_cpu_max
+    sta us_cpu_max+1
+    sta us_vbl_max
+    sta us_vbl_max+1
+    rts
+.endproc
+.endif
+
+.rodata
+txt_ram: .byte "NECESITA 32 KB DE RAM",0

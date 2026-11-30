@@ -1,0 +1,7 @@
+# Lo que se regenera con make (binarios, datos de la SD, includes generados)
+build/
+output/
+
+# Python
+__pycache__/
+*.pyc

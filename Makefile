@@ -1,0 +1,143 @@
+CC65_HOME ?= D:/cc65
+CA65 = $(CC65_HOME)/bin/ca65.exe
+LD65 = $(CC65_HOME)/bin/ld65.exe
+
+# Variantes de prueba:
+#   FANTASMA=1      Yara atraviesa paredes, no cae y no baja de 1 corazón
+#   SIN_ENEMIGOS=1  el nivel sin enemigos (pruebas de movimiento de Yara)
+#   PRUEBA=1        el juego normal, pero con el nivel de prueba
+#   REAL=1          con otra variante: el juego de verdad, con título y mapa
+#                   (probar_menu.py, probar_rio.py; o para probarlo a mano)
+#   PUERTAS=1       nivel corto de sellos y puertas (tools/probar_puertas.py)
+# Todas las variantes usan niveles/prueba.txt (posiciones fijas que conocen
+# tools/probar_*.py); el juego normal, niveles/w1l1.txt.
+V =
+DEF =
+ifeq ($(REAL),1)
+V := $(V)real
+DEF += -D REAL=1
+endif
+ifeq ($(PUERTAS),1)
+V := $(V)puertas
+DEF += -D PUERTAS=1
+endif
+ifeq ($(PRUEBA),1)
+V := $(V)prueba
+DEF += -D PRUEBA=1
+endif
+ifeq ($(FANTASMA),1)
+V := $(V)fantasma
+DEF += -D FANTASMA=1
+endif
+ifeq ($(SIN_ENEMIGOS),1)
+V := $(V)sinenemigos
+DEF += -D SIN_ENEMIGOS=1
+endif
+B = build$(if $(V),/$(V))
+O = output$(if $(V),/$(V))
+G = build
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu
+OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
+BIN  = $(O)/obsidian.bin
+
+# output/sd: lo que va a la carpeta del juego en la SD de la placa (el juego
+# normal; las variantes de prueba no se copian ahí).
+all: $(BIN)
+	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
+	@ls -l $(BIN)
+
+# Yara: piernas por esqueleto -> frames compuestos -> caché de patrones.
+$(G)/piernas.txt: tools/piernas.py
+	@mkdir -p $(G)
+	python tools/piernas.py $@
+
+YARA_SRC = gfx/animaciones.txt+$(G)/piernas.txt+gfx/yara_partes.txt
+$(G)/yara.txt $(G)/yara_lanza.inc: gfx/animaciones.txt gfx/yara_partes.txt gfx/yara_frames.txt $(G)/piernas.txt tools/yara_ani.py tools/animar.py
+	python tools/yara_ani.py $(YARA_SRC) gfx/yara_frames.txt $@ output/yara_frames.png
+
+# Enemigos: piezas -> patrones fijos de la VRAM (18-63) y tabla de frames.
+# El soldado y el arquero (rediseño del 2026-11-30): tools/soldado.py, con
+# piernas del esqueleto.
+$(G)/soldado.txt $(G)/soldado_frames.txt: tools/soldado.py tools/piernas.py tools/animar.py $(G)/piernas.txt
+	python tools/soldado.py $(G)/soldado.txt $(G)/soldado_frames.txt
+
+$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos.txt gfx/enemigos_frames.txt $(G)/piernas.txt $(G)/soldado.txt $(G)/soldado_frames.txt tools/enemigos.py tools/animar.py
+	python tools/enemigos.py gfx/enemigos.txt+$(G)/piernas.txt+$(G)/soldado.txt gfx/enemigos_frames.txt+$(G)/soldado_frames.txt $(G)/enemigos.txt output/enemigos.png
+
+# Efectos de golpe: patrones de sprite 64+ (en W1.CHR) y sus frames.
+$(G)/efectos.txt $(G)/efectos.inc: tools/efectos.py $(G)/enemigos.inc $(G)/cazador.inc
+	python tools/efectos.py $(G)/efectos.txt $(G)/efectos.inc
+
+$(G)/gfx.inc: gfx/tiles.txt $(G)/yara.txt $(G)/enemigos.txt $(G)/efectos.txt gfx/paletas.txt tools/gfx.py
+	@mkdir -p $(G) output
+	python tools/gfx.py gfx/tiles.txt+$(G)/yara.txt+$(G)/enemigos.txt+$(G)/efectos.txt gfx/paletas.txt $@ output/vista.png
+
+# La aldea del 1-1: sus tiles (W1L1.CHR, encima de W1.CHR) y sus metatiles.
+$(G)/aldea.json: tools/aldea.py gfx/paletas.txt
+	python tools/aldea.py $@
+output/sd/W1L1.CHR: $(G)/aldea.json $(G)/gfx.inc tools/chr_nivel.py
+	python tools/chr_nivel.py output/sd/W1.CHR $(G)/aldea.json $@
+
+# El río del 1-4: agua, puente y troncos (W1L4.CHR, con la paleta f3 azul).
+$(G)/rio.json: tools/rio.py tools/aldea.py
+	python tools/rio.py $@
+output/sd/W1L4.CHR: $(G)/rio.json $(G)/gfx.inc tools/chr_nivel.py
+	python tools/chr_nivel.py output/sd/W1.CHR $(G)/rio.json $@
+
+# El campamento del Cazador (1-5): sus tiles y metatiles, y los patrones y
+# frames del jefe (W1L5.CHR, build/cazador.inc).
+$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc gfx/tiles.txt gfx/metatiles.txt
+	python tools/campamento.py $(G)/campamento.json $(G)/cazador.inc
+output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
+	python tools/chr_nivel.py output/sd/W1.CHR $(G)/campamento.json $@
+
+NIVELES = $(sort $(wildcard niveles/w1l*.txt)) niveles/prueba.txt niveles/puertas.txt
+$(G)/nivel.inc: gfx/metatiles.txt $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/rio.json $(G)/campamento.json tools/nivel.py tools/tiles_anim.py
+	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
+
+$(G)/liana.inc: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
+	python tools/liana.py gfx/tiles.txt $@
+
+$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py tools/gfx.py tools/tiles_anim.py
+	python tools/menu.py $@
+
+$(G)/historia.inc: tools/historia.py tools/menu.py tools/gfx.py tools/tiles_anim.py $(G)/yara.txt
+	python tools/historia.py $@
+
+$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/liana.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
+	@mkdir -p $(B) $(O)
+	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
+
+# main.o va primero: el monitor entra por $0800.
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR
+	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
+
+prueba: $(BIN)
+	$(MAKE) PRUEBA=1
+	$(MAKE) FANTASMA=1
+	$(MAKE) SIN_ENEMIGOS=1
+	$(MAKE) PUERTAS=1
+	$(MAKE) FANTASMA=1 REAL=1
+	$(MAKE) SIN_ENEMIGOS=1 REAL=1
+	python tools/probar_motor.py $(O)/prueba
+	python tools/probar_nivel.py $(O)/fantasma
+	python tools/probar_yara.py $(O)/sinenemigos
+	python tools/probar_enemigos.py $(O)
+	python tools/probar_objetos.py $(O)
+	python tools/probar_sonido.py $(O)
+	python tools/probar_salida.py $(O)
+	python tools/probar_niveles.py $(O)
+	python tools/probar_carga.py $(O)
+	python tools/probar_puertas.py $(O)/puertas
+	python tools/probar_menu.py $(O)
+	python tools/probar_rio.py $(O)
+	python tools/probar_pozo.py $(O)
+	python tools/probar_jefe.py $(O)
+
+# Galería de los personajes (hojas PNG y GIF) en graficos/personajes.
+galeria: $(G)/yara.txt $(G)/enemigos.txt
+	python tools/galeria.py graficos/personajes
+
+clean:
+	rm -rf $(B) $(O)
+.PHONY: all clean prueba galeria

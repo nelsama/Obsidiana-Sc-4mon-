@@ -1,0 +1,1600 @@
+; Yara: física, colisión con los metatiles, estados y lanza.
+;
+; Coordenadas del mundo: X en píxeles (0 .. niv_px-16) con 8 bits de
+; fracción; Y en píxeles desde la fila 0 de metatiles (pantalla = Y + 24).
+; Velocidades en 8.8 con signo. Caja de colisión: x+3 .. x+12, y+2 .. y+31
+; (rodando, desde y+16). Los pies están en y+32.
+;
+; Controles (PLAN.md §8, en prueba): izq./der. = correr, ARRIBA = saltar (o
+; agarrarse a una liana), FIRE = golpe, ABAJO + FIRE = lanzar o recuperar
+; la lanza, pulsador A o ABAJO corriendo = rodar.
+.include "hardware.s"
+.include "gfx.inc"
+.include "yara_lanza.inc"
+.import niv_mt, anim_pon, anim_dir, snd_play
+.import spr_x, spr_xh, spr_y, spr_t, spr_f
+.importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p
+.export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
+.exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
+.exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
+.exportzp y_prio, y_hunde
+
+; --- Estados ---
+E_NORMAL = 0                ; de pie, corriendo, saltando o cayendo
+E_TREPA  = 1
+E_GOLPE  = 2
+E_LANZA  = 3
+E_RUEDA  = 4
+E_MUERE  = 5
+VIDA_MAX = 4                ; corazones
+VIDAS_INI = 3
+T_INVULNERABLE = 90         ; frames tras un golpe
+T_MUERTE = 110             ; frames: tambaleo, de rodillas y en el suelo
+T_HERIDA = 24              ; frames con el dibujo de herida tras un golpe
+; --- Física (8.8) ---
+ACC     = $0030             ; aceleración al correr
+FRENO   = $0040             ; frenada sin pulsar
+VMAX    = $01C0             ; 1,75 px/frame
+GRAV    = $004C             ; 0,3 px/frame²
+VCAIDA  = $0400             ; 4 px/frame
+VSALTO  = $0580             ; 5,5 px/frame: unos 50 px de altura
+VCORTE  = $0180             ; al soltar ARRIBA subiendo, no más de esto
+VRUEDA  = $0300
+COYOTE  = 6                 ; frames para saltar después de dejar el suelo
+BUF_SALTO = 6               ; frames que se recuerda ARRIBA antes de tocar suelo
+DUR_GOLPE = 14                ; 5 de impulso + 9 de estocada
+DUR_LANZA = 12
+DUR_RUEDA = 24
+VLANZA  = 5                 ; px/frame
+L_ALCANCE = 220             ; px antes de volver sola
+L_CLAVADA = 480             ; frames clavada (8 s)
+FONDO   = 208               ; Y del final del nivel (13 metatiles)
+
+.zeropage
+y_wx:     .res 2
+y_wxf:    .res 1
+y_wy:     .res 1
+y_wyf:    .res 1
+y_vx:     .res 2            ; fracción, entero (con signo)
+y_vy:     .res 2
+y_suelo:  .res 1
+y_coyote: .res 1
+y_buf:    .res 1
+y_est:    .res 1
+y_t:      .res 1
+y_izq:    .res 1
+y_frame:  .res 1
+y_anim:   .res 1
+y_paso:   .res 1            ; píxeles trepados (para alternar el dibujo)
+l_est:    .res 1            ; lanza: 0 en la mano, 1 volando, 2 clavada
+l_x:      .res 2
+l_y:      .res 1
+l_izq:    .res 1
+l_dist:   .res 1
+l_t:      .res 2
+y_vida:   .res 1            ; corazones
+y_vidas:  .res 1
+y_inv:    .res 1            ; frames de invulnerabilidad (parpadea)
+y_herida: .res 1            ; frames con el dibujo de herida tras un golpe
+y_oculta: .res 1            ; 1 = entró en el pórtico: no se dibuja
+y_prio:   .res 1            ; SPR_PRIO: detrás del fondo (barandilla, agua)
+y_hunde:  .res 1            ; px que se dibuja más abajo (tronco hundido)
+                            ; (los dos los pone objetos.s, en el río)
+y_reaparece: .res 1         ; 1 = perdió una vida; 2 = fin de partida (main lo atiende)
+y_resp_c: .res 1            ; punto de reaparición (columna y fila de metatile):
+y_resp_r: .res 1            ; el inicio del nivel o el último altar
+px:       .res 2            ; punto que se consulta
+py:       .res 1
+pie0:     .res 1            ; pies antes de mover
+k0:       .res 1
+k1:       .res 1
+k2:       .res 1
+.code
+
+; ---------------------------------------------------------------------------
+; Partida nueva: vidas a tope y Yara al principio.
+.proc jug_partida
+    lda #VIDAS_INI
+    sta y_vidas
+    lda #0
+    sta y_reaparece
+    lda niv_ini_c
+    sta y_resp_c
+    lda niv_ini_r
+    sta y_resp_r
+.endproc                    ; (sigue en jug_init)
+
+; Nivel nuevo (o el mismo otra vez): Yara en su inicio, sin tocar vidas.
+.proc jug_nivel
+    lda niv_ini_c
+    sta y_resp_c
+    lda niv_ini_r
+    sta y_resp_r
+    jmp jug_init
+.endproc
+
+; Yara en el punto de reaparición, con todos los corazones.
+.proc jug_init
+    lda y_resp_c            ; X = columna * 16
+    sta y_wx
+    lda #0
+    sta y_wx+1
+    ldx #4
+@x: asl y_wx
+    rol y_wx+1
+    dex
+    bne @x
+    lda y_resp_r            ; pies al final de la fila: Y = 16r - 16
+    asl
+    asl
+    asl
+    asl
+    sec
+    sbc #16
+    sta y_wy
+    lda #0
+    sta y_wxf
+    sta y_wyf
+    sta y_vx
+    sta y_vx+1
+    sta y_vy
+    sta y_vy+1
+    sta y_suelo
+    sta y_coyote
+    sta y_buf
+    sta y_est
+    sta y_oculta
+    sta y_t
+    sta y_izq
+    sta y_anim
+    sta y_paso
+    sta l_est
+    lda #T_INVULNERABLE     ; al aparecer, un rato invulnerable (parpadea)
+    sta y_inv
+    lda #0
+    sta y_herida
+    lda #VIDA_MAX
+    sta y_vida
+    lda #F_QUIETA1
+    sta y_frame
+    rts
+.endproc
+
+; La golpean. A = 1 si el golpe viene de la derecha (sale hacia la izquierda).
+.proc jug_dano
+    ldx y_inv
+    bne @fin
+    ldx y_est
+    cpx #E_MUERE
+    beq @fin
+    cpx #E_RUEDA            ; rodando es invulnerable: la esquiva (PLAN.md §1)
+    beq @fin
+    pha
+    lda #FX_HERIDA
+    jsr snd_play
+    lda #T_INVULNERABLE
+    sta y_inv
+    lda #T_HERIDA
+    sta y_herida
+    lda #E_NORMAL           ; suelta la liana, corta el golpe
+    sta y_est
+    lda #<-$0280            ; un saltito hacia atrás
+    sta y_vy
+    lda #>-$0280
+    sta y_vy+1
+    lda #0
+    sta y_suelo
+    sta y_coyote
+    pla
+    beq @a_der
+    lda #<-$0180
+    sta y_vx
+    lda #>-$0180
+    sta y_vx+1
+    bne @resta
+@a_der:
+    lda #<$0180
+    sta y_vx
+    lda #>$0180
+    sta y_vx+1
+@resta:
+.ifdef FANTASMA
+    lda y_vida              ; variante de prueba: no baja de 1 corazón
+    cmp #1
+    beq @fin
+.endif
+    dec y_vida
+    bne @fin
+    lda #FX_MUERE
+    jsr snd_play
+    lda #E_MUERE            ; sin corazones: cae y pierde una vida
+    sta y_est
+    lda #T_MUERTE
+    sta y_t
+@fin:
+    rts
+.endproc
+
+; Pierde una vida: reaparece al principio, o fin de partida.
+.proc pierde_vida
+    lda #1
+    dec y_vidas
+    bne @r
+    lda #2
+@r: sta y_reaparece
+    jmp jug_init
+.endproc
+
+; ---------------------------------------------------------------------------
+; Propiedades del metatile en (px, py). Fuera por los lados = sólido; por
+; debajo del nivel = vacío.
+.proc prop
+    lda py
+    cmp #FONDO
+    bcs @vacio
+    lsr
+    lsr
+    lsr
+    lsr
+    tay                     ; fila
+    lda px+1
+    cmp #$10
+    bcs @solido
+    asl
+    asl
+    asl
+    asl
+    sta k0
+    lda px
+    lsr
+    lsr
+    lsr
+    lsr
+    ora k0
+    cmp niv_ancho
+    bcs @solido
+    tax                     ; columna
+    jsr niv_mt
+    tax
+    lda MTT_PROP,x
+    rts
+@vacio:
+    lda #0
+    rts
+@solido:
+    lda #P_SOLIDO
+    rts
+.endproc
+
+; px = y_wx + A (A sin signo).
+.proc px_de
+    clc
+    adc y_wx
+    sta px
+    lda y_wx+1
+    adc #0
+    sta px+1
+    rts
+.endproc
+
+; Propiedades en (y_wx + X, y_wy + A).
+.proc prop_xy
+    clc
+    adc y_wy
+    sta py
+    txa
+    jsr px_de
+    jmp prop
+.endproc
+
+; ---------------------------------------------------------------------------
+.proc jug_frame
+    lda y_inv
+    beq @v
+    dec y_inv
+@v: lda y_herida
+    beq @e0
+    dec y_herida
+@e0:
+    lda y_est
+    cmp #E_MUERE
+    bne @vivo
+    jmp muere
+@vivo:
+    jsr lanza_frame
+    lda y_buf               ; el recuerdo de ARRIBA caduca
+    beq @b
+    dec y_buf
+@b: lda joy_new
+    and #J_UP
+    beq @e
+    lda #BUF_SALTO
+    sta y_buf
+@e:
+.ifdef FANTASMA
+    jsr control_x           ; variante de prueba: sin paredes ni gravedad
+    jmp mover_x
+.endif
+    lda y_est
+    cmp #E_TREPA
+    bne @no_trepa
+    jmp trepa
+@no_trepa:
+    cmp #E_RUEDA
+    bne @acciones
+    jmp rueda
+@acciones:
+    cmp #E_NORMAL
+    bne @timer
+    jsr acciones            ; golpe, lanza, rodar, liana
+    lda y_est
+    cmp #E_TREPA
+    bne @r
+    rts
+@r: cmp #E_RUEDA
+    bne @timer
+    jmp rueda
+@timer:
+    lda y_est               ; golpe y lanza duran y_t frames
+    cmp #E_GOLPE
+    bcc @mueve
+    dec y_t
+    bne @lanzar
+    lda #E_NORMAL
+    sta y_est
+    beq @mueve
+@lanzar:
+    cmp #E_LANZA
+    bne @mueve
+    lda y_t
+    cmp #DUR_LANZA-4          ; la suelta en el 4.º frame
+    bne @mueve
+    jsr suelta_lanza
+@mueve:
+    lda y_est               ; golpeando o lanzando en el suelo no corre
+    beq @corre
+    lda y_suelo
+    bne @frena
+@corre:
+    jsr control_x
+    jmp @salto
+@frena:
+    jsr frena
+@salto:
+    jsr salto
+    jsr mover_x
+    jsr mover_y
+    jmp despues
+.endproc
+
+; Tras mover: coyote, muerte por caída o en el agua (la cabeza en una
+; celda mortal: hasta ahí se ha ido hundiendo, por detrás del agua).
+.proc despues
+    lda y_suelo
+    beq @aire
+    lda #COYOTE
+    sta y_coyote
+    bne @caida
+@aire:
+    lda y_coyote
+    beq @caida
+    dec y_coyote
+@caida:
+    ldx #8
+    lda #4
+    jsr prop_xy
+    and #P_MORTAL
+    bne @muere
+    lda y_wy
+    cmp #FONDO
+    bcc @fin
+@muere:
+    lda #FX_MUERE
+    jsr snd_play
+    jmp pierde_vida         ; cayó a un pozo
+@fin:
+    rts
+.endproc
+
+; Muriendo: cae con la física normal (sin control), frena, se arrodilla y
+; a los T_MUERTE frames pierde una vida. Si cae a un pozo, la pierde antes.
+.proc muere
+    jsr frena
+    jsr mover_x
+    jsr mover_y
+    lda y_wy
+    cmp #FONDO
+    bcc @t
+    jmp pierde_vida
+@t: dec y_t
+    bne @fin
+    jmp pierde_vida
+@fin:
+    rts
+.endproc
+
+; Entradas que cambian de estado desde E_NORMAL.
+.proc acciones
+    lda joy_new
+    and #J_FIRE
+    beq @rueda
+    lda joy
+    and #J_DOWN
+    beq @golpe
+    lda l_est               ; ABAJO + FIRE: lanzar, o recuperar si está fuera
+    beq @lanza
+    lda #0
+    sta l_est
+    rts
+@lanza:
+    lda #E_LANZA
+    sta y_est
+    lda #DUR_LANZA
+    sta y_t
+    rts
+@golpe:
+    lda #FX_ESTOCADA
+    jsr snd_play
+    lda #E_GOLPE
+    sta y_est
+    lda #DUR_GOLPE
+    sta y_t
+    rts
+@rueda:
+    lda y_suelo
+    beq @liana
+    lda joy_new
+    and #J_BOT_A
+    bne @rodar
+    lda joy_new             ; ABAJO corriendo (|vx| >= 1)
+    and #J_DOWN
+    beq @liana
+    lda y_vx+1
+    beq @liana
+    cmp #$FF
+    bne @rodar
+    lda y_vx
+    bne @liana              ; -1 < vx < 0
+@rodar:
+    lda #FX_RUEDA
+    jsr snd_play
+    lda #E_RUEDA
+    sta y_est
+    lda #DUR_RUEDA
+    sta y_t
+    lda #<VRUEDA
+    sta y_vx
+    lda #>VRUEDA
+    sta y_vx+1
+    lda y_izq
+    beq @fin
+    jsr neg_vx
+@fin:
+    rts
+@liana:
+    lda joy
+    and #J_UP
+    beq @fin
+    ldx #8                  ; ¿liana a la altura del pecho?
+    lda #8
+    jsr prop_xy
+    and #P_TREPA
+    beq @fin
+    jmp agarra
+.endproc
+
+; Se agarra a la liana del metatile en px: X = columna * 16 - 4.
+.proc agarra
+    lda px
+    and #$F0
+    sec
+    sbc #4
+    sta y_wx
+    lda px+1
+    sbc #0
+    sta y_wx+1
+    lda #0
+    sta y_wxf
+    sta y_vx
+    sta y_vx+1
+    sta y_vy
+    sta y_vy+1
+    sta y_paso
+    sta y_coyote
+    lda #E_TREPA
+    sta y_est
+    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+.proc control_x
+    lda joy
+    and #J_RIGHT
+    beq @izq
+    lda #0
+    sta y_izq
+    lda y_vx
+    clc
+    adc #<ACC
+    sta y_vx
+    lda y_vx+1
+    adc #>ACC
+    sta y_vx+1
+    bmi @fin                ; aún negativa: frenando
+    jmp control_x_tope
+@fin:
+    rts
+@izq:
+    lda joy
+    and #J_LEFT
+    beq frena
+    lda #1
+    sta y_izq
+    lda y_vx
+    sec
+    sbc #<ACC
+    sta y_vx
+    lda y_vx+1
+    sbc #>ACC
+    sta y_vx+1
+    bpl @fin
+    jsr neg_vx              ; comparar |vx| con VMAX
+    jsr control_x_tope
+    jmp neg_vx
+.endproc
+
+.proc control_x_tope        ; vx (>= 0) = min(vx, VMAX)
+    lda y_vx
+    cmp #<(VMAX+1)
+    lda y_vx+1
+    sbc #>(VMAX+1)
+    bcc @fin
+    lda #<VMAX
+    sta y_vx
+    lda #>VMAX
+    sta y_vx+1
+@fin:
+    rts
+.endproc
+
+; Acerca vx a 0 en FRENO.
+.proc frena
+    lda y_vx+1
+    bmi @neg
+    lda y_vx
+    sec
+    sbc #<FRENO
+    sta y_vx
+    lda y_vx+1
+    sbc #>FRENO
+    sta y_vx+1
+    bcs @fin
+@cero:
+    lda #0
+    sta y_vx
+    sta y_vx+1
+@fin:
+    rts
+@neg:
+    lda y_vx
+    clc
+    adc #<FRENO
+    sta y_vx
+    lda y_vx+1
+    adc #>FRENO
+    sta y_vx+1
+    bcs @cero               ; pasó de negativo a >= 0
+    rts
+.endproc
+
+.proc neg_vx
+    lda #0
+    sec
+    sbc y_vx
+    sta y_vx
+    lda #0
+    sbc y_vx+1
+    sta y_vx+1
+    rts
+.endproc
+
+; Salto con memoria (y_buf) y coyote; altura variable soltando ARRIBA.
+.proc salto
+    lda y_buf
+    beq @corte
+    lda y_suelo
+    ora y_coyote
+    beq @corte
+    lda #<-VSALTO
+    sta y_vy
+    lda #>-VSALTO
+    sta y_vy+1
+    lda #0
+    sta y_buf
+    sta y_coyote
+    sta y_suelo
+    lda #FX_SALTO
+    jsr snd_play
+    rts
+@corte:
+    lda y_vy+1
+    bpl @fin
+    lda joy
+    and #J_UP
+    bne @fin
+    lda y_vy                ; vy < -VCORTE ?
+    cmp #<-VCORTE
+    lda y_vy+1
+    sbc #>-VCORTE
+    bpl @fin
+    lda #<-VCORTE
+    sta y_vy
+    lda #>-VCORTE
+    sta y_vy+1
+@fin:
+    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+; X += vx, límites del nivel y paredes.
+.proc mover_x
+    lda y_wxf
+    clc
+    adc y_vx
+    sta y_wxf
+    ldx #0
+    lda y_vx+1
+    bpl @p
+    dex
+@p: adc y_wx
+    sta y_wx
+    txa
+    adc y_wx+1
+    sta y_wx+1
+    bpl @max
+    lda #0                  ; < 0
+    sta y_wx
+    sta y_wx+1
+    sta y_wxf
+    jmp @paredes
+@max:
+    lda niv_px              ; > niv_px - 16 ?
+    sec
+    sbc #16
+    tax
+    lda niv_px+1
+    sbc #0
+    cmp y_wx+1
+    bcc @tope
+    bne @paredes
+    cpx y_wx
+    bcs @paredes
+@tope:
+    stx y_wx
+    sta y_wx+1
+    lda #0
+    sta y_wxf
+@paredes:
+.ifdef FANTASMA
+    rts
+.endif
+    lda y_vx
+    ora y_vx+1
+    bne @mov
+    rts
+@mov:
+    lda y_vx+1
+    bmi @izq
+    lda #12                 ; borde derecho
+    jsr choca
+    beq @fin
+    lda px                  ; X = columna * 16 - 13
+    and #$F0
+    sec
+    sbc #13
+    sta y_wx
+    lda px+1
+    sbc #0
+    sta y_wx+1
+    jmp @para
+@izq:
+    lda #3
+    jsr choca
+    beq @fin
+    lda px                  ; X = columna * 16 + 13
+    and #$F0
+    clc
+    adc #13
+    sta y_wx
+    lda px+1
+    adc #0
+    sta y_wx+1
+@para:
+    lda #0
+    sta y_wxf
+    sta y_vx
+    sta y_vx+1
+@fin:
+    rts
+.endproc
+
+; ¿Hay algo sólido en la columna y_wx + A, a lo alto de la caja? A != 0: sí.
+.proc choca
+    jsr px_de
+    ldx #2                  ; 3 puntos: arriba, medio, abajo
+    lda y_est
+    cmp #E_RUEDA
+    bne @p
+    ldx #5
+@p: stx k1
+    lda #3
+    sta k2
+@b: ldx k1
+    lda alturas,x
+    clc
+    adc y_wy
+    sta py
+    jsr prop
+    and #P_SOLIDO
+    bne @fin
+    dec k1
+    dec k2
+    bne @b
+    lda #0
+@fin:
+    rts
+alturas: .byte 2, 16, 30, 18, 24, 30
+.endproc
+
+; Y += vy con gravedad; suelo, techo y la lanza clavada.
+.proc mover_y
+    lda y_wy
+    cmp #256-32
+    bcc @p
+    lda #255-32
+@p: clc
+    adc #32
+    sta pie0
+    lda y_vy                ; gravedad
+    clc
+    adc #<GRAV
+    sta y_vy
+    lda y_vy+1
+    adc #>GRAV
+    sta y_vy+1
+    bmi @suma
+    cmp #>VCAIDA
+    bcc @suma
+    lda #<VCAIDA
+    sta y_vy
+    lda #>VCAIDA
+    sta y_vy+1
+@suma:
+    lda #0
+    sta y_suelo
+    lda y_wyf
+    clc
+    adc y_vy
+    sta y_wyf
+    lda y_wy
+    adc y_vy+1
+    sta y_wy
+    ldx y_vy+1
+    bmi @sube
+    bcc @baja
+    lda #255                ; pasó de 255: muy abajo
+    sta y_wy
+    rts
+@sube:
+    bcs @techo              ; con vy negativa, C = 0 es pasar de 0
+    lda #0
+    sta y_wy
+    sta y_wyf
+    sta y_vy
+    sta y_vy+1
+    rts
+@techo:
+    ldx #3
+    lda #2
+    jsr prop_xy
+    and #P_SOLIDO
+    bne @golpea
+    ldx #12
+    lda #2
+    jsr prop_xy
+    and #P_SOLIDO
+    beq @fin
+@golpea:
+    lda py                  ; Y = fondo del metatile - 2
+    and #$F0
+    clc
+    adc #14
+    sta y_wy
+    jmp @para
+@baja:
+    lda y_wy
+    cmp #256-32
+    bcs @fin
+    ldx #3
+    jsr pisa
+    bne @aterriza
+    ldx #12
+    jsr pisa
+    bne @aterriza
+    jsr pisa_lanza
+    bcc @fin
+    lda l_y                 ; de pie sobre el asta: Y = l_y + 3 - 32
+    sec
+    sbc #29
+    sta y_wy
+    jmp @suelo
+@aterriza:
+    lda py
+    and #$F0
+    sec
+    sbc #32
+    sta y_wy
+@suelo:
+    lda #1
+    sta y_suelo
+@para:
+    lda #0
+    sta y_wyf
+    sta y_vy
+    sta y_vy+1
+@fin:
+    rts
+.endproc
+
+; ¿Pisa algo en la columna y_wx + X? A != 0: sí. Sólido, o "sólo por
+; arriba" si antes los pies estaban encima.
+.proc pisa
+    lda #32
+    jsr prop_xy
+    tax
+    and #P_SOLIDO
+    bne @fin
+    txa
+    and #P_ARRIBA
+    beq @fin
+    lda py
+    and #$F0
+    cmp pie0
+    bcs @si
+    lda #0
+    rts
+@si:
+    lda #1
+@fin:
+    rts
+.endproc
+
+; C = 1 si cae sobre el asta de la lanza clavada.
+.proc pisa_lanza
+    lda l_est
+    cmp #2
+    bne @no
+    lda l_y                 ; arriba del asta
+    clc
+    adc #3
+    sta k0
+    cmp pie0                ; antes los pies estaban encima...
+    bcc @no
+    lda y_wy                ; ...y ahora están a la altura o debajo
+    clc
+    adc #32
+    cmp k0
+    bcc @no
+    ; solape en X: y_wx + 3 <= l_x + 15 y y_wx + 12 >= l_x
+    lda l_x
+    clc
+    adc #15
+    sta px
+    lda l_x+1
+    adc #0
+    sta px+1
+    lda y_wx
+    clc
+    adc #3
+    tax
+    lda y_wx+1
+    adc #0
+    cmp px+1
+    bcc @x2
+    bne @no
+    cpx px
+    beq @x2
+    bcs @no
+@x2:
+    lda y_wx
+    clc
+    adc #12
+    tax
+    lda y_wx+1
+    adc #0
+    cmp l_x+1
+    bcc @no
+    bne @si
+    cpx l_x
+    bcc @no
+@si:
+    sec
+    rts
+@no:
+    clc
+    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+; Rodar: velocidad fija, caja baja. Termina al acabar el tiempo si hay sitio
+; para levantarse, o al caerse de un borde.
+.proc rueda
+    lda #0                  ; rodando no se salta
+    sta y_buf
+    jsr mover_x
+    lda y_vx
+    ora y_vx+1
+    bne @sigue
+    lda #E_NORMAL           ; chocó con una pared
+    sta y_est
+@sigue:
+    jsr mover_y
+    lda y_suelo
+    bne @t
+    lda #E_NORMAL
+    sta y_est
+    jmp @mitad
+@t: dec y_t
+    bne @fin
+    ldx #3                  ; ¿techo bajo? sigue rodando
+    lda #2
+    jsr prop_xy
+    and #P_SOLIDO
+    bne @mas
+    ldx #12
+    lda #2
+    jsr prop_xy
+    and #P_SOLIDO
+    bne @mas
+    lda #E_NORMAL
+    sta y_est
+@mitad:
+    lda y_vx+1              ; sale con media velocidad
+    cmp #$80
+    ror y_vx+1
+    ror y_vx
+    jmp despues
+@mas:
+    lda #1
+    sta y_t
+@fin:
+    jmp despues
+.endproc
+
+; Trepar: ARRIBA/ABAJO por la liana; izq./der. salta hacia ese lado.
+.proc trepa
+    lda joy_new
+    and #J_LEFT|J_RIGHT
+    beq @vert
+    and #J_LEFT
+    beq @der
+    lda #1
+    sta y_izq
+    lda #<-VMAX
+    sta y_vx
+    lda #>-VMAX
+    bne @suelta
+@der:
+    lda #0
+    sta y_izq
+    lda #<VMAX
+    sta y_vx
+    lda #>VMAX
+@suelta:
+    sta y_vx+1
+    lda #<-(VSALTO/2)
+    sta y_vy
+    lda #>-(VSALTO/2)
+    sta y_vy+1
+    lda #E_NORMAL
+    sta y_est
+    rts
+@vert:
+    lda joy
+    and #J_UP
+    beq @baja
+    ldx #8                  ; sólo si sigue habiendo liana arriba
+    lda #3
+    jsr prop_xy
+    and #P_TREPA
+    beq @fin
+    dec y_wy
+    inc y_paso
+    rts
+@baja:
+    lda joy
+    and #J_DOWN
+    beq @fin
+    inc y_wy
+    inc y_paso
+    ldx #8
+    lda #32                 ; ¿llega al suelo?
+    jsr prop_xy
+    and #P_SOLIDO
+    bne @suelo
+    ldx #8
+    lda #16                 ; ¿se acabó la liana?
+    jsr prop_xy
+    and #P_TREPA
+    bne @fin
+@suelo:
+    lda #E_NORMAL
+    sta y_est
+@fin:
+    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+.proc suelta_lanza
+    lda l_est
+    bne @fin
+    lda #FX_LANZAR
+    jsr snd_play
+    lda #1
+    sta l_est
+    lda #0
+    sta l_dist
+    lda y_izq
+    sta l_izq
+    lda y_wy
+    clc
+    adc #7
+    sta l_y
+    lda y_izq
+    bne @izq
+    lda #10
+    jsr px_de
+    jmp @pon
+@izq:
+    lda y_wx
+    sec
+    sbc #10
+    sta px
+    lda y_wx+1
+    sbc #0
+    sta px+1
+@pon:
+    lda px
+    sta l_x
+    lda px+1
+    sta l_x+1
+@fin:
+    rts
+.endproc
+
+; Punta de la lanza en (px, py). C = 1 si está fuera del nivel por la derecha.
+.proc punta
+    lda l_izq
+    bne @izq
+    lda l_x                 ; mirando a la derecha: l_x + 15
+    clc
+    adc #15
+    sta px
+    lda l_x+1
+    adc #0
+    sta px+1
+    jmp @y
+@izq:
+    lda l_x
+    sta px
+    lda l_x+1
+    sta px+1
+@y: lda l_y
+    clc
+    adc #3
+    sta py
+    lda px+1
+    cmp niv_px+1
+    bcc @dentro
+    bne @fuera
+    lda px
+    cmp niv_px
+    bcs @fuera
+@dentro:
+    clc
+    rts
+@fuera:
+    sec
+    rts
+.endproc
+
+; Vuelo de la lanza: se clava al tocar algo sólido; si no, vuelve sola.
+.proc lanza_frame
+    lda l_est
+    cmp #1
+    beq @vuela
+    cmp #2
+    bne @fin
+    lda l_t                 ; clavada: cuenta atrás
+    bne @dec
+    dec l_t+1
+@dec:
+    dec l_t
+    lda l_t
+    ora l_t+1
+    bne @fin
+@vuelve:
+    lda #0
+    sta l_est
+@fin:
+    rts
+@vuela:
+    jsr punta               ; ¿la punta ya está en algo sólido? (al salir puede
+    bcs @vuelve             ; estar dentro de una pared cercana)
+    jsr prop
+    and #P_SOLIDO
+    bne @clava
+    lda l_dist              ; no: avanza
+    clc
+    adc #VLANZA
+    sta l_dist
+    cmp #L_ALCANCE
+    bcs @vuelve
+    lda l_izq
+    bne @izq
+    lda l_x
+    clc
+    adc #VLANZA
+    sta l_x
+    bcc @fin2
+    inc l_x+1
+@fin2:
+    rts
+@izq:
+    lda l_x
+    sec
+    sbc #VLANZA
+    sta l_x
+    bcs @fin2
+    dec l_x+1
+    bmi @vuelve             ; salió del nivel por la izquierda
+    rts
+@clava:
+    lda #FX_CLAVA
+    jsr snd_play
+    lda #2                  ; se clava: 4 px dentro de la pared
+    sta l_est
+    lda #<L_CLAVADA
+    sta l_t
+    lda #>L_CLAVADA
+    sta l_t+1
+    lda l_izq
+    bne @clava_i
+    lda px
+    and #$F0
+    sec
+    sbc #12
+    sta l_x
+    lda px+1
+    sbc #0
+    sta l_x+1
+    rts
+@clava_i:
+    lda px
+    and #$F0
+    clc
+    adc #12
+    sta l_x
+    lda px+1
+    adc #0
+    sta l_x+1
+    rts
+.endproc
+
+; ---------------------------------------------------------------------------
+; Elige el frame, lo pone en el búfer de patrones y coloca los sprites.
+.proc jug_dibuja
+    jsr elige
+    sta y_frame             ; (el frame base: elige sigue la fase con él)
+    ldx l_est               ; con la lanza en la mano, se ve su versión con
+    bne @f                  ; lanza (mismo dy y paletas que el base)
+    tax
+    lda lanza_frames,x
+@f: jsr anim_pon
+    jsr pon_yara
+    jmp pon_lanza
+.endproc
+
+.proc elige
+    ldx y_est
+    cpx #E_MUERE
+    bne @herida
+    lda y_t                 ; tambaleo, de rodillas, derrumbándose, en el suelo
+    cmp #T_MUERTE-20
+    bcs @f_herida
+    cmp #T_MUERTE-40
+    bcc @m2
+    lda #F_MUERE1
+    rts
+@m2:
+    cmp #T_MUERTE-55
+    bcc @m3
+    lda #F_MUERE2
+    rts
+@m3:
+    lda #F_MUERE3
+    rts
+@herida:
+    lda y_herida            ; recién golpeada: dibujo de herida
+    beq @trepa
+    cpx #E_NORMAL
+    bne @trepa
+@f_herida:
+    lda #F_HERIDA
+    rts
+@trepa:
+    cpx #E_TREPA
+    bne @rueda
+    lda y_paso              ; alterna el espejo cada 8 px
+    lsr
+    lsr
+    lsr
+    and #1
+    sta y_izq
+    lda #F_TREPA
+    rts
+@rueda:
+    cpx #E_RUEDA
+    bne @golpe
+    lda y_t
+    and #4
+    beq @r1
+    lda #F_RODAR2
+    rts
+@r1:
+    lda #F_RODAR1
+    rts
+@golpe:
+    cpx #E_GOLPE
+    bcc @normal
+    cpx #E_RUEDA            ; (E_MUERE ya se atendió)
+    bcs @normal
+    lda y_t
+    cmp #DUR_GOLPE-4
+    bcs @g1
+    cpx #E_LANZA
+    beq @g2
+    cmp #DUR_GOLPE-5
+    bcs @g1
+@g2:
+    lda #F_GOLPE2
+    rts
+@g1:
+    lda #F_GOLPE1
+    rts
+@normal:
+    lda y_suelo
+    bne @pie
+    lda y_vy+1
+    bmi @sube
+    lda #F_CAE
+    rts
+@sube:
+    lda #F_SALTO
+    rts
+@pie:
+    lda y_vx                ; k1:k0 = |vx|
+    ldx y_vx+1
+    bpl @abs
+    eor #$FF
+    clc
+    adc #1
+    pha
+    txa
+    eor #$FF
+    adc #0
+    tax
+    pla
+@abs:
+    sta k1
+    stx k0
+    bne @corre              ; >= 1 px/frame: correr
+    cmp #$40
+    bcs @camina             ; >= 0,25: caminar
+    ; reposo: 8 pasos, 6 frames de vídeo cada uno (gfx/yara_frames.txt: el
+    ; busto se retrasa un solo paso al bajar y al subir)
+    lda #F_QUIETA1
+    ldx #8
+    ldy #6
+    jmp @ciclo              ; (F_QUIETA1 vale 0: no sirve bne)
+@camina:
+    lda #F_CAMINA1
+    ldx #8
+    ldy #7
+    bne @ciclo
+@corre:
+    lda #F_CORRE1
+    ldx #8
+    ldy #5
+; A = primer frame del ciclo, X = frames, Y = duración de cada uno. Conserva
+; la fase al pasar de caminar a correr (y al revés).
+@ciclo:
+    sta k0
+    stx k1
+    sty k2
+    lda y_frame             ; fase actual: 0-7 si estaba caminando o corriendo
+    sec
+    sbc #F_CAMINA1
+    cmp #8
+    bcc @fase
+    lda y_frame
+    sec
+    sbc #F_CORRE1
+    cmp #8
+    bcc @fase
+    lda y_frame
+    sec
+    sbc #F_QUIETA1
+    cmp #8
+    bcc @fase
+    lda #0                  ; venía de otra cosa: empieza el ciclo
+    sta y_anim
+    beq @pon
+@fase:
+    cmp k1                  ; (todos los ciclos tienen 8 pasos)
+    bcc @f
+    and #7
+@f: inc y_anim
+    ldx y_anim
+    cpx k2
+    bcc @pon
+    ldx #0
+    stx y_anim
+    clc
+    adc #1
+    cmp k1
+    bcc @pon
+    lda #0
+@pon:
+    clc
+    adc k0
+    rts
+.endproc
+
+; Sprites 0-7. X en pantalla = y_wx - cam_x; Y = y_wy + 24 + dy.
+.proc pon_yara
+    lda y_frame             ; dy y paletas del frame
+    jsr anim_dir
+    ldy #9
+    lda (fr_p),y
+    sta k0                  ; paletas de las filas 0-1
+    iny
+    lda (fr_p),y
+    sta k1                  ; filas 2-3
+    ldy #8
+    lda (fr_p),y            ; dy
+    ldx y_oculta            ; dentro del pórtico: no se ve
+    bne @fuera
+    ldx y_est               ; muriendo: sin parpadeo
+    cpx #E_MUERE
+    beq @dy
+    ldx y_inv               ; invulnerable: parpadea (oculta 4 de cada 8 frames)
+    beq @dy
+    pha
+    txa
+    and #4
+    beq @ve
+    pla
+@fuera:
+    lda #SPR_OFF
+    sta py
+    jmp @x
+@ve:
+    pla
+@dy:
+    clc
+    adc y_wy
+    clc
+    adc #24
+    clc
+    adc y_hunde
+    sta py                  ; arriba en pantalla (si se pasa, se apaga)
+    bcc @x
+    lda #SPR_OFF
+    sta py
+@x: lda y_wx
+    sec
+    sbc cam_x
+    sta px
+    lda y_wx+1
+    sbc cam_x+1
+    sta px+1
+    ldx #0
+@s: txa                     ; X: columna (con espejo, intercambiadas)
+    and #1
+    eor y_izq
+    beq @c0
+    lda #8
+@c0:
+    clc
+    adc px
+    sta spr_x,x
+    lda px+1
+    adc #0
+    and #1
+    sta spr_xh,x
+    txa
+    clc
+    adc anim_base
+    sta spr_t,x
+    txa                     ; paleta de la fila x/2
+    and #4
+    beq @p01
+    lda k1
+    bne @p
+@p01:
+    lda k0
+@p: cpx #2                  ; filas impares: nibble alto
+    bcc @bajo
+    cpx #4
+    bcc @alto
+    cpx #6
+    bcc @bajo
+@alto:
+    lsr
+    lsr
+    lsr
+    lsr
+@bajo:
+    and #$0F
+    ldy y_izq
+    beq @f
+    ora #FLIP_X
+@f: ora y_prio
+    sta spr_f,x
+    txa                     ; Y: fila * 8
+    lsr
+    asl
+    asl
+    asl
+    adc py
+    ldy py
+    cpy #SPR_OFF
+    bcc @y
+    lda #SPR_OFF
+@y: cmp #240
+    bcc @y2
+    lda #SPR_OFF
+@y2:
+    sta spr_y,x
+    inx
+    cpx #8
+    bne @s
+    rts
+.endproc
+
+; Sprites 8-10: la lanza (en vuelo, clavada o en la estocada): punta y asta
+; (S_LANZA, 16 px) y otro trozo de asta detrás (24 px).
+.proc pon_lanza
+    lda l_est
+    bne @mundo
+    lda y_est               ; en la mano: sólo se ve en la estocada
+    cmp #E_GOLPE
+    bne @lejos
+    lda y_frame
+    cmp #F_GOLPE2
+    beq @mano
+@lejos:
+    jmp @oculta
+@mano:
+    lda y_izq
+    sta k1
+    lda y_wy
+    clc
+    adc #7                  ; asta (fila 3 del sprite) en la mano, y+10
+    sta py
+    lda y_izq
+    bne @mano_i
+    lda #12
+    jsr px_de
+    jmp @pantalla
+@mano_i:
+    lda y_wx
+    sec
+    sbc #12
+    sta px
+    lda y_wx+1
+    sbc #0
+    sta px+1
+    jmp @pantalla
+@mundo:
+    lda l_izq
+    sta k1
+    lda l_x
+    sta px
+    lda l_x+1
+    sta px+1
+    lda l_y
+    sta py
+@pantalla:
+    lda px                  ; px -= cam_x
+    sec
+    sbc cam_x
+    sta px
+    lda px+1
+    sbc cam_x+1
+    sta px+1
+    beq @visible            ; 0-255
+    cmp #1
+    bne @oculta             ; a la izquierda o muy a la derecha
+    lda px
+    cmp #320-256
+    bcs @oculta
+@visible:
+    lda py
+    clc
+    adc #24
+    sta spr_y+8
+    sta spr_y+9
+    lda #3                  ; paleta de la lanza
+    ldx k1
+    beq @der
+    ora #FLIP_X
+@der:
+    sta spr_f+8
+    sta spr_f+9
+    lda px
+    sta spr_x+8
+    lda px+1
+    sta spr_xh+8
+    lda px
+    clc
+    adc #8
+    sta spr_x+9
+    lda px+1
+    adc #0
+    and #1
+    sta spr_xh+9
+    lda #S_LANZA            ; con espejo, la mitad de la punta va a la izquierda
+    ldx k1
+    beq @t
+    lda #S_LANZA+1
+@t: sta spr_t+8
+    eor #1
+    sta spr_t+9
+    ; sprite 10: otro trozo de asta por detrás (24 px en total, más cerca de
+    ; la lanza en la mano); el asta de S_LANZA, a la izquierda (o a la derecha
+    ; con espejo). La punta, lo que hiere y dónde se clava no cambian.
+    lda #S_LANZA
+    sta spr_t+10
+    lda spr_y+8
+    sta spr_y+10
+    lda spr_f+8
+    sta spr_f+10
+    lda #<-8
+    ldx k1
+    beq @cola
+    lda #16
+@cola:
+    sta k0
+    clc
+    adc px
+    sta spr_x+10
+    lda k0                  ; (con signo)
+    and #$80
+    beq @h
+    lda #$FF
+@h: adc px+1
+    and #1
+    sta spr_xh+10
+    rts
+@oculta:
+    lda #SPR_OFF
+    sta spr_y+8
+    sta spr_y+9
+    sta spr_y+10
+    rts
+.endproc
+
+.rodata
+lanza_frames: LANZA_FRAMES      ; frame -> con la lanza en la mano (yara_ani.py)

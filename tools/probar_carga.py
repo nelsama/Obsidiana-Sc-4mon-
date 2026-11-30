@@ -1,0 +1,103 @@
+"""Fase 6a: los datos se cargan de la SD (carga.s).
+
+Uso: python tools/probar_carga.py output
+
+- Arranca en el título y mide cuánto tarda (ciclos del emulador); FIRE lleva
+  al mapa y FIRE al 1-1 (140 columnas), y mide esa carga hasta ver el HUD.
+- Si falta W1.CHR, la pantalla de carga («SELVA 1-1 / CARGANDO») se queda
+  con «FALTA W1.CHR» y el pulsador B vuelve al monitor.
+"""
+import re
+import sys
+import time
+
+import emu
+import yara_dbg as Y
+
+DIR = sys.argv[1] if len(sys.argv) > 1 else "output"
+bien = True
+HZ = 3375000
+
+
+def dice(n, c, d=""):
+    global bien
+    bien &= bool(c)
+    print("OK   " if c else "FALLO", n, d)
+
+
+def fila(f):
+    t = emu.vram()["tilemap"][f]
+    return "".join(chr(c) if 32 <= c < 127 else "." for c in t)
+
+
+def pc():
+    for l in emu.estado().splitlines():
+        if "PC=" in l:
+            return int(l.split("PC=")[1].split()[0], 16)
+
+
+def espera_texto(fila_, texto, seg=10):
+    fin = time.time() + seg
+    while time.time() < fin:
+        if texto in fila(fila_):
+            return True
+    return False
+
+
+# --- arranque: título (YARA.ANI, MENU.CHR, TITULO.PAN)
+Y.DBG.clear()
+for l in open(DIR + "/obsidian.dbg"):
+    m = re.search(r'name="(\w+)".*val=0x([0-9A-F]+).*type=lab', l)
+    if l.startswith("sym") and m:
+        Y.DBG[m[1]] = int(m[2], 16)
+emu.joy_release()
+emu.post_run(DIR + "/obsidian.bin")
+fin = time.time() + 15                  # sin la pausa de espera_programa:
+while time.time() < fin and not (0x0800 <= pc() < 0x8000):
+    time.sleep(0.01)                    # la carga empieza en cuanto arranca
+c0 = emu.ciclos()
+ok = espera_texto(15, "NUEVA PARTIDA")
+ms = (emu.ciclos() - c0) * 1000 // HZ
+dice("arranca en el título", ok, fila(15).strip("."))
+dice("en menos de 1 s", ms < 1000, "%d ms" % ms)
+for _ in range(4):                      # la historia (3 páginas) y el mapa
+    emu.joy(["fire"], 100)
+    if espera_texto(1, "MUNDO 1", 1.5):
+        break
+dice("FIRE: la historia y el mapa", "MUNDO 1" in fila(1), fila(1).strip("."))
+time.sleep(0.3)
+# --- entrar en el 1-1 (W1.CHR y W1L1.LVL)
+emu.joy(["fire"], 100)
+c0 = emu.ciclos()
+ok = espera_texto(1, "VIDAS")
+ms = (emu.ciclos() - c0) * 1000 // HZ
+dice("FIRE: el nivel, con su HUD", ok, fila(1).strip("."))
+dice("carga del nivel en menos de 1 s (objetivo del plan)", ms < 1000, "%d ms" % ms)
+time.sleep(0.5)
+W11 = len([l for l in open("niveles/w1l1.txt", encoding="utf-8")
+           if l.strip() and not l.startswith(";")][0].rstrip())
+dice("el 1-1 de la SD (%d columnas, con la aldea)" % W11, Y.v("niv_ancho") == W11, Y.v("niv_ancho"))
+dice("Yara en su inicio", Y.estado()["x"] == Y.v("niv_ini_c") * 16, Y.estado()["x"])
+
+# --- falta un archivo (W1.CHR: se pide al entrar en el nivel)
+emu.http("/sdcard/delete?name=W1.CHR", timeout=10)
+emu._subidos.pop("W1.CHR", None)        # que el próximo post_run lo vuelva a subir
+emu.http("/run?name=%s&addr=0800" % emu.SD_NAME, timeout=20)
+emu.espera_programa()
+espera_texto(15, "NUEVA PARTIDA")
+for _ in range(4):
+    emu.joy(["fire"], 100)
+    if espera_texto(1, "MUNDO 1", 1.5):
+        break
+time.sleep(0.3)
+emu.joy(["fire"], 100)
+ok = espera_texto(18, "FALTA")
+txt = fila(18)
+dice("sin W1.CHR avisa", ok and "W1.CHR" in txt, txt.strip("."))
+dice("en la pantalla de carga", "CARGANDO" in fila(16) and "SELVA 1-1" in fila(14))
+emu.http("/btn?press=b&hold=300", timeout=5)
+fin = time.time() + 5
+while time.time() < fin and pc() < 0x8000:
+    time.sleep(0.1)
+dice("con B vuelve al monitor", pc() >= 0x8000, "PC=%04X" % pc())
+sys.exit(not bien)

@@ -1,0 +1,141 @@
+; Registros de la placa y constantes comunes a todos los módulos.
+.ifndef HARDWARE_S
+HARDWARE_S = 1
+
+; Versiones de prueba: medidor de tiempos en el HUD (VBL y CPU, en hex).
+.if .defined(PRUEBA) .or .defined(FANTASMA) .or .defined(SIN_ENEMIGOS)
+DEPURA = 1
+.endif
+; Nivel fijo, sin título ni mapa: las variantes de prueba (PRUEBA.LVL, salvo
+; con REAL=1) y PUERTAS=1 (PUERTAS.LVL).
+.if .defined(PUERTAS) .or ((.defined(PRUEBA) .or .defined(FANTASMA) .or .defined(SIN_ENEMIGOS)) .and .not .defined(REAL))
+NIVEL_FIJO = 1
+.endif
+
+; --- Vídeo (manual v3.1, §2.1) ---
+VID_ADDR_LO = $D800
+VID_ADDR_HI = $D801
+VID_DATA    = $D802
+VID_STATUS  = $D803         ; 7 VBLANK, 6 OVERFLOW, 5 SOLID_HIT, 4 VIDEO_READY
+VID_SX_LO   = $D804
+VID_SX_HI   = $D805
+VID_SY_LO   = $D806
+VID_SY_HI   = $D807
+VID_LINE0   = $D809
+VID_B2X_LO  = $D80A
+VID_B2X_HI  = $D80B
+VID_B2Y_LO  = $D80C
+VID_B2Y_HI  = $D80D
+VID_LINE1   = $D80E
+VID_PAL_PTR = $D813
+VID_PAL_LO  = $D814
+VID_PAL_HI  = $D815
+VID_SETUP   = $D816
+VID_SETUP_ST = $D817
+VID_FONT    = $D818
+ST_READY    = $10
+ST_OVERFLOW = $40
+AREA_ATTR   = $40
+AREA_PAT0   = $80           ; patrones de fondo, plano 0 (+$20 = plano 1)
+AREA_OAM    = $C0
+AREA_SPAT0  = $C8           ; patrones de sprite, plano 0 (+$20 = plano 1)
+
+; --- Entrada ---
+JOY_PORT    = $C000         ; bits 0-2: TM1638; 3-7: joystick, activo en bajo
+JOY_CFG     = $C002
+BOTONES     = $C005         ; bit 0 = A, bit 1 = B, activos en bajo
+SYSFLAGS    = $C004         ; bit 0: no ejecutar BOOT.INI al reiniciar
+RESET_VEC   = $FFFC
+
+; --- Timer (se lee por latch: escribir en TIM_LATCH) ---
+TIM_USEC0   = $C038
+TIM_USEC1   = $C039
+TIM_LATCH   = $C03C         ; bit 1: captura los microsegundos
+
+SID         = $D400
+
+; --- Efectos (sound.s, tabla sfx) y pistas ---
+FX_SALTO      = 0
+FX_ESTOCADA   = 1
+FX_LANZAR     = 2
+FX_CLAVA      = 3
+FX_RUEDA      = 4
+FX_HERIDA     = 5
+FX_MUERE      = 6
+FX_JADE       = 7
+FX_FRUTA      = 8
+FX_ALTAR      = 9
+FX_VIDA       = 10
+FX_EN_HERIDO  = 11
+FX_EN_MUERE   = 12
+FX_FLECHA     = 13
+FX_ESPADA     = 14
+FX_PERRO      = 15
+FX_FIN        = 16
+FX_SELLO      = 17
+FX_PUERTA     = 18
+N_FX          = 19
+PISTA_SELVA   = 0
+PISTA_VICTORIA = 1          ; fanfarria de fin de nivel (no se repite)
+
+; --- Bits de joy / joy_new (input.s) ---
+J_LEFT  = $01
+J_RIGHT = $02
+J_UP    = $04
+J_DOWN  = $08
+J_FIRE  = $10
+J_PAUSE = $20               ; pulsador B
+J_BOT_A = $40               ; pulsador A
+
+; --- Sprites ---
+NSPR     = 32
+SPR_OFF  = 248              ; Y >= 248 apaga el sprite
+FLIP_X   = $40
+FLIP_Y   = $80
+SPR_PRIO = $20
+SCALE2X  = $10
+SPR_X8   = $04              ; bit 8 de X
+
+; --- Pantalla (PLAN.md §3) ---
+F_HUD1   = 1                ; filas del HUD, banda superior fija
+F_HUD2   = 2
+F_JUEGO  = 3                ; primera fila del juego
+F_JUEGO_FIN = 28            ; última fila del juego
+LINEA_HUD = 24              ; primera línea de la banda media
+
+; --- Paletas de fondo ---
+PAL_SUELO = 0
+PAL_VERDE = 1
+PAL_TEXTO = 2               ; también ruinas y corazones
+PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
+
+; --- RAM del nivel (PLAN.md §3) ---
+; Desde el 2026-11-30 el código llega hasta $3DFF (1,5 KB más): la lista de
+; enemigos tenía 2 KB reservados y usa menos de 100 bytes, así que todo lo de
+; debajo sube $600. Las herramientas (tools/memoria.py) leen estas
+; direcciones de aquí.
+CARGA    = $3E00            ; búfer de la SD: W1.CHR y luego el nivel (se queda)
+CARGA_MAX = $1000           ; hasta $4DFF (el código acaba en $3DFF)
+NIVEL    = $4E00            ; columnas de metatiles, 13 bytes cada una (hasta $5AFF)
+MTT_TL   = $5B00            ; tablas de metatiles, 256 entradas cada una
+MTT_TR   = $5C00
+MTT_BL   = $5D00
+MTT_BR   = $5E00
+MTT_PAL  = $5F00            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
+MTT_PROP = $6000            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
+ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila) (hasta $62FF)
+ANI      = $6300            ; caché de animación de Yara (16 B por patrón) + frames
+ANI_FIN  = $7B00            ; (ahí empiezan las variables)
+P_SOLIDO = $01
+P_ARRIBA = $02
+P_MORTAL = $04
+P_TREPA  = $08
+P_JADE   = $10
+P_FRUTA  = $20
+P_ALTAR  = $40
+P_SALIDA = $80              ; hueco del pórtico: termina el nivel
+
+; --- Colas de vídeo ---
+VQ_MAX  = 64                ; celdas por frame
+PQ_MAX  = 4                 ; colores por frame
+.endif

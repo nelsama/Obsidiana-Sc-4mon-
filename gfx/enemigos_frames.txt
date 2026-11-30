@@ -1,0 +1,9 @@
+# Frames de enemigos para la VRAM (tools/enemigos.py). Se componen en el marco
+# de 16x32 y se toman las últimas ALTO filas. m=211: piernas de cuero con grebas.
+# NOMBRE ANCHOxALTO PALETA = capas ...
+# El soldado y el arquero los genera tools/soldado.py (build/soldado_frames.txt).
+PERRO1 16x16 2 = capas PERRO_A 0 19
+PERRO2 16x16 2 = capas PERRO_B 0 19
+PERRO3 16x16 2 = capas PERRO_C 0 19
+FLECHA 8x8 3 = capas FLECHA 0 24
+HUMO 16x16 2 = capas HUMO 0 16

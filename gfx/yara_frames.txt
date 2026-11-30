@@ -1,0 +1,50 @@
+# Frames de Yara que usa el juego (tools/yara_ani.py los corta en patrones).
+# NOMBRE = ANIMACIÓN k        (frame k de una animación de gfx/animaciones.txt
+#                              o de las generadas por tools/piernas.py)
+# NOMBRE = capas ...          (composición directa, como en tools/animar.py)
+# Marco de 24 px con el cuerpo en x = 4; el juego toma las columnas 4-19.
+# Las capas LANZA_* de las animaciones no se copian. La azagaya en la mano
+# (aprobada el 2026-11-29) la añade tools/yara_ani.py a los frames de la
+# línea LANZA (versiones NOMBRE_L, que el juego usa con la lanza en la mano).
+# En la estocada la punta sigue siendo un sprite aparte; al trepar, rodar y
+# morir no se ve.
+# Reposo: 8 pasos de 6 frames de vídeo. El busto va un paso por detrás del
+# cuerpo al bajar (QUIETA3) y al subir (QUIETA6), y después se asienta con él
+# (QUIETA4-5, el cuerpo abajo; TRENZA_QUIETA 4): el retraso es un instante,
+# no tanto como el reposo (lo pidió el usuario el 2026-11-30).
+QUIETA1 = TRENZA_QUIETA 0
+QUIETA2 = TRENZA_QUIETA 0
+QUIETA3 = TRENZA_QUIETA 1
+QUIETA4 = TRENZA_QUIETA 4
+QUIETA5 = TRENZA_QUIETA 4
+QUIETA6 = TRENZA_QUIETA 2
+QUIETA7 = TRENZA_QUIETA 0
+QUIETA8 = TRENZA_QUIETA 3
+CAMINA1 = TRENZA_CAMINAR 0
+CAMINA2 = TRENZA_CAMINAR 1
+CAMINA3 = TRENZA_CAMINAR 2
+CAMINA4 = TRENZA_CAMINAR 3
+CAMINA5 = TRENZA_CAMINAR 4
+CAMINA6 = TRENZA_CAMINAR 5
+CAMINA7 = TRENZA_CAMINAR 6
+CAMINA8 = TRENZA_CAMINAR 7
+CORRE1 = TRENZA_CORRER 0
+CORRE2 = TRENZA_CORRER 1
+CORRE3 = TRENZA_CORRER 2
+CORRE4 = TRENZA_CORRER 3
+CORRE5 = TRENZA_CORRER 4
+CORRE6 = TRENZA_CORRER 5
+CORRE7 = TRENZA_CORRER 6
+CORRE8 = TRENZA_CORRER 7
+SALTO = capas TRENZA_V 4 1, CARA 4 0, TORSO_ATRAS 4 8 b1, G_SALTO 4 18
+CAE = capas TRENZA_B 4 0, CARA 4 0, TORSO_ADELANTE 4 8 b-1, G_CAE 4 18
+GOLPE1 = capas TRENZA 4 1, CARA 4 0, TORSO_ATRAS 4 8, PIERNAS 4 18
+GOLPE2 = capas TRENZA_V 5 2, CARA 5 1, TORSO_ADELANTE 5 9 b1, G_ESTOCADA 4 19
+RODAR1 = capas BOLA 4 16
+RODAR2 = capas BOLA_G 4 16
+TREPA = capas TRENZA 4 1, CARA 4 0, TORSO 4 8, BRAZOS_ARRIBA 4 0, G_TREPA 4 18
+HERIDA = capas TRENZA_V 3 2, CARA 3 1, TORSO_ATRAS 3 9 b-1, G_HERIDA 4 18
+MUERE1 = capas TRENZA 4 9, CARA 4 8, TORSO 4 16 b1, G_RODILLAS 4 26
+MUERE2 = capas TRENZA_B 6 12, CARA 6 12, TORSO 5 19 b1, G_RODILLAS 4 26
+MUERE3 = capas TRENZA_B 6 12, CARA 6 12, TORSO 5 19, G_RODILLAS 4 26
+LANZA = QUIETA1 QUIETA2 QUIETA3 QUIETA4 QUIETA5 QUIETA6 QUIETA7 QUIETA8 CAMINA1 CAMINA2 CAMINA3 CAMINA4 CAMINA5 CAMINA6 CAMINA7 CAMINA8 CORRE1 CORRE2 CORRE3 CORRE4 CORRE5 CORRE6 CORRE7 CORRE8 SALTO CAE HERIDA

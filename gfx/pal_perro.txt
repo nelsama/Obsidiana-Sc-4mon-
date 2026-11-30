@@ -1,0 +1,7 @@
+# Sólo para revisar al perro con su paleta (s2).
+paleta fondo=999  111 653 A98 | 111 653 A98 | 111 653 A98 | 111 653 A98
+anim PERRO_CORRE 110
+f PERRO_A 0 19
+f PERRO_B 0 19
+f PERRO_C 0 19
+f PERRO_B 0 19

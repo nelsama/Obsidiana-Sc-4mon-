@@ -1,0 +1,53 @@
+# Metatiles de 16x16 (2x2 tiles). El índice es el orden de este archivo.
+# NOMBRE  arriba-izq arriba-der abajo-izq abajo-der  paletas(4, mismo orden)  propiedades
+# Tiles: nombres de gfx/tiles.txt (admiten +n) o 0 = vacío.
+# Paletas: 0 suelo, 1 verde, 2 ruinas/texto, 3 lejos.
+# Propiedades: S sólido, A sólo por arriba, M mortal, L se trepa,
+# J jade, F fruta, X altar, E salida del nivel, - nada.
+# Sin bits libres: JF = sello, SJF = puerta (objetos.s mira la combinación).
+VACIO        0             0               0               0                0000 -
+COPA         T_COPA        T_COPA+1        T_COPA          T_COPA+1         1111 -
+COPA_BORDE   T_COPA_B      T_COPA_B+1      T_COPA_B+8      T_COPA_B+9       1111 -
+LEJOS        T_LEJOS       T_LEJOS+1       T_LEJOS         T_LEJOS+1        3333 -
+MURO_TOPE    T_LEJOS_TOPE  T_LEJOS_TOPE+1  T_LEJOS_FONDO   T_LEJOS_FONDO+1  3333 -
+MURO         T_LEJOS_FONDO T_LEJOS_FONDO+1 T_LEJOS_FONDO   T_LEJOS_FONDO+1  3333 -
+MURO_PIE     T_LEJOS_FONDO T_LEJOS_FONDO+1 T_LEJOS_PIE     T_LEJOS_PIE+1    3333 -
+SUELO        T_PASTO       T_PASTO+1       T_TIERRA        T_TIERRA+1       1100 S
+TIERRA       T_TIERRA      T_TIERRA+1      T_TIERRA        T_TIERRA+1       0000 S
+TRONCO       T_TRONCO      T_TRONCO+1      T_TRONCO        T_TRONCO+1       0000 -
+RAIZ_I       0             0               0               T_RAIZ_I         0000 -
+RAIZ_D       0             0               T_RAIZ_D        0                0000 -
+MATA         T_MATA        T_MATA+1        T_MATA+2        T_MATA+3         1111 -
+LIANA        T_LIANA       0               T_LIANA         0                1111 L
+LIANA_FIN    T_LIANA       0               T_LIANA_FIN     0                1111 L
+RUINA_I      T_RUINA       T_RUINA+1       T_RUINA         T_RUINA+1        2222 S
+RUINA_C      T_RUINA+1     T_RUINA+1       T_RUINA+1       T_RUINA+1        2222 S
+RUINA_G      T_RUINA+2     T_RUINA+1       T_RUINA+1       T_RUINA+1        2222 S
+RUINA_D      T_RUINA+1     T_RUINA+3       T_RUINA+1       T_RUINA+3        2222 S
+RUINA_1      T_RUINA       T_RUINA+3       T_RUINA         T_RUINA+3        2222 S
+JADE         T_JADE_G      T_JADE_G+1      T_JADE_G+2      T_JADE_G+3       1100 J
+FRUTA        T_FRUTA       T_FRUTA+1       T_FRUTA+2       T_FRUTA+3        2211 F
+ALTAR        T_ALTAR       T_ALTAR+1       T_ALTAR+2       T_ALTAR+3        2222 X
+ALTAR_ON     T_ALTAR_ON    T_ALTAR_ON+1    T_ALTAR+2       T_ALTAR+3        2222 -
+PORTAL_00    T_PORTAL       T_PORTAL+1     T_PORTAL+6     T_PORTAL+7     2222 -
+PORTAL_01    T_PORTAL+2     T_PORTAL+3     T_PORTAL+8     T_PORTAL+9     2222 -
+PORTAL_02    T_PORTAL+4     T_PORTAL+5     T_PORTAL+10    T_PORTAL+11    2222 -
+PORTAL_10    T_PORTAL+12    T_PORTAL+13    T_PORTAL+18    T_PORTAL+19    2222 -
+PORTAL_11    T_PORTAL+14    T_PORTAL+15    T_PORTAL+20    T_PORTAL+21    2222 E
+PORTAL_12    T_PORTAL+16    T_PORTAL+17    T_PORTAL+22    T_PORTAL+23    2222 -
+PORTAL_20    T_PORTAL+24    T_PORTAL+25    T_PORTAL+30    T_PORTAL+31    2222 -
+PORTAL_21    T_PORTAL+26    T_PORTAL+27    T_PORTAL+32    T_PORTAL+33    2222 E
+PORTAL_22    T_PORTAL+28    T_PORTAL+29    T_PORTAL+34    T_PORTAL+35    2222 -
+COPA_BORDE2  T_COPA_B+2    T_COPA_B+3    T_COPA_B+10     T_COPA_B+11      1111 -
+COPA_BORDE3  T_COPA_B+4    T_COPA_B+5    T_COPA_B+12     T_COPA_B+13      1111 -
+COPA_BORDE4  T_COPA_B+6    T_COPA_B+7    T_COPA_B+14     T_COPA_B+15      1111 -
+LEJOS_ALTO   T_LEJOS_ALTO  T_LEJOS_ALTO+1  T_LEJOS_ALTO+2  T_LEJOS_ALTO+3   3333 -
+SELLO_SOL    T_SELLOS      T_SELLOS+1      T_SELLOS+6      T_SELLOS+7       2222 JF
+SELLO_LUNA   T_SELLOS+2    T_SELLOS+3      T_SELLOS+8      T_SELLOS+9       0000 JF
+SELLO_SERP   T_SELLOS+4    T_SELLOS+5      T_SELLOS+10     T_SELLOS+11      1111 JF
+PUERTA_SOL_L  T_LOSA        T_LOSA+1        T_LOSA+2        T_LOSA+3         2222 SJF
+PUERTA_SOL_M  T_SELLOS+0     T_SELLOS+1     T_SELLOS+6     T_SELLOS+7     2222 SJF
+PUERTA_LUNA_L T_LOSA        T_LOSA+1        T_LOSA+2        T_LOSA+3         0000 SJF
+PUERTA_LUNA_M T_SELLOS+2     T_SELLOS+3     T_SELLOS+8     T_SELLOS+9     0000 SJF
+PUERTA_SERP_L T_LOSA        T_LOSA+1        T_LOSA+2        T_LOSA+3         1111 SJF
+PUERTA_SERP_M T_SELLOS+4     T_SELLOS+5     T_SELLOS+10    T_SELLOS+11    1111 SJF

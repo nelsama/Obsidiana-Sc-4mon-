@@ -1,0 +1,12 @@
+# Paletas (RGB444 en hex). fN = paleta de fondo N, sN = de sprite N.
+# Tres colores por paleta (el 0 es transparente). La 'fondo' es BG_COLOR
+# (entrada 15 = color 3 de la paleta de fondo 3).
+f0 211 532 864      # tierra y madera
+f1 031 163 4A4      # follaje, pasto, jade
+f2 301 A43 EDB      # ruinas, corazones; el 3 es el texto (fuente con color 3)
+f3 122 233          # selva lejana entre la niebla (el 3 es el fondo)
+fondo 011           # oscuridad de la selva
+s0 310 A53 E86      # Yara: pelo, bikini y botas (castaño oscuro), piel en sombra, piel con luz
+s1 211 863 DB6      # soldados y arqueros: cuero oscuro, bronce, brillo
+s2 111 653 A98      # perros y humo
+s3 101 963 86B      # lanza: obsidiana oscura, madera, brillo de la obsidiana

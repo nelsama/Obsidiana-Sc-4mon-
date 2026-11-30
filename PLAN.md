@@ -1,0 +1,744 @@
+# Obsidiana — plan
+
+Plataformas de acción con scroll horizontal, original, para la placa 6502
+(Tang Nano 9K), escrito entero en ca65. Nombre provisional.
+Binario: `OBSIDIAN.BIN`, se carga con `LOAD OBSIDIAN.BIN 0800` y `R 0800` (o con `BOOT.INI`).
+
+Referencia técnica: `D:\Proyectos\juegos_6502\DeathCanyon` (misma placa, ca65,
+probado). Se reutiliza su infraestructura; ver §6.
+
+## 1. El juego
+
+**Yara** es la última guerrera de un pueblo de amazonas de la selva. Un imperio
+de conquistadores con máscaras de bronce arrasó su aldea y se llevó la **Lanza
+de Obsidiana**, reliquia de su pueblo. Yara los persigue río arriba, por templos
+hundidos, hasta la fortaleza del volcán.
+
+**Tono:** serio y adulto, de aventura y venganza, en la línea de las películas
+de espada y brujería de los 80. Paleta oscura y terrosa, sin humor infantil.
+Hay violencia de combate, sin sangre explícita. Yara es una guerrera atlética y
+sensual al estilo del género: bikini de armadura, curvas marcadas y un leve
+rebote del busto al moverse; nada explícito.
+
+**Arte de Yara (aprobado el 2026-11-28, se seguirá puliendo):** perfil de
+16×32, trenza larga castaña, bikini y botas en castaño oscuro (comparten
+color con el pelo), piel en dos tonos sin contorno. Estilo inspirado en una
+hoja de referencia del usuario, con dibujo propio. Fuente:
+`gfx/animaciones.txt` (cabeza, peinados, torsos) y `tools/piernas.py`
+(piernas por esqueleto: caminar y correr de 8 frames). Vista previa con
+`python tools/animar.py gfx/animaciones.txt+build/piernas.txt output/animaciones`.
+Hechos: reposo (4), caminar (8), correr (8), salto (4, del primer diseño).
+Faltan en este estilo: golpe, lanzar, rodar, trepar, herida, muerte y la
+lanza en la mano (vertical) como sprite.
+
+Reglas de originalidad: nombre, personajes, mundo, enemigos, niveles, gráficos,
+música y textos son propios. Se toman ideas de *diseño* del género (mapa del
+mundo, llaves, secretos, combate cuerpo a cuerpo), no gráficos, niveles, sonidos,
+personajes ni tablas de ningún otro juego. No se usa código de otros proyectos
+salvo el propio (DeathCanyon).
+
+### Mecánicas
+
+| Mecánica | Detalle |
+|---|---|
+| Correr y saltar | con peso: aceleración y frenada cortas, salto de altura variable, *coyote time* y salto en cola |
+| Golpe de lanza | ataque cuerpo a cuerpo al frente, combo de 2 golpes; también hacia arriba y hacia abajo en el aire |
+| Lanza arrojadiza | se lanza y **se clava en las paredes**: sirve de plataforma para subir. Hay que recogerla (o vuelve sola tras unos segundos); mientras no la tiene, Yara pelea con un cuchillo de menos alcance |
+| Rodar | esquiva corta e invulnerable; pasa por huecos bajos |
+| Trepar | lianas y cuerdas, en vertical |
+| Vida | 4 corazones por nivel; vidas limitadas y reaparición en altares |
+| Recolectables | piedras de jade (puntos, vida extra cada 100) y fruta (cura), como **tiles** del fondo |
+| Llaves | 3 sellos de piedra; abren puertas del mismo sello |
+| Secretos | paredes falsas y lianas ocultas |
+| Elementos | troncos que flotan en el río, plataformas que se derrumban, trampas de dardos, losas que se hunden, puentes de cuerda |
+| Peligros | pinchos, agua profunda, lava, caídas |
+
+### Mundos (cada uno con sus tiles, paleta y enemigos, cargados de la SD)
+
+| Mundo | Ambiente | Elemento propio | Jefe |
+|---|---|---|---|
+| 1 Selva | aldea quemada, río y árboles gigantes | lianas y troncos en el río | El Cazador (mercenario con perros) |
+| 2 Templo hundido | ruinas inundadas | trampas de dardos y losas | La Serpiente de piedra |
+| 3 Fortaleza del volcán | murallas de bronce sobre la lava | plataformas que se derrumban y lava | El General de la máscara |
+
+Cada mundo: 4 niveles + jefe, elegidos desde un **mapa del mundo** con scroll.
+
+### Enemigos (máquinas de estados, §4)
+
+| Enemigo | Comportamiento |
+|---|---|
+| Soldado | patrulla, al verla avanza y golpea con espada |
+| Lancero | mantiene distancia y ataca con alcance largo; hay que rodar |
+| Arquero | quieto en lo alto, dispara cada N frames |
+| Perro de guerra | corre hacia ella y salta |
+| Murciélago o insecto gigante | vuela en onda, ignora el suelo |
+| Escudero | bloquea por delante; hay que golpear desde arriba o por detrás |
+| Jefe | por mundo, combinación de estados con varias fases |
+
+### Controles (por decidir, §8)
+
+Joystick de 1 botón + pulsadores A y B de la placa. Propuesta inicial:
+FIRE = golpe de lanza, ARRIBA = saltar, ABAJO + FIRE = lanzar, ABAJO dos veces
+o pulsador A = rodar, ARRIBA en una liana = trepar. Pulsador B = pausa
+(como en DeathCanyon).
+
+## 2. Plataforma
+
+Fuentes (2026-11-28): manual de vídeo v3.1 (`fpga-6502-16k/docs/07-MANUAL-PROGRAMACION.md`),
+monitor v2.9.0 (`monitor_6502_TN-9k_16k/README.md`).
+
+| Dato | Valor | Consecuencia |
+|---|---|---|
+| CPU | 3,375 MHz, ~56.250 ciclos por frame | lógica holgada |
+| VBLANK | ~4.826 ciclos (medido en DeathCanyon) | sólo OAM, scroll y lo que esté en pantalla |
+| RAM de usuario | `$0800-$7FFF`, 30 KB | código + nivel + cachés |
+| Patrones de fondo | 256 (la fuente ocupa `$20-$7F`) | ~160 libres para el mundo; se pueden pisar las minúsculas |
+| Patrones de sprite | **64** de 8×8 | el recurso más escaso, ver §3 |
+| Sprites | 32 en OAM, 12 por línea | máx. 4 enemigos por línea |
+| Paletas | 4 de fondo + 4 de sprite, 4 colores cada una | una paleta por mundo |
+| Mapa de VRAM | 64×32 tiles, con envoltura | scroll horizontal en anillo |
+| Puerto de VRAM | indirecto, **sin auto-incremento** | ~20 ciclos por escritura |
+| Bandas de raster | 3, con scroll propio | HUD fijo arriba |
+| ROM API | MicroFS (`$BF00`), vídeo (`$BE40`) | carga de mundos y partida guardada |
+
+**Cuándo hace falta VBLANK:** según el manual §1.1, escribir en la VRAM nunca la
+corrompe; sólo produce *tearing* en lo que está a la vista. Por eso:
+- en VBLANK: OAM, registros de scroll y paletas;
+- **fuera** de VBLANK: columnas del tilemap que aún no se ven y patrones de sprite
+  que no está usando ningún sprite (doble búfer, §3).
+
+Las rutinas de vídeo de la ROM destruyen A, X, Y y `$16-$1F` y no son reentrantes:
+sólo en código frío (menús, carga). En el frame, primitivas propias.
+
+## 3. Presupuestos
+
+### Pantalla
+
+| Filas | Uso |
+|---|---|
+| 0 | margen (overscan y desfase de la fila 0) |
+| 1-2 | HUD: banda superior (`RASTER_LINE0 = 24`, `BAND2_X = 0`) |
+| 3-28 | juego: banda media, 26 filas = 208 px = 13 metatiles de alto |
+| 29 | margen |
+
+El scroll sólo es horizontal: el nivel mide **13 metatiles de alto**. El anillo
+sólo reescribe las filas 3-28, así que las filas 1-2 (HUD) no se tocan nunca.
+El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
+
+### Nivel
+
+- **Metatiles** de 16×16 (2×2 tiles): definición 256 × 4 tiles + 1 byte de
+  propiedades + 1 de paleta.
+- Mapa del nivel: 1 byte por metatile, **13 de alto × hasta 224 de ancho**
+  (2.912 B, 3.584 px ≈ 11 pantallas; el límite lo pone el anillo de `camera.s`).
+- Capa de información aparte y dispersa: lista de actores y objetos
+  (tipo, x, y), no un plano entero.
+- Propiedades por metatile: sólido, sólido sólo por arriba, mortal, recolectable,
+  puerta, liana (se trepa), agua, lava, se derrumba, pared donde se clava la lanza.
+- Colisión **por software** contra el mapa en RAM (la del hardware es global y no
+  dice qué sprite choca).
+
+### Memoria
+
+| Rango | Uso | Tamaño |
+|---|---|---|
+| `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
+| `$0200-$07FF` | monitor y su pila: no tocar | |
+| `$0800-$3DFF` | código y constantes (hasta `$3771` el 2026-11-30) | 13,5 KB |
+| `$3E00-$4DFF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados), que se queda ahí para recargarlo | 4 KB |
+| `$4E00-$5AFF` | mapa del nivel | 3,25 KB |
+| `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
+| `$6100-$62FF` | lista de enemigos del nivel (usa menos de 100 B) | 0,5 KB |
+| `$6300-$7AFF` | Yara: caché de patrones y tabla de frames (`YARA.ANI`, 4.210 B con la lanza en la mano) | 6 KB |
+| `$7B00-$7FFF` | variables, actores, colas de vídeo (BSS, ~1 KB); en la fase 6, si la música del mundo viene de la SD, hará falta otro sitio | 1,25 KB |
+
+El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
+y medidor, ya no cabían): la lista de enemigos tenía 2 KB y usaba menos de
+100 B, así que todo lo de debajo subió `$600` y el código ganó 1,5 KB. Las
+herramientas y las pruebas leen las direcciones de `src/hardware.s`
+(`tools/memoria.py`).
+
+Zero page: la ROM API usa `$02-$27` y `$F0-$F7`. Desde el monitor v2.9.0 su pila
+está en `$0660-$07FF` (antes en `$3E00`), así que `$3E00-$3FFF` es del juego.
+
+### Patrones de sprite (128 desde el 2026-11-30)
+
+La placa pasó de 64 a 128 patrones de sprite (FPGA e4c959b, monitor v3.2.2;
+el emulador también). Los de fondo siguen siendo 256.
+
+| Patrones | Uso |
+|---|---|
+| 0-15 | Yara 16×32 (8 patrones) × 2: **doble búfer** |
+| 16-17 | lanza arrojadiza |
+| 18-47, 63 | soldado y arquero (`W1S.CHR`); en el campamento, del Cazador (`W1L5.CHR`) |
+| 48-62 | perro, flecha y humo (también en el campamento) |
+| 64-86 | efectos de golpe (`W1S.CHR`) |
+| 87-101 | soldado y arquero (el Cazador pisa 87-90 en su campamento) |
+| 102-125 | libres |
+| 126-127 | estrellas del mareo del Cazador (`W1L5.CHR`) |
+
+**Animación de Yara:** con 16×32 tiene proporciones de adulta. Cada frame son
+8 patrones × 16 B = 128 B. Se escribe en la mitad que no se ve (fuera de VBLANK)
+y en el VBLANK sólo se cambia el `TILE` de sus 8 sprites. Con el espejo
+horizontal por hardware sólo se guardan los frames mirando a la derecha:
+6 KB de caché = 48 frames (correr 8, saltar y caer 4, golpes 6, lanzar 3,
+rodar 4, trepar 4, quieta y herida 6, morir 4 y reserva). Si el golpe necesita
+más alcance, la punta de la lanza va en un sprite aparte.
+
+Los enemigos no hacen streaming: 2-4 frames precargados por tipo, se anima
+cambiando `TILE`. Los soldados miden 16×32 como Yara; los jefes grandes van
+con tiles de fondo.
+
+### Sprites (32 en OAM, 12 por línea)
+
+| Slots | Uso |
+|---|---|
+| 0-7 | Yara (2×4) |
+| 8-9 | lanza o punta del golpe |
+| 10-29 | enemigos: hasta 5 de 16×16, o 2 soldados de 16×32 (8 slots) más 1 de 16×16 |
+| 30-31 | flechas y efectos |
+
+Peor línea: Yara 2 + lanza 2 + 4 enemigos × 2 = 12. La lógica impide más de
+4 enemigos en la misma franja de 16 px.
+
+### Tiempo por frame
+
+| Momento | Trabajo | Objetivo |
+|---|---|---|
+| VBLANK | OAM (sólo cambios), scroll X, TILE de Yara, paleta si hay efecto | ≤ 4.300 ciclos |
+| Resto | entrada, física, actores, cámara, columna nueva de metatile (2 columnas de tiles: medido ~1.800 µs ≈ 6.000 ciclos), siguiente frame de Yara (~2.500 ciclos), música | ≤ 45.000 ciclos |
+
+Se mide en la fase 2 (como en DeathCanyon: contador de frames tarde).
+
+## 4. Motor
+
+| Módulo | Función |
+|---|---|
+| `main.s` | arranque, comprobación de RAM y ROM API, bucle principal |
+| `video.s` | **único** módulo que escribe la VRAM; colas, caché del OAM, espera de VBLANK |
+| `camera.s` | sigue a Yara con zona muerta; anillo horizontal: columna nueva cada 8 px |
+| `level.s` | carga de nivel y mundo desde la SD; consulta de metatile y propiedades |
+| `physics.s` | velocidades en punto fijo 8.8, gravedad, colisión por ejes contra metatiles |
+| `player.s` | estados de Yara: quieta, corre, salta, cae, golpea, lanza, rueda, trepa, herida, muere |
+| `actors.s` | tabla de actores; cada estado = (frame, duración, función de pensar, siguiente) |
+| `anim.s` | caché de frames y doble búfer de patrones |
+| `items.s` | recolectables y puertas: cambian el metatile en RAM y en la VRAM |
+| `worldmap.s` | mapa del mundo, progreso y partida guardada |
+| `hud.s` | corazones, vidas, jade, lanza, sellos |
+| `sound.s` | efectos y reproductor de música propio para el SID |
+| `input.s` | joystick y pulsadores con antirrebote |
+
+Los actores sólo se activan cerca de la cámara (ventana de ±1 pantalla).
+
+## 5. Archivos en la SD
+
+Nombres 8.3 en mayúsculas.
+
+| Archivo | Contenido |
+|---|---|
+| `OBSIDIAN.BIN` | el programa (desde la fase 6a, sólo código: ~8,5 KB) |
+| `YARA.ANI` | caché de patrones de Yara + tabla de frames (11 B por frame) |
+| `W1.CHR` … `W3.CHR` | patrones de fondo **y de sprite** (enemigos) y paletas del mundo: entradas tipo, índice, 16 B hasta `$FF`; paletas entrada, bajo, alto hasta `$FF` |
+| `W1L1.LVL` … | mapa, tablas de metatiles y actores de cada nivel (formato en `tools/nivel.py`; máx. 3 KB, más los tiles animados en las versiones 3 y 4) |
+| `W1L1.CHR`, `W1L4.CHR` | tiles propios del nivel (la aldea; el río, con la paleta f3 azul), encima de `W1.CHR` |
+| `PRUEBA.LVL` | el nivel de prueba (sólo para las variantes de prueba) |
+| `W1.MUS` … | música del mundo |
+| `MENU.CHR` | tiles y paletas del título y del mapa del mundo |
+| `TITULO.PAN`, `MAPA.PAN` | las dos pantallas (40×30: tile y paleta de cada celda) |
+| `OBSIDIAN.SAV` | partida guardada (32 B, ver la fase 7b): se crea una vez y se reescribe en su sitio |
+
+## 6. Herramientas
+
+- **Reutilizado de DeathCanyon:** `Makefile`, `config/*.cfg`, `hardware.s`,
+  la cola de vídeo de `video.s`, `input.s`, la base de `sound.s`, la lectura y
+  escritura de la SD de `menu.s`, `tools/emu.py` y el esquema de `tools/probar_*.py`.
+- **Gráficos:** LibreSprite (ya en `juegos_6502`) → PNG → `tools/gfx.py`
+  (patrones 2bpp planares y paletas RGB444).
+- **Niveles:** Tiled (editor libre) → JSON → `tools/nivel.py` → `.LVL`.
+- **Emulador:** `D:\Proyectos\EmuladorFpga6502`, con servidor de depuración HTTP.
+
+## 7. Fases
+
+1. **Plan y presupuestos** (este documento).
+2. **Motor base:** copiar la infraestructura, arranque, cola de vídeo, HUD en
+   banda, entrada, medición de ciclos.
+3. **Scroll y nivel:** metatiles, anillo horizontal, cámara, un nivel de prueba
+   incrustado.
+4. **Yara:** física, colisión, salto, golpe, lanza clavada, rodar, trepar, animación con doble búfer.
+5. **Actores:** máquina de estados, 3 enemigos, combate, daño y muerte. ✅
+5b. **Corte vertical del nivel 1-1** (antes de producir en serie): un nivel
+   terminado como el juego final, para fijar la receta de producción.
+   - [x] Arte definitivo de soldado, arquero y perro (aprobado el
+         2026-11-28): soldado de 4 frames, perro de 3, arquero con arco en
+         reposo y tenso. Usan 45 de los 46 patrones libres (18-62).
+   - [x] Yara: herida (tambaleo) y muerte en el suelo (de rodillas y se
+         derrumba), 31 frames y 164 patrones en la caché.
+   - [ ] Yara: la lanza en la mano (sprite vertical). No cabe hasta que cada
+         mundo cargue sus enemigos de la SD (fase 6).
+   - [x] Objetos: jade (vida extra cada 100, contador BCD en el HUD) y
+         fruta (cura un corazón). Son metatiles con propiedades J y F
+         (`src/objetos.s`); al recogerlos queda el aire de esa fila y se
+         redibujan en el VBLANK. El 1-1 tiene 18 jades y 2 frutas.
+   - [x] Altares de reaparición (propiedad X): se encienden y guardan el
+         punto; al perder una vida se vuelve al último, con 1,5 s de
+         invulnerabilidad. Fin de partida: el nivel se recarga entero.
+   - [x] Sonido (`sound.s`, a partir del de DeathCanyon): voz 1 = efectos
+         de Yara (salto, estocada, lanzar, clavar, rodar, herida, muerte,
+         jade, fruta, altar, vida extra); voz 2 = ritmo de la música (bajo y
+         tambores), que cede a los efectos de enemigos (herido, vencido,
+         flecha, estocada del soldado, salto del perro); voz 3 = melodía.
+         Pista de la selva: 64 pasos a 9 frames, la menor pentatónica sobre
+         lam-lam-sol-lam-fa-sol-lam-lam. Contadores `fx_n` para las pruebas
+         (`tools/probar_sonido.py`). Grabación: `output/sonido/selva.wav`.
+   - [x] Final del nivel: pórtico de ruinas de 3×3 metatiles (letra `E` en
+         el ASCII; arte en `tools/portico.py` → bloque `T_PORTAL`, 36 tiles).
+         El hueco central tiene la propiedad E (`P_SALIDA = $80`); al tocarlo
+         (`salida.s`) Yara entra en la oscuridad, todo se queda quieto, suena
+         la fanfarria (`PISTA_VICTORIA`, 32 pasos) y sale «SELVA SUPERADA»;
+         a los ~4,3 s se recarga el nivel con las vidas y el jade que tenga
+         (la fase 6 cargará el siguiente). `tools/probar_salida.py`.
+   - [x] Repaso de los tiles de la selva (aprobado el 2026-11-29): borde de
+         la copa de 16 px con racimos y hojas sueltas que cuelgan, en 4
+         metatiles alternos (64 px de período); troncos lejanos con corteza y
+         horquilla de ramas en la fila 2 (`LEJOS_ALTO`). Los genera
+         `tools/selva.py` (bloques `T_COPA_B`, `T_LEJOS`, `T_LEJOS_ALTO`).
+         Tiles de fondo ocupados hasta el 233 (libres 134-135 y 234-255).
+   - [x] Equilibrio del 1-1 (propuesta del 2026-11-29, por jugar): 140
+         columnas en 5 tramos (aprender; pozo y pilar de la lanza; ruinas y
+         perro; escalera alta; pozo con arquero, dos soldados y pórtico).
+         8 enemigos (máx. 3 por pantalla), 27 jades, 2 frutas, 3 altares,
+         pozos de 3 columnas como mucho, plataformas a 2 filas como mucho.
+         El nivel viejo queda como `niveles/prueba.txt` para las variantes
+         de prueba (`PRUEBA=1`, `FANTASMA=1`, `SIN_ENEMIGOS=1`);
+         `tools/probar_w1l1.py` revisa las reglas del 1-1 de verdad.
+         Lianas (tras jugarlo el usuario): las de adorno acaban en la fila 4
+         y no se alcanzan; las útiles bajan a la fila 6 con un escalón
+         delante: col 85, opcional, a la plataforma alta del jade; col 108,
+         obligatoria, sobre un pozo de 5 que no se salta (probado en el
+         emulador: se aterriza en las cols 113-114, donde hay jade).
+         `REAL=1` compila una variante con el 1-1 de verdad para probarlo.
+         Las lianas se balancean con el viento (aprobado): 8 fases, el cuerpo
+         ±1 px y la punta ±2 px (`tools/liana.py`), que `video.s` copia en
+         los patrones 136-137 cada 12 frames dentro del VBLANK (~170 µs).
+         Una onda que bajaba por la liana se veía girar: descartada.
+         Binario: 16.061 B (quedan ~320 B hasta `$47FF`: lo siguiente que
+         crezca de verdad necesita la fase 6).
+   - [ ] Prueba en la placa real.
+6. **SD y contenido:** carga de mundos y niveles, `nivel.py`, objetos, sellos y puertas.
+   - [x] 6a, carga desde la SD (2026-11-29): `carga.s` lee con la ROM API
+         del monitor v3 (`mfs_open`/`mfs_get_size`/`mfs_read`, carpeta
+         actual) `YARA.ANI` en `ANI`, `W1.CHR` en `CARGA` (y `vid_gfx` lo
+         pasa a la VRAM) y el `.LVL` en `CARGA`. Pantalla «SELVA 1-1 /
+         CARGANDO»; si falta un archivo o no cabe, «FALTA nombre» y B vuelve
+         al monitor. `make` deja en `output/sd/` todo lo de la carpeta del
+         juego; `tools/emu.py` sube esos archivos a la tarjeta del emulador
+         antes de cada `/run`. `tools/probar_carga.py` (7 pruebas).
+         Binario: 16.061 → 8.523 B. Carga en el emulador: ~0,2 s.
+   - 6b:
+     - [x] Niveles encadenados: el pórtico lee `W1L(n+1).LVL` (`sig_nivel`);
+           tras el último vuelve al 1-1 hasta la fase 7. `nivel.py` cuenta
+           los `w1l*.txt` (`N_NIV_W1`). HUD y pantalla de carga con el número.
+     - [x] Sellos y puertas (arte aprobado el 2026-11-29, `tools/sellos.py`):
+           sellos `1` sol (f2), `2` luna (f0), `3` serpiente (f1), que se
+           recogen como el jade; puertas `7` `8` `9`, columnas de 3 (losa,
+           medallón = el propio sello, losa), sólidas. Con su sello, al
+           tocarla de frente se hunde de arriba abajo en 3 pasos de 8 frames
+           y queda el aire de esas filas (muro lejano en las 7-9). Sellos por
+           nivel (`obj_nivel`), 3 casillas en el HUD (fila 2, cols 17-19).
+           Sin bits de propiedad libres: JF = sello, SJF = puerta. Probado en
+           el emulador con un nivel temporal; falta su prueba fija.
+     - [x] La lanza en la mano (aprobada el 2026-11-29): azagaya vertical
+           dibujada dentro de los frames de Yara, en la mano de delante
+           (`TORSO_LANZA` + `LANZA_V` en x = 17, colores de s0). La línea
+           `LANZA =` de `gfx/yara_frames.txt` da los 23 frames con versión
+           `_L` (reposo, caminar, correr, salto, caída, herida);
+           `tools/yara_ani.py` los genera y la tabla `LANZA_FRAMES`, y
+           `jug_dibuja` muestra la versión con lanza si `l_est` = 0 (`y_frame`
+           sigue siendo el frame base). 54 frames, 226 patrones: `YARA.ANI`
+           de 4.210 B en `ANI` (6 KB). También: el brazo de atrás de
+           `TORSO_ATRAS` ya no flota (antebrazo unido al hombro).
+     - [x] Niveles 1-2 (160 columnas: presenta sellos y puertas; la del Sol
+           en el camino, la de la Luna en un camino alto que guarda jade) y
+           1-3 (180 columnas: los tres sellos y sus puertas en el camino).
+           11 y 12 enemigos, 3 altares, 2 frutas y dos pozos de 5 con liana
+           cada uno. `tools/probar_niveles.py` revisa las reglas de diseño en
+           todos los `w1l*.txt` (pozos, lianas, alturas, pilares, enemigos
+           por pantalla, cada puerta con su sello antes, pórtico).
+           `tools/probar_puertas.py` (variante `PUERTAS=1`, nivel corto
+           `PUERTAS.LVL`): sello, puerta que se abre y puerta que no.
+           Encadenado 1-1 → 1-2 → 1-3 → 1-1 comprobado con
+           `make FANTASMA=1 REAL=1`. 168 pruebas en `make prueba`.
+     - [x] Arreglos tras jugarlo (2026-11-29): el perro saltaba a través de
+           lo sólido y el herido retrocedía dentro de los muros (ahora
+           `pared` mira hacia donde se mueven; probado con un perro tras la
+           puerta cerrada de `PUERTAS.LVL`, que sin el arreglo la cruzaba);
+           la lanza en vuelo atravesaba a un enemigo que parpadeaba tras una
+           estocada (ahora `golpe_lanza` le da también entonces); rodar no
+           protegía, y el plan dice que es una esquiva invulnerable (ahora
+           `jug_dano` no hace nada rodando). 171 pruebas.
+7. **Mundo y partida:** mapa del mundo, jefes, guardar, menú.
+   - [x] 7a, título y mapa del mundo (arte aprobado el 2026-11-29):
+         `tools/menu.py` dibuja con tiles las dos pantallas y genera
+         `MENU.CHR` (74 tiles y sus paletas; la 3 sólo tiene 2 colores, su
+         color 3 es el fondo), `TITULO.PAN` y `MAPA.PAN` (40×30: 1200 bytes
+         de tile y 300 de paleta) y `build/menu.inc` (nodos, nombres).
+         `src/menu.s`: título (NUEVA PARTIDA / VOLVER AL MONITOR, cursor,
+         Yara con la lanza) y mapa (nodos superado / abierto / cerrado según
+         `progreso`, Yara sobre el elegido, su nombre abajo, FIRE entra).
+         `main.s`: título → mapa → `jugar` (C = 1 superado: abre el
+         siguiente y vuelve al mapa; C = 0 fin de partida: al título). Las
+         variantes de prueba (`NIVEL_FIJO`) siguen entrando directas a su
+         nivel. Cargas: arranque → título ~0,47 s, mapa → nivel ~0,38 s.
+         Pruebas: `tools/probar_menu.py` (18, con `FANTASMA=1 REAL=1` para
+         el progreso); `probar_carga.py` y `probar_niveles.py` pasan por el
+         menú (`yara_dbg.al_nivel`). 192 pruebas. Código hasta `$2DE9`.
+         Después (a petición del usuario): el río del mapa fluye y el camino
+         se ve por tramos. Tiles animados generales en `video.s`
+         (`vid_anim` con una estructura de `tools/tiles_anim.py`: la liana
+         en los niveles, el agua en el mapa; `vid_init` la apaga, porque en
+         el mapa los tiles 136-137 de la liana eran el brillo del río y el
+         camino y se movían). El camino no está en `MAPA.PAN`: `menu.s` dibuja
+         los tramos de los niveles superados y anima, celda a celda, el que
+         se acaba de abrir (`p_visto`); luego Yara salta al nivel nuevo.
+         196 pruebas. Código hasta `$30BD`.
+   - [x] 7b, partida guardada: `OBSIDIAN.SAV` de 32 bytes ('O','B',
+         versión 1, progreso, vidas, jade, ceros y la suma de los 31
+         primeros), en `carga.s` (`sav_lee`, `sav_guarda`): se crea la
+         primera vez (`mfs_create`) y luego se reescribe en su sitio. Se
+         guarda al superar cada nivel. El título lee la partida y, si es
+         válida, muestra CONTINUAR entre NUEVA PARTIDA y VOLVER AL MONITOR
+         (el cursor se la salta si no hay); continuar abre el mapa con el
+         progreso, el camino, las vidas y el jade guardados. El emulador
+         lista los nombres de 8 letras sin punto (`OBSIDIANSAV`).
+         `probar_menu.py` (28). 202 pruebas. Código hasta `$3224`.
+   - [x] Historia del comienzo (aprobada el 2026-11-29): tras NUEVA
+         PARTIDA, tres páginas (la aldea quemada; el robo de la lanza; Yara,
+         la última de las amazonas, río arriba). `tools/historia.py` genera
+         `H1-H3.CHR` (tiles y paletas propios de cada página) y `.PAN`; las
+         tildes (á é í ó ú ñ ¡ ¿) son tiles propios sobre la fuente de la
+         placa. Las llamas de la página 1 y el río de la 3 se animan; los
+         datos de la animación van tras la pantalla en el `.PAN` (y el agua
+         del mapa, tras `MAPA.PAN`), en `CARGA` + 1500, para no gastar código.
+         Los tiles 0-31 y las letras de la fuente que no se usen también
+         sirven para gráficos (hasta ahora sólo se usaban los 128-255).
+   - [x] Arreglo (2026-11-29, lo vio el usuario): con dos o más tramos del
+         camino hechos, el mapa se colgaba al entrar (sin Yara ni nombre,
+         sin responder): `tramo` guardaba su modo en `m_t`, el contador del
+         bucle que lo llama. Ahora usa `m_modo`. Además el camino sólo se
+         dibuja hacia niveles que existen (el 1-4 y el campamento, cuando
+         los haya). `probar_menu.py` (35) cubre el caso.
+   - [x] Aldea ardiendo al comienzo del 1-1 (aprobada el 2026-11-30): dos
+         chozas redondas con el fuego repartido distinto, empalizada,
+         brasas, humo y el resplandor del incendio (`tools/aldea.py`,
+         variante D, compuesta tile a tile como en la placa). 115 tiles en
+         los huecos del 1-1 (patrones 1-31, libres de la selva, los de
+         sellos y puertas, 234-249, y las letras de la fuente que el nivel no
+         usa: se conservan las de `TEXTO_1_1`); `W1L1.CHR` (sólo esos tiles,
+         `tools/chr_nivel.py`) se carga encima de `W1.CHR` (`chr_propio`).
+         51 metatiles propios del 1-1 (`nivel.py`, `build/aldea.json`) en sus
+         24 primeras columnas (múltiplo de 6: los troncos lejanos no se
+         mueven); el 1-1 pasa a 164 columnas. Carga del nivel ~0,62 s.
+         Llamas animadas, versión ligera: 6 tiles de las puntas (4 fases),
+         en dos grupos de 3 (huecos 1-3 y 4-6); sus fases van al final de
+         `W1L1.LVL` (versión 3), en `CARGA` + `$C00` y + `$D00`. El motor de
+         tiles animados de `video.s` tiene ahora 3 huecos (0: liana o agua;
+         1-2: llamas) y copia como mucho uno por VBLANK. Medido en el 1-1:
+         peor VBLANK 584 µs. Para que cupieran, la C de la fuente es de la
+         aldea en el 1-1 (el medidor «CPU» de las pruebas sale raro allí).
+   - [x] El 1-4, el cruce del río (aprobado el 2026-11-30): 170 columnas,
+         tres ríos (puente de 9 + 5 con un hueco; cinco troncos sin puente;
+         tres tramos de 5 con dos huecos y un tronco). `tools/rio.py` genera
+         sus 62 tiles (`W1L4.CHR`, en los huecos de la aldea, con la paleta
+         f3 en azul nocturno: `chr_nivel.py` admite paletas) y 26 metatiles
+         que `nivel.py` añade tras los del mundo (caracteres `~ = O`; el
+         grupo «detrás», la barandilla, primero: hasta `MT_DETRAS_FIN`).
+         Sobre el río el muro lejano acaba una fila antes. `W1L4.LVL` es de
+         versión 4: tiles animados en `CARGA` + `$C00` (la superficie del
+         agua, 4 fases) y + `$D00` (la línea del agua de los troncos, 4
+         tiles: con los 8 del tronco entero el VBLANK llegaba a 1.338 µs;
+         así, 913).
+         - El agua es mortal (`M`): con la cabeza en ella Yara pierde una
+           vida (`despues`, player.s); antes se va hundiendo por detrás.
+         - Barandilla delante de Yara: el bit PRIO de sus sprites (`y_prio`)
+           cuando está de pie en el puente (celda de las piernas en el grupo
+           «detrás») o en el agua; las celdas de la cuerda son
+           transparentes salvo la cuerda.
+         - Troncos que se hunden (`rio`, objetos.s): al pisarlo pasa por los
+           metatiles hundidos 1-4 px (tabla `caida`: baja a 4, aguanta y
+           sube despacio a 2, donde se queda; lo pidió el usuario para que
+           parezca real); Yara se dibuja otro tanto más abajo (`y_hunde`);
+           al dejarlo vuelve a flotar. La mitad de arriba de troncos y
+           tablones es madera (f0) y la de abajo agua (f3), con lo sumergido
+           del tronco como sombra: sin huecos negros bajo ellos.
+         - `probar_rio.py` (18; variante SIN_ENEMIGOS=1 REAL=1, con una
+           partida guardada con el 1-3 superado). `probar_niveles.py` cuenta
+           el agua como pozo. Código hasta `$3262`. 236 pruebas.
+   - [x] Arreglo (2026-11-30, lo vio el usuario en el 1-3): el perro que
+         saltaba hacia Yara por encima de un pozo «aterrizaba» a la altura de
+         la que salió y se quedaba flotando (y un golpe podía empujar a un
+         soldado o un perro más allá del borde). Ahora un soldado o un perro
+         sin suelo bajo el centro pasa a `A_CAE`: cae y, al salir por abajo,
+         muere y no vuelve (`sin_suelo` y `cae`, actors.s).
+         `probar_pozo.py` (3). El jade sobre los pozos sí flota a propósito.
+   - [x] 7c, el jefe del mundo 1: El Cazador (arte y campamento aprobados
+         el 2026-11-30; los sprites se retocarán al final).
+         - Arte: 24x32 con una paleta de sprite por franja (capucha de
+           jaguar s1, cara y manto s0, chaleco s2, grebas s1); 6 poses
+           (quieto, camina, apunta con la ballesta en una 4.ª columna,
+           embiste, mareado, silba) en 28 patrones (`tools/cazador.py`).
+           En su campamento no hay soldados ni arqueros: sus patrones
+           (18-47) son del jefe, que vienen en `W1L5.CHR` (entradas de tipo
+           1, sprite). Sus frames van tras los de los enemigos en
+           `en_frames` (`build/cazador.inc`): ancho 3 o 4 y las paletas de
+           las 4 filas empaquetadas (`dibuja_uno`).
+         - Campamento: el nivel `W1L5` (5.º nodo del mapa, «EL CAZADOR»),
+           una pantalla de 20 columnas: claro de noche, dos tiendas, la
+           hoguera animada (como las llamas de la aldea), un cráneo en una
+           estaca y la empalizada sólida a los lados (`tools/campamento.py`:
+           84 tiles y 40 metatiles propios, como la aldea). Sin pórtico.
+         - Combate (`jefe`, actors.s): camina hacia Yara y alterna apuntar
+           y disparar un virote (dos con poca vida) con embestir hasta
+           estrellarse contra la empalizada y quedarse mareado. Sólo se le
+           hiere apuntando, mareado o silbando; andando o embistiendo para el
+           golpe. 8 de vida; a media vida silba y salen dos perros. Si Yara
+           pierde una vida, el jefe conserva el daño (`j_vida`). Al vencerlo:
+           la secuencia de fin de nivel («SELVA SUPERADA») y el mundo 1 queda
+           superado (progreso 5).
+         - `probar_jefe.py` (11): un bot que esquiva y ataca a tiempo lo vence
+           en ~40 s. Código hasta `$354A` (~690 B libres). 257 pruebas.
+   - [x] Efectos de golpe (aprobados el 2026-11-30), en los patrones nuevos
+         (64-86, `tools/efectos.py`): un destello rojizo (s0) cuando la
+         estocada o la lanza hieren y chispas de metal (s1) cuando el Cazador
+         para el golpe. Actor `T_CHISPA` de 9 frames (3 dibujos de 16x16) que
+         nace en `hiere`, en el lado del enemigo que da a Yara; sus frames van
+         tras los del Cazador en `en_frames` (llega a 245 de 256 bytes).
+         Código hasta `$360B` (~500 B libres). Arreglo (lo vio el usuario):
+         salían en el suelo (un dibujo de 16 de alto va abajo en la caja de
+         32); ahora, en el centro de la caja de golpe de cada tipo.
+   - [x] Barra de vida del jefe (pedida por el usuario el 2026-11-30): en
+         la fila 2 del HUD, columnas 22-29, 8 segmentos (lleno y vacío: tiles
+         254 y 255 del nivel del jefe, `W1L5.CHR`) con la paleta de los
+         corazones. `hud_frame` la redibuja cuando cambia la vida que da
+         `act_jefe` (0 = sin jefe: en los demás niveles no se dibuja); al
+         vencerlo queda vacía. `probar_jefe.py` (14). Código hasta `$3667`
+         (~410 B libres).
+   - [x] La ballesta del Cazador (2026-11-30, lo pidió el usuario: parecía un
+         palo): arco alto y curvo, culata gruesa con empuñadura y la cuerda
+         en color claro, tensa en V con el virote cargado (APUNTA) o recta
+         tras soltarlo (DISPARA, pose nueva: el estado `J_DISPARO`, 12
+         frames; el 2.º virote con poca vida sale después). El virote nace
+         en la punta de la ballesta, a la altura de la culata. 33 patrones
+         del jefe (también puede usar los nuevos desde el 87).
+         `enemigos.py` comparte los frames iguales (el soldado repetía 2):
+         `en_frames` queda en 242 de 256 bytes. `probar_jefe.py` (15) lee
+         las tablas de actores de una vez. Código hasta `$369A` (~350 B).
+   - [x] IA del Cazador (2026-11-30, la pidió el usuario: atacaba con la
+         ballesta de cerca): guarda la distancia con Yara (se acerca si está
+         a más de 120 px, retrocede mirándola si está a menos de 80) y ataca
+         según dónde esté: desde 90 px apunta y dispara; más cerca, embiste.
+         El mareo tras estrellarse dura 160 frames (~2,7 s): embiste de cerca
+         y, si Yara lo salta, se estrella al otro lado de la arena. El bot de
+         `probar_jefe.py` (16) guarda la distancia al principio (dispara) y
+         luego provoca la embestida; lo vence en ~1 min.
+   - [x] Estrellitas del mareo (aprobadas el 2026-11-30): 3 sprites (patrones
+         126 y 127 de `W1L5.CHR`, grande y pequeña, s1) que giran sobre la
+         cabeza del Cazador mientras está mareado (`estrellas`, al final de
+         `dibuja_uno`; la vuelta de 16 posiciones sigue a su contador).
+         `probar_jefe.py` (17). Código hasta `$3738` (~200 B libres).
+   - [x] Arreglo (2026-11-30, lo vio el usuario: se le mataba a lanzazos
+         mientras apuntaba, sin que llegara a disparar): ahora sólo se le
+         hiere mareado o silbando; andando, apuntando, embistiendo o con la
+         ballesta disparada para el golpe. `probar_jefe.py` (18).
+   - [x] Pulido de Yara (2026-11-30, lo pidió el usuario): el top era una
+         mancha; ahora son dos copas separadas por una línea de piel y algo
+         más de escote (variante D, 3 píxeles en los 4 torsos de
+         `gfx/animaciones.txt`). El reposo pasa de 4 dibujos de 13 frames a 8
+         pasos de 6: el busto se retrasa sólo un paso al bajar y al subir y
+         luego se asienta con el cuerpo (un dibujo nuevo, TRENZA_QUIETA 4).
+         YARA.ANI: 62 frames, 228 patrones, 4.330 bytes.
+         La lanza arrojadiza (en vuelo, clavada o en la estocada) mide 24 px
+         en vez de 16: un tercer sprite (el 10) con el asta de S_LANZA detrás;
+         la punta, lo que hiere y dónde se clava no cambian. Los enemigos
+         usan los sprites 11-31.
+         Llamas: la aldea anima 14 tiles (2 grupos de 7, 4 fases, una cada 5
+         frames: «más fuego»); la hoguera del campamento, 14 tiles con 8
+         fases (una cada 4 frames). Con grupos de 8 el VBLANK llegaba a 1.290
+         µs; con 7, 1.164 (aldea) y 1.179 (campamento). Los datos de las fases
+         los reparte `nivel.py` en los huecos del búfer (sólo las cabeceras
+         van fijas en `CARGA` + `$C00` y + `$D00`): el 1-1 ocupa 3.788 de
+         4.096 bytes.
+         Jade y fruta, que parecían pelotas: el jade es una piedra con musgo
+         (arriba f1, abajo f0; el icono del HUD, una piedrecita) y la fruta,
+         una mata con una copa de bayas (arriba f2, abajo f1); al recogerla
+         queda la mata (`fruta`, objetos.s). Sin tiles nuevos.
+   - [x] Soldado y arquero rediseñados (aprobados el 2026-11-30,
+         `tools/soldado.py`): un hoplita con casco corintio de cresta,
+         coraza, falda de tiras, escudo oblicuo de cara clara con un sol y
+         espada corta; piernas del esqueleto de `tools/piernas.py` vestidas
+         de soldado (muslo de cuero, greba, sandalia). Anda en 6 fases (el
+         cuerpo, 2 alturas), ataca en 3 tiempos (guardia, golpe, recupera) y
+         tiene dibujo de herido. El arquero, del mismo ejército (casco y
+         piernas compartidos): túnica, carcaj y arco largo; reposo, apunta y
+         suelta (12 frames tras disparar). 69 patrones entre los dos.
+         - Patrones de enemigos por zonas (`enemigos.py`): perro, flecha y
+           humo en 48-62 (el Cazador pisa 18-47, el 63 y desde el 87 en su
+           campamento, donde sí hay perros); soldado y arquero en 18-47, 63 y
+           87-125.
+         - Los patrones de sprite van aparte, en `W1S.CHR` (W1.CHR + ellos ya
+           no cabían en los 4 KB de CARGA): `chr_a_vram` en carga.s.
+         - `en_frames` (enemigos, 175 bytes) y `en_frames2` (el Cazador y los
+           efectos): juntos pasaban de 256. Código hasta `$3815`.
+8. **Acabado:** música, efectos, equilibrado y los 3 mundos completos.
+
+Cada fase termina con una prueba en el emulador y la luz verde del usuario.
+
+## 8. Por decidir o comprobar
+
+- **Controles:** en la fase 4 se dejó ARRIBA = saltar, FIRE = golpe,
+  ABAJO + FIRE = lanzar, pulsador A = rodar. Falta probarlos en la placa.
+- **Scroll vertical:** el mapa envuelve cada 32 filas y el HUD necesita filas
+  fijas. Opciones: HUD con sprites, o niveles algo más altos (hasta 30 filas)
+  sin anillo vertical. De momento, alto fijo y secciones unidas por puertas.
+- **Parallax (probado y quitado del 1-1, 2026-11-29):** girar el contenido de
+  los patrones del muro lejano (se repite cada 16 px) a 3/4 de la cámara
+  funcionaba, pero al jugarlo el dibujo parecía «hervir» en vez de deslizarse
+  y los troncos lejanos (uno cada 96 px, no se pueden girar) se quedaban
+  quietos junto a un muro que se movía. Además llenaba el VBLANK.
+  **Para otro mundo** (río o templo, fase 8): parallax por bandas. Pantalla
+  en tres franjas: HUD fijo arriba; en medio, sólo paisaje (copa, troncos
+  lejanos, muro) dibujado una vez en las 64 columnas con un dibujo que se
+  repita cada 512 px, con su propio scroll más lento; abajo, el juego. Cuesta
+  un registro por frame, pero la zona de juego baja a 7-8 filas de metatile
+  y los árboles de primer plano no pueden cruzar la línea de corte. El truco
+  de los patrones sólo vale para dibujos anchos y suaves sin nada delante
+  (cielo, agua).
+  Lo ideal sería una segunda capa de fondo en la placa, pero su BSRAM ya está
+  llena (ver la documentación de `fpga-6502-16k`).
+- **Versión normal sin medidor:** el medidor de tiempos (VBL y CPU en el HUD)
+  y su medición sólo existen en las variantes de prueba (`DEPURA`); las
+  pruebas las cargan. Libera ~110 bytes.
+- **Velocidad de la SD:** medir cuánto tarda en cargar un mundo (objetivo < 1 s).
+- **Fila 0 del mapa:** el manual dice que se ve corrida; no se usa (margen).
+- **Emulador:** confirmar que reproduce el monitor v2.9.0 y la pila en `$0660`.
+
+## 9. Estado (2026-11-28)
+
+- **Fase 1:** plan aprobado.
+- **Fase 2 (motor base):** hecha y probada en el emulador; falta la placa real.
+  Binario: 3.009 B. `make prueba` ejecuta `tools/probar_motor.py` (20 pruebas).
+  - Módulos: `main.s`, `video.s` y `input.s` (adaptados de DeathCanyon),
+    `hud.s`, `data.s`; gráficos en `gfx/tiles.txt` → `tools/gfx.py` (admite
+    bloques de AxH tiles).
+  - Pantalla: HUD en las filas 1-2 (banda superior quieta en 0,0) y juego en
+    las filas 3-28 con scroll X; el mapa da la vuelta a los 512 px.
+  - Yara: 8 sprites 2×4 con espejo y una paleta de sprite por franja
+    (cabeza s0, cuerpo s1, piernas s2). Frames: quieta, correr ×4 (los de paso
+    suben 1 px) y salto; comparten la cabeza y combinan brazos y piernas
+    (24 patrones en total). En esta fase FIRE sólo muestra el frame de salto.
+  - Arte: `gfx/paletas.txt` (fuente única de las paletas) y `gfx/tiles.txt`
+    con bloques, `p=` para la vista previa y líneas `f` de frames.
+    `tools/gfx.py` genera `GFX_TABLA`, `PAL_TABLA` y `FRAME_TABLA` y la vista
+    `output/vista.png`. Escena de prueba: selva de noche con niebla, árboles
+    lejanos, muro de follaje, sotobosque oscuro, árboles grandes, lianas,
+    matas y ruinas, pintada con una tabla de rectángulos.
+  - Tiempos medidos con el contador de µs del timer (latch en `$C03C`) y
+    mostrados en el HUD en hex: volcado del VBLANK ~95-200 µs (objetivo
+    1.274 µs) y frame completo ~1.150 µs (7 % de 16,7 ms).
+  - Pulsador A = `J_BOT_A` (no es FIRE), B = pausa, A + B = volver al monitor.
+  - El pulsador A pone a cero los máximos medidos (sólo en esta fase).
+- **Fase 3 (nivel y scroll):** hecha y probada en el emulador; falta la placa
+  real. Binario: 4.685 B. `make prueba` ejecuta además `tools/probar_nivel.py`
+  (16 pruebas, 36 en total).
+  - Metatiles en `gfx/metatiles.txt` (4 tiles, una paleta por tile y
+    propiedades S/A/M/L). Niveles en ASCII en `niveles/*.txt`;
+    `tools/nivel.py` decora solo el aire (copa, selva lejana, muro) y genera
+    `build/nivel.inc` y `output/niveles/W1L1.LVL` (mismo formato que irá en
+    la SD). `level.s` lo copia a la RAM (`NIVEL` y tablas `MTT_*`).
+  - Anillo: la columna de nivel c va a las columnas de tile (2c) & 63 y
+    (2c+1) & 63; siempre están bien las columnas k-4 .. k+24 de la cámara, así
+    que se escribe sin esperar al VBLANK (`vid_col`).
+  - Cámara con zona muerta de 120 a 184 px y límites del nivel.
+  - Medido: el frame que dibuja una columna nueva usa ~2.970 µs (17 %). Si
+    hiciera falta, `vid_col` se puede desenrollar.
+  - Sin física: Yara camina a 2 px por frame sobre la fila de inicio (pasa
+    por encima de los pozos).
+- **Fase 4 (Yara):** hecha y probada en el emulador; falta la placa real.
+  Binario: 6.988 B. `make prueba` compila además la variante `FANTASMA=1`
+  (sin paredes ni gravedad, para que `probar_nivel.py` recorra el nivel) y
+  ejecuta `tools/probar_yara.py` (25 pruebas, 60 en total).
+  - `player.s`: posición X 16.8, Y 8.8, velocidades 8.8 con signo; colisión
+    por ejes contra las propiedades de los metatiles (caja x+3..x+12,
+    y+2..y+31). Valores en la cabecera del módulo: salto de 49 px (18 px
+    soltando ARRIBA), 1,75 px/frame corriendo, coyote y salto en cola de
+    6 frames.
+  - Estados: normal, trepar (lianas, se suelta con izq./der.), golpe (con la
+    punta de la lanza en sprites 8-9), lanzar, rodar (3 px/frame, caja baja).
+  - Lanza: vuela a 5 px/frame, se clava 4 px en lo sólido, hace de
+    plataforma de un solo sentido y vuelve sola a los 8 s, al pasar de
+    220 px o con ABAJO + FIRE.
+  - `anim.s`: caché de 47 patrones (752 B en `ANI`) y doble búfer en los
+    patrones de sprite 0-7 / 8-15. 12 frames. La caché viene de los
+    bloques `y` de `gfx/tiles.txt` (irá en `YARA.ANI`).
+  - Nivel 1-1: pilar de ruinas de 4 bloques (col 44) más alto que el salto:
+    se pasa clavando la lanza.
+  - Controles provisionales: ARRIBA salta, FIRE golpea, ABAJO + FIRE lanza,
+    pulsador A o ABAJO corriendo rueda. **Por confirmar en la placa.**
+  - Medido: peor frame jugando ~4.900 µs (29 %). Al caer en un pozo se
+    reaparece al principio (la fase 5 pondrá vidas) y la cámara redibuja la
+    ventana entera en un frame (~33 ms); ese frame no cuenta en el máximo.
+  - Pendiente visual: la lanza clavada queda detrás de los pies de Yara
+    (los sprites de menor índice se ven delante).
+- **Yara nueva en el juego (2026-11-28):** 27 frames (reposo 4, caminar 8,
+  correr 8, salto, caída, golpe 2, rodar 2, trepar), 146 patrones = 2.336 B de
+  caché. Cadena: `tools/piernas.py` -> `gfx/animaciones.txt` +
+  `gfx/yara_partes.txt` -> `gfx/yara_frames.txt` -> `tools/yara_ani.py` ->
+  `build/yara.txt` (bloques `y` y líneas `f`) -> `tools/gfx.py`. Todo lo hace
+  `make`. Una sola paleta de sprite (s0); s1 y s2 quedan libres para enemigos.
+  Caminar por debajo de 1 px/frame, correr desde ahí (conserva la fase del
+  paso). `frame_tabla` se recorre con puntero de 16 bits (`anim_dir`).
+  Binario: 8.801 B. 60 pruebas OK.
+  - Pendiente: lanza en la mano como sprite (vertical en reposo), herida y
+    muerte; pulir golpe, rodar y trepar.
+- **Fase 5 (enemigos):** hecha y probada en el emulador; falta la placa
+  real. Binario: 11.871 B. `make prueba`: 79 pruebas (19 en
+  `tools/probar_enemigos.py`).
+  - `actors.s`: 8 casillas; los enemigos del nivel (letras `s`, `p`, `a` en
+    el ASCII, formato .LVL versión 2) aparecen cuando la cámara se acerca y
+    vuelven a la lista al alejarse; los muertos no vuelven hasta el fin de
+    partida. Soldado (patrulla, persigue, estocada con 12 px de alcance,
+    2 de vida), perro (corre y salta, 1), arquero (apunta y dispara flechas
+    horizontales, 1). Humo al morir.
+  - Combate: la estocada (26 px con lanza, 18 con cuchillo) y la lanza en
+    vuelo hieren; el enemigo herido retrocede y parpadea 16 frames.
+  - Yara: 4 corazones, 3 vidas, 90 frames de invulnerabilidad con parpadeo y
+    retroceso; sin corazones salta hacia arriba, cae y pierde una vida; un
+    pozo también. Sin vidas, partida nueva. HUD con corazones y vidas reales.
+  - Arte de enemigos con piezas (`gfx/enemigos.txt`, piernas del esqueleto)
+    -> `tools/enemigos.py` -> patrones fijos 18-55 (quedan 56-63 libres) y
+    tabla `EN_FRAMES` ($FF = tile vacío, no gasta sprite). Paletas s1
+    (bronce) y s2 (perro y humo).
+  - Zero page ampliada a `$28-$EF` (comprobar con la ROM API en la fase 6).
+  - Medido: peor frame ~5,9 ms (35 %) con columnas nuevas y enemigos.
+  - Pendiente: frames de herida y muerte propios de Yara (usa el de caída),
+    arte de enemigos más trabajado, jefe del mundo 1 (fase 7) y límite de
+    enemigos por línea en el diseño de niveles.
+- **Variantes de prueba:** `FANTASMA=1` (atraviesa todo, no muere) para la
+  cámara y los enemigos lejanos; `SIN_ENEMIGOS=1` para las pruebas de
+  movimiento de Yara. `make prueba` compila las dos.
+- **SD del emulador:** el `LOAD` del monitor lee unos 4 KB/s (8,8 KB en
+  ~2,2 s). Las pruebas esperan a que el PC salga de la ROM
+  (`emu.espera_programa`). Tenerlo en cuenta al cargar mundos (fase 6).
+- **En la placa:** copiar `output/sd/` (sin `PRUEBA.LVL`) a una carpeta de
+  la SD, por ejemplo `/OBSIDIAN`, entrar en ella (`CD OBSIDIAN`) y cargar
+  `OBSIDIAN.BIN` en `$0800`. Medir allí el tiempo de carga.
+- **Monitor v3.2.0 (2026-11-29):** FAT16/FAT32 con carpetas (`CD`, `MKDIR`,
+  `fat_readdir`). El emulador ya lee FAT y las 109 pruebas pasan con su ROM por
+  defecto. Página cero: el monitor usa `$02-$27` y la ROM API `$F0-$F7` para
+  parámetros; el juego usa `$28-$EF`, sin choque. En la fase 6, cargar los
+  mundos con la ROM API de la v3 (los nombres `mfs_*` siguen en la tabla).
+  `tools/emu.py` acepta `EMU_ROM` para probar con otra ROM.
+- **Grabar el sonido:** arrancar el emulador con `EMU_WAV=ruta.wav`. Si se
+  cierra a la fuerza, la cabecera queda con tamaño 0 y hay que corregirla.
+- **Observado:** el `/run` del emulador guarda el archivo como `OBSIDIAN.BI`
+  (recorta la extensión). Revisar en la fase 6 cómo nombra los archivos de
+  datos.
