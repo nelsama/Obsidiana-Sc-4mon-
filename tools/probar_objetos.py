@@ -97,7 +97,7 @@ dice("lo recogido sigue recogido", [mt(c, 10) for c in (10, 11, 12)] == [MT["VAC
 # saltar el pozo recogiendo los jades del aire
 emu.joy(["right"], 0)
 espera(lambda: Y.estado()["x"] >= 34 * 16 - 24, 4, 0.01)
-emu.joy(["right", "up"], 0)
+emu.joy(["right", "fire2"], 0)
 espera(lambda: Y.estado()["x"] > 38 * 16 and Y.estado()["suelo"], 4)
 emu.joy_release()
 time.sleep(0.2)

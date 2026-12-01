@@ -90,6 +90,7 @@ J_DOWN  = $08
 J_FIRE  = $10
 J_PAUSE = $20               ; pulsador B
 J_BOT_A = $40               ; pulsador A
+J_FIRE2 = $80               ; botón 2 del joystick (bit 2 de $C000, pin 35)
 
 ; --- Sprites ---
 NSPR     = 32
@@ -116,21 +117,27 @@ PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
 ; --- RAM del nivel (PLAN.md §3) ---
 ; Desde el 2026-11-30 el código llega hasta $3DFF (1,5 KB más): la lista de
 ; enemigos tenía 2 KB reservados y usa menos de 100 bytes, así que todo lo de
-; debajo sube $600. Las herramientas (tools/memoria.py) leen estas
-; direcciones de aquí.
-CARGA    = $3E00            ; búfer de la SD: W1.CHR y luego el nivel (se queda)
-CARGA_MAX = $1000           ; hasta $4DFF (el código acaba en $3DFF)
-NIVEL    = $4E00            ; columnas de metatiles, 13 bytes cada una (hasta $5AFF)
+; debajo sube $600. Desde el 2026-12-01 llega hasta $3FFF (512 bytes más,
+; para agacharse): los niveles miden como mucho 216 columnas (los del mundo 1,
+; 180) y el mapa cabe en $5000-$5AFF. Las herramientas (tools/memoria.py)
+; leen estas direcciones de aquí.
+CARGA    = $4000            ; búfer de la SD: W1.CHR y luego el nivel (se queda)
+CARGA_MAX = $1000           ; hasta $4FFF (el código acaba en $3FFF)
+NIVEL    = $5000            ; columnas de metatiles, 13 bytes cada una (216: hasta $5AFF)
 MTT_TL   = $5B00            ; tablas de metatiles, 256 entradas cada una
 MTT_TR   = $5C00
 MTT_BL   = $5D00
 MTT_BR   = $5E00
 MTT_PAL  = $5F00            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
 MTT_PROP = $6000            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
-ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila) (hasta $62FF)
-ANI      = $6300            ; caché de animación de Yara (16 B por patrón) + frames
-MUS      = $7400            ; MUSICA.SND, las canciones (tras YARA.ANI)
-MUS_MAX  = $0700
+ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
+                            ; 32 (97 B): hasta $617F
+; (2026-11-30: con los 4 frames de trepar, YARA.ANI no cabía; ANI baja a
+; $6200 y la música sube hasta las variables. 2026-12-01: con agacharse,
+; ANI baja a $6180 y la música, 32 bytes más arriba)
+ANI      = $6180            ; caché de animación de Yara (16 B por patrón) + frames
+MUS      = $74A0            ; MUSICA.SND, las canciones (tras YARA.ANI)
+MUS_MAX  = $0660
 ANI_FIN  = $7B00            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02

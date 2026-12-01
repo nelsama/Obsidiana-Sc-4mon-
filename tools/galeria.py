@@ -28,7 +28,9 @@ SEP = 4                                     # separación entre frames (px)
 
 
 def color(pal, c):
-    return gfx.rgb(PAL[16 + pal * 4 + int(c)])
+    # pal: el campo de paleta de los FLAGS (bits 1:0 y bit 3)
+    n = (pal & 3) | ((pal & 8) >> 1)
+    return gfx.rgb(PAL[16 + (n & 3) * 4 + (32 if n >= 4 else 0) + int(c)])
 
 
 def rejilla(filas, pals):
@@ -90,7 +92,7 @@ def yara():
 
 YARA = [("quieta", "QUIETA", 250), ("camina", "CAMINA", 110), ("corre", "CORRE", 80),
         ("salta_y_cae", ("SALTO", "CAE"), 300), ("golpe", "GOLPE", 150), ("rueda", "RODAR", 120),
-        ("trepa", "TREPA", 300), ("herida", "HERIDA", 300), ("muere", "MUERE", 400)]
+        ("trepa", "TREPA", 120), ("herida", "HERIDA", 300), ("muere", "MUERE", 400)]
 
 
 def de_grupo(frames, clave, lanza):
@@ -134,7 +136,7 @@ ENEMIGOS = [("soldado_anda", ("SOLDADO1", "SOLDADO2", "SOLDADO3", "SOLDADO4", "S
             ("soldado_ataca", ("SOLDADO1", "SOLDADO_GUARDIA", "SOLDADO_GOLPE", "SOLDADO_RECUPERA"), 160),
             ("soldado_herido", ("SOLDADO1", "SOLDADO_HERIDO"), 300),
             ("arquero_dispara", ("ARQUERO1", "ARQUERO2", "ARQUERO3"), 300),
-            ("perro_corre", ("PERRO1", "PERRO2", "PERRO3", "PERRO2"), 100),
+            ("perro_corre", ("PERRO1", "PERRO2", "PERRO3", "PERRO4"), 100), ("perro_salta", ("PERRO5",), 0),
             ("flecha", ("FLECHA",), 0), ("humo", ("HUMO",), 0)]
 
 

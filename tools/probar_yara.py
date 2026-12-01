@@ -9,7 +9,7 @@ import yara_dbg as Y
 
 F = {}                                         # constantes F_* del build
 for l in open("build/gfx.inc"):                # (común a todas las variantes)
-    if l.startswith("F_"):
+    if l.startswith("F_") or l.startswith("S_LANZA_D "):
         n, v = l.split("=")
         F[n.strip()] = int(v)
 
@@ -43,7 +43,7 @@ def sprites():
 
 def salto(hold):
     y0 = Y.estado()["y"]
-    emu.joy(["up"], hold)
+    emu.joy(["fire2"], hold)
     ys, t0 = [], time.time()
     while time.time() - t0 < 1.4:
         ys.append(Y.estado()["y"])
@@ -57,9 +57,18 @@ dice("empieza de pie en el suelo", e["suelo"] == 1 and e["y"] == 144, e)
 # --- salto ---
 alto, corto = salto(800), salto(60)
 dice("salto largo de unos 50 px", 44 <= alto <= 54, alto)
-dice("salto corto (soltar ARRIBA) más bajo", 8 <= corto < alto - 15, corto)
+dice("salto corto (soltar el botón 2) más bajo", 8 <= corto < alto - 15, corto)
 e = Y.hasta(lambda e: e["suelo"], 2)
 dice("vuelve al suelo", e and e["y"] == 144, e)
+
+# --- quieta, la lanza va en la mano (dentro del dibujo): sin sprites de lanza
+vis = []
+for _ in range(30):
+    s_ = sprites()
+    vis.append([n for n in (8, 9, 10) if s_[n]["y"] < 240])
+    time.sleep(0.05)
+dice("quieta, sin la lanza horizontal (sprites 8-10 apagados)", not any(vis),
+     [v for v in vis if v][:3])
 
 # --- doble búfer ---
 t0 = {s["tile"] for s in sprites()[:8]}
@@ -93,11 +102,53 @@ dice("pulsador A: rueda", e is not None and abs(e["vx"]) == 3, e and e["vx"])
 foto("f4_rueda")
 dice("y se levanta", Y.hasta(lambda e: e["est"] == E_NORMAL, 2) is not None)
 
+# --- agacharse y estocada baja (2026-12-01) ---
+y_lanza_alta = spr[8]["y"]
+Y.hasta(lambda e: e["suelo"] and e["est"] == E_NORMAL and abs(e["vx"]) < 0.1, 2)
+emu.joy(["down"], 0)
+vistos, diag, fin = set(), None, time.time() + 1.5
+while time.time() < fin:
+    e = Y.estado()
+    vistos.add(e["frame"])
+    if e["frame"] == F["F_AGACHA1"] and diag is None:
+        diag = sprites()
+    if e["frame"] == F["F_AGACHA2"] and F["F_AGACHA1"] in vistos:
+        break
+dice("ABAJO: se agacha (AGACHA1 y luego AGACHA2)",
+     F["F_AGACHA1"] in vistos and F["F_AGACHA2"] in vistos, sorted(vistos))
+dice("al agacharse la lanza va en diagonal (S_LANZA_D)", diag is not None and
+     [diag[n]["tile"] for n in (8, 9, 10)] == [F["S_LANZA_D"] + k for k in range(3)],
+     diag and [diag[n]["tile"] for n in (8, 9, 10)])
+x0 = Y.estado()["x"]
+emu.joy(["down", "left"], 0)
+time.sleep(0.4)
+e = Y.estado()
+dice("agachada no anda: izquierda sólo la vuelve", e["x"] == x0 and e["izq"] == 1, (x0, e["x"], e["izq"]))
+emu.joy(["down"], 0)
+time.sleep(0.1)
+emu.joy(["down", "fire"], 0)
+spr, fin = None, time.time() + 1
+while time.time() < fin and spr is None:
+    e = Y.estado()
+    if e["frame"] == F["F_BAJO2"]:
+        spr = sprites()
+dice("ABAJO + FIRE: estocada baja", spr is not None, e["frame"])
+dice("con la lanza más abajo que de pie", spr is not None and spr[8]["y"] > y_lanza_alta + 8,
+     spr and (spr[8]["y"], y_lanza_alta))
+emu.joy(["down"], 0)
+dice("y sigue agachada", Y.hasta(lambda e: e["est"] == E_NORMAL and e["frame"] == F["F_AGACHA2"], 1)
+     is not None)
+emu.joy(["down", "fire2"], 60)
+dice("ABAJO + botón 2: rueda", Y.hasta(lambda e: e["est"] == E_RUEDA, 1) is not None)
+emu.joy_release()
+Y.hasta(lambda e: e["est"] == E_NORMAL, 2)
+dice("al soltar ABAJO se levanta", Y.v("y_agacha") == 0, Y.v("y_agacha"))
+
 # --- liana (col 17, filas 2-6) ---
 Y.ir_a(17 * 16 - 4)          # pecho (x + 8) dentro de la columna 17
-emu.joy(["up"], 0)
+emu.joy(["up", "fire2"], 0)
 e = Y.hasta(lambda e: e["est"] == E_TREPA, 2)
-dice("saltando con ARRIBA se agarra a la liana", e is not None, e)
+dice("saltando (botón 2) con ARRIBA se agarra a la liana", e is not None, e)
 if e:
     dice("centrada en la liana", e["x"] == 17 * 16 - 4, e["x"])
     y0 = e["y"]
@@ -124,7 +175,7 @@ dice("reaparece al principio", e is not None, Y.estado())
 Y.ir_a(30 * 16)
 emu.joy(["right"], 0)
 Y.hasta(lambda e: e["x"] >= 34 * 16 - 20, 6)
-emu.joy(["right", "up"], 0)
+emu.joy(["right", "fire2"], 0)
 e = Y.hasta(lambda e: e["x"] > 37 * 16 and e["suelo"], 3)
 dice("salta el pozo corriendo", e is not None and e["y"] == 144, e)
 
@@ -139,32 +190,32 @@ dice("y saltando no lo pasa", Y.estado()["x"] == 44 * 16 - 13, alto)
 Y.hasta(lambda e: e["suelo"], 2)
 
 # --- lanza: se clava en el pilar, se sube a ella y pasa por arriba ---
-emu.joy(["down", "fire"], 80)
+emu.joy(["up", "fire"], 80)
 e = Y.hasta(lambda e: e["lanza"] == 2, 2)
-dice("ABAJO + FIRE: la lanza se clava", e is not None and e["lx"] == 44 * 16 - 12,
+dice("ARRIBA + FIRE: la lanza se clava", e is not None and e["lx"] == 44 * 16 - 12,
      e and (e["lanza"], e["lx"], e["ly"]))
 # (la lanza clavada dura 8 s: las capturas, que tardan ~1 s, van al final)
 if e:
     top = e["ly"] + 3
-    emu.joy_release()               # que ABAJO + FIRE no siga pulsado: un
-    fin = time.time() + 2           # segundo FIRE con ABAJO la recuperaría
+    emu.joy_release()               # que ARRIBA + FIRE no siga pulsado: un
+    fin = time.time() + 2           # segundo FIRE con ARRIBA la recuperaría
     while Y.v("joy") and time.time() < fin:
         emu.joy_release()
         time.sleep(0.05)
     time.sleep(0.2)
-    emu.joy(["up"], 300)
+    emu.joy(["fire2"], 300)
     s_ = Y.hasta(lambda s: s["suelo"] and s["y"] == top - 32, 2)
     dice("se sube al asta clavada", s_ is not None, Y.estado())
     time.sleep(0.2)
-    emu.joy(["up", "right"], 0)
+    emu.joy(["fire2", "right"], 0)
     # arriba del pilar está unos 10 frames: el muestreo puede no verlo, pero
     # al otro lado sólo se llega por encima
     s_ = Y.hasta(lambda s: (s["suelo"] and s["y"] == 7 * 16 - 32) or s["x"] >= 45 * 16, 2)
     emu.joy_release()
     dice("y desde ella pasa por encima del pilar", s_ is not None, Y.estado())
     time.sleep(0.3)
-    emu.joy(["down", "fire"], 80)
-    dice("ABAJO + FIRE la recupera", Y.hasta(lambda e: e["lanza"] == 0, 1) is not None)
+    emu.joy(["up", "fire"], 80)
+    dice("ARRIBA + FIRE la recupera", Y.hasta(lambda e: e["lanza"] == 0, 1) is not None)
     foto("f4_pilar")             # Yara arriba del pilar
 emu.joy_release()
 time.sleep(0.3)

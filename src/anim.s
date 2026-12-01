@@ -84,6 +84,12 @@ frame_tabla = ANI + N_YPAT * 16
     rol
     asl vp
     rol
+    pha                     ; (ANI no empieza en una página)
+    lda vp
+    clc
+    adc #<ANI
+    sta vp
+    pla
     adc #>ANI
     sta vp+1
     lda anim_base

@@ -102,16 +102,16 @@ dice("las tres voces van al ritmo de la canción",
      all(abs(c - esperados) <= 1.1 for c in compases), (compases, round(esperados, 1)))
 
 # ------------------------------------------------ efectos de Yara
-pulsa(["up"])
+pulsa(["fire2"])
 dice("salto", fx("SALTO") == 1, fx("SALTO"))
 time.sleep(0.8)
 pulsa(["fire"])
 dice("estocada", fx("ESTOCADA") == 1, fx("ESTOCADA"))
 time.sleep(0.4)
-pulsa(["down", "fire"])
+pulsa(["up", "fire"])
 dice("lanzar", fx("LANZAR") == 1, fx("LANZAR"))
 time.sleep(0.4)
-pulsa(["down", "fire"])                 # recuperarla
+pulsa(["up", "fire"])                 # recuperarla
 emu.joy(["right"], 0)
 espera(lambda: Y.estado()["x"] >= 13 * 16, 6)
 emu.joy_release()

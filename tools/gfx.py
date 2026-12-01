@@ -80,7 +80,8 @@ def lee_paletas(ruta):
         if p[0] == "fondo":
             pal[15] = int(p[1], 16)
             continue
-        base = int(p[0][1]) * 4 + (16 if p[0][0] == "s" else 0)
+        n = int(p[0][1])                # 0-3: entradas 0-31; 4-7 (core 8+8): 32-63
+        base = (n & 3) * 4 + (16 if p[0][0] == "s" else 0) + (32 if n >= 4 else 0)
         for k, c in enumerate(p[1:]):
             pal[base + 1 + k] = int(c, 16)
     return pal
@@ -152,7 +153,7 @@ def main(argv):
     out, tabla, usados, cache = [], [], set(), {}
     for tipo, nombre, idx, a, h, filas, pals in bloques:
         out.append("%s = %d" % (nombre, idx))
-        limite = {"b": 256, "s": 128, "y": 256}[tipo]
+        limite = {"b": 256, "s": 256, "y": 256}[tipo]   # 256 sprites desde la FPGA 16a51b0
         for ty in range(h):
             for tx in range(a):
                 n = idx + ty * a + tx

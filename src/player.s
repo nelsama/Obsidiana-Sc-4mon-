@@ -5,9 +5,10 @@
 ; Velocidades en 8.8 con signo. Caja de colisión: x+3 .. x+12, y+2 .. y+31
 ; (rodando, desde y+16). Los pies están en y+32.
 ;
-; Controles (PLAN.md §8, en prueba): izq./der. = correr, ARRIBA = saltar (o
-; agarrarse a una liana), FIRE = golpe, ABAJO + FIRE = lanzar o recuperar
-; la lanza, pulsador A o ABAJO corriendo = rodar.
+; Controles (2026-12-01, con el botón 2 del joystick): izq./der. = correr,
+; botón 2 = saltar, ARRIBA = agarrarse a una liana y trepar, ABAJO =
+; agacharse, FIRE = golpe (agachada: estocada baja), ARRIBA + FIRE = lanzar o
+; recuperar la lanza, ABAJO + botón 2 o pulsador A = rodar.
 .include "hardware.s"
 .include "gfx.inc"
 .include "yara_lanza.inc"
@@ -26,6 +27,8 @@ E_GOLPE  = 2
 E_LANZA  = 3
 E_RUEDA  = 4
 E_MUERE  = 5
+AG_ABAJO = 4                ; y_agacha: desde aquí, agachada del todo
+AG_MAX   = 6
 VIDA_MAX = 4                ; corazones
 VIDAS_INI = 3
 T_INVULNERABLE = 90         ; frames tras un golpe
@@ -38,10 +41,10 @@ VMAX    = $01C0             ; 1,75 px/frame
 GRAV    = $004C             ; 0,3 px/frame²
 VCAIDA  = $0400             ; 4 px/frame
 VSALTO  = $0580             ; 5,5 px/frame: unos 50 px de altura
-VCORTE  = $0180             ; al soltar ARRIBA subiendo, no más de esto
+VCORTE  = $0180             ; al soltar el botón 2 subiendo, no más de esto
 VRUEDA  = $0300
 COYOTE  = 6                 ; frames para saltar después de dejar el suelo
-BUF_SALTO = 6               ; frames que se recuerda ARRIBA antes de tocar suelo
+BUF_SALTO = 6               ; frames que se recuerda el botón 2 antes de tocar suelo
 DUR_GOLPE = 14                ; 5 de impulso + 9 de estocada
 DUR_LANZA = 12
 DUR_RUEDA = 24
@@ -65,7 +68,7 @@ y_t:      .res 1
 y_izq:    .res 1
 y_frame:  .res 1
 y_anim:   .res 1
-y_paso:   .res 1            ; píxeles trepados (para alternar el dibujo)
+y_paso:   .res 1            ; píxeles trepados (el frame de trepar)
 l_est:    .res 1            ; lanza: 0 en la mano, 1 volando, 2 clavada
 l_x:      .res 2
 l_y:      .res 1
@@ -89,6 +92,8 @@ pie0:     .res 1            ; pies antes de mover
 k0:       .res 1
 k1:       .res 1
 k2:       .res 1
+.bss
+y_agacha: .res 1            ; 0 de pie; 1..AG_MAX agachándose / agachada
 .code
 
 ; ---------------------------------------------------------------------------
@@ -149,6 +154,7 @@ k2:       .res 1
     sta y_anim
     sta y_paso
     sta l_est
+    sta y_agacha
     lda #T_INVULNERABLE     ; al aparecer, un rato invulnerable (parpadea)
     sta y_inv
     lda #0
@@ -302,15 +308,18 @@ k2:       .res 1
     jmp muere
 @vivo:
     jsr lanza_frame
-    lda y_buf               ; el recuerdo de ARRIBA caduca
+    lda y_buf               ; el recuerdo del botón 2 caduca
     beq @b
     dec y_buf
 @b: lda joy_new
-    and #J_UP
+    and #J_FIRE2
     beq @e
+    lda joy                 ; ABAJO + botón 2 es rodar
+    and #J_DOWN
+    bne @e
     lda #BUF_SALTO
     sta y_buf
-@e:
+@e: jsr agacha
 .ifdef FANTASMA
     jsr control_x           ; variante de prueba: sin paredes ni gravedad
     jmp mover_x
@@ -352,7 +361,12 @@ k2:       .res 1
     jsr suelta_lanza
 @mueve:
     lda y_est               ; golpeando o lanzando en el suelo no corre
+    bne @no_corre
+    lda y_agacha            ; agachada tampoco, pero puede volverse
     beq @corre
+    jsr mira_lado
+    jmp @frena
+@no_corre:
     lda y_suelo
     bne @frena
 @corre:
@@ -419,9 +433,9 @@ k2:       .res 1
     and #J_FIRE
     beq @rueda
     lda joy
-    and #J_DOWN
+    and #J_UP
     beq @golpe
-    lda l_est               ; ABAJO + FIRE: lanzar, o recuperar si está fuera
+    lda l_est               ; ARRIBA + FIRE: lanzar, o recuperar si está fuera
     beq @lanza
     lda #0
     sta l_est
@@ -433,6 +447,11 @@ k2:       .res 1
     sta y_t
     rts
 @golpe:
+    lda y_agacha            ; agachándose: la estocada baja, ya abajo
+    beq @alta
+    lda #AG_MAX
+    sta y_agacha
+@alta:
     lda #FX_ESTOCADA
     jsr snd_play
     lda #E_GOLPE
@@ -446,16 +465,15 @@ k2:       .res 1
     lda joy_new
     and #J_BOT_A
     bne @rodar
-    lda joy_new             ; ABAJO corriendo (|vx| >= 1)
+    lda joy_new             ; ABAJO + botón 2
+    and #J_FIRE2
+    beq @liana
+    lda joy
     and #J_DOWN
     beq @liana
-    lda y_vx+1
-    beq @liana
-    cmp #$FF
-    bne @rodar
-    lda y_vx
-    bne @liana              ; -1 < vx < 0
 @rodar:
+    lda #0
+    sta y_agacha
     lda #FX_RUEDA
     jsr snd_play
     lda #E_RUEDA
@@ -620,7 +638,7 @@ k2:       .res 1
     lda y_vy+1
     bpl @fin
     lda joy
-    and #J_UP
+    and #J_FIRE2
     bne @fin
     lda y_vy                ; vy < -VCORTE ?
     cmp #<-VCORTE
@@ -974,8 +992,19 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 ; Trepar: ARRIBA/ABAJO por la liana; izq./der. salta hacia ese lado.
 .proc trepa
     lda joy_new
+    and #J_FIRE2            ; botón 2: salta hacia el lado pulsado (o arriba)
+    beq @lados
+    lda joy
+    and #J_LEFT|J_RIGHT
+    bne @lado
+    lda #0
+    sta y_vx
+    beq @suelta             ; (A = 0: y_vx+1)
+@lados:
+    lda joy_new
     and #J_LEFT|J_RIGHT
     beq @vert
+@lado:
     and #J_LEFT
     beq @der
     lda #1
@@ -1235,13 +1264,14 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 @trepa:
     cpx #E_TREPA
     bne @rueda
-    lda y_paso              ; alterna el espejo cada 8 px
-    lsr
-    lsr
-    lsr
-    and #1
+    lda #0                  ; de espaldas, sin espejo: un frame cada 4 px
     sta y_izq
-    lda #F_TREPA
+    lda y_paso
+    lsr
+    lsr
+    and #3
+    clc
+    adc #F_TREPA1
     rts
 @rueda:
     cpx #E_RUEDA
@@ -1267,10 +1297,20 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     cmp #DUR_GOLPE-5
     bcs @g1
 @g2:
+    lda y_agacha
+    bne @b2
     lda #F_GOLPE2
     rts
+@b2:
+    lda #F_BAJO2
+    rts
 @g1:
+    lda y_agacha
+    bne @b1
     lda #F_GOLPE1
+    rts
+@b1:
+    lda #F_BAJO1
     rts
 @normal:
     lda y_suelo
@@ -1283,6 +1323,16 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     lda #F_SALTO
     rts
 @pie:
+    lda y_agacha            ; agachándose / agachada
+    beq @de_pie
+    cmp #AG_ABAJO
+    bcs @abajo
+    lda #F_AGACHA1
+    rts
+@abajo:
+    lda #F_AGACHA2
+    rts
+@de_pie:
     lda y_vx                ; k1:k0 = |vx|
     ldx y_vx+1
     bpl @abs
@@ -1478,30 +1528,43 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 .proc pon_lanza
     lda l_est
     bne @mundo
-    lda y_est               ; en la mano: sólo se ve en la estocada
-    cmp #E_GOLPE
-    bne @lejos
-    lda y_frame
-    cmp #F_GOLPE2
-    beq @mano
+    lda y_frame             ; en la mano: en la estocada y agachada
+    cmp #F_AGACHA1
+    bne @no_diag
+    jmp lanza_diagonal
+@no_diag:
+    ldx #N_MANO-1
+@busca:
+    cmp mano_f,x
+    beq @es
+    dex
+    bpl @busca
 @lejos:
     jmp @oculta
+@es:
+    cpx #0                  ; la estocada de pie, sólo golpeando (no al lanzar)
+    bne @mano
+    lda y_est
+    cmp #E_GOLPE
+    bne @lejos
 @mano:
     lda y_izq
     sta k1
     lda y_wy
     clc
-    adc #7                  ; asta (fila 3 del sprite) en la mano, y+10
+    adc mano_y,x            ; asta (fila 3 del sprite) a la altura de la mano
     sta py
     lda y_izq
     bne @mano_i
-    lda #12
+    lda mano_x,x            ; a la derecha: x + desplazamiento
     jsr px_de
     jmp @pantalla
 @mano_i:
+    lda mano_x,x            ; a la izquierda: x - desplazamiento
+    sta k0
     lda y_wx
     sec
-    sbc #12
+    sbc k0
     sta px
     lda y_wx+1
     sbc #0
@@ -1596,5 +1659,133 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     rts
 .endproc
 
+; Agachándose: la lanza a 45 grados, 3 sprites (S_LANZA_D) en diagonal en una
+; caja de 24x24 con la mano en el centro: (x+1, y+4) a la derecha; con
+; espejo, (x-9, y+4) y los sprites al revés.
+.proc lanza_diagonal
+    lda y_wy
+    clc
+    adc #4+24               ; (pantalla = mundo + 24)
+    sta k2
+    ldx #0
+@s: lda y_izq
+    bne @izq
+    lda diag_x,x
+    clc
+    adc #1
+    jmp @x
+@izq:
+    lda #16
+    sec
+    sbc diag_x,x
+    sec
+    sbc #9                  ; (con signo)
+@x: sta k0
+    lda k0                  ; px = y_wx + k0 (con signo) - cam_x
+    and #$80
+    beq @pos
+    lda #$FF
+@pos:
+    sta k1
+    lda y_wx
+    clc
+    adc k0
+    sta px
+    lda y_wx+1
+    adc k1
+    sta px+1
+    lda px
+    sec
+    sbc cam_x
+    sta px
+    lda px+1
+    sbc cam_x+1
+    sta px+1
+    beq @vis
+    cmp #1
+    bne @fuera
+    lda px
+    cmp #320-256
+    bcs @fuera
+@vis:
+    lda px
+    sta spr_x+8,x
+    lda px+1
+    and #1
+    sta spr_xh+8,x
+    lda k2
+    clc
+    adc diag_y,x
+    sta spr_y+8,x
+    txa
+    clc
+    adc #S_LANZA_D
+    sta spr_t+8,x
+    lda #3                  ; paleta de la lanza
+    ldy y_izq
+    beq @f
+    ora #FLIP_X
+@f: sta spr_f+8,x
+    jmp @sig
+@fuera:
+    lda #SPR_OFF
+    sta spr_y+8,x
+@sig:
+    inx
+    cpx #3
+    bne @s
+    rts
+.endproc
+
+; ARRIBA o ABAJO aparte, izquierda / derecha sólo cambia hacia dónde mira.
+.proc mira_lado
+    lda joy
+    and #J_LEFT|J_RIGHT
+    beq @fin
+    and #J_LEFT
+    beq @der
+    lda #1
+    bne @pon
+@der:
+    lda #0
+@pon:
+    sta y_izq
+@fin:
+    rts
+.endproc
+
+; Agacharse: en el suelo, de pie (o en la estocada baja), con ABAJO; y_agacha
+; cuenta los frames hasta AG_MAX (los dibujos: AGACHA1 y luego AGACHA2).
+.proc agacha
+    lda y_est
+    cmp #E_GOLPE            ; la estocada baja sigue agachada
+    beq @fin
+    ldx #0
+    cmp #E_NORMAL
+    bne @pon
+    lda y_suelo
+    beq @pon
+    lda joy
+    and #J_DOWN
+    beq @pon
+    ldx y_agacha
+    cpx #AG_MAX
+    bcs @pon
+    inx
+@pon:
+    stx y_agacha
+@fin:
+    rts
+.endproc
+
 .rodata
+; La lanza horizontal en la mano: frame, x del sprite de la punta (a la
+; derecha; a la izquierda, x - esto) e y del sprite (el asta en su fila 3).
+mano_f: .byte F_GOLPE2, F_AGACHA2, F_BAJO1, F_BAJO2
+N_MANO = * - mano_f
+mano_x: .byte 12,       10,        4,       16
+mano_y: .byte 7,        18,        18,      19
+; La lanza diagonal: x e y de sus 3 sprites en la caja de 24x24.
+diag_x: .byte 0, 8, 16
+diag_y: .byte 16, 8, 0
 lanza_frames: LANZA_FRAMES      ; frame -> con la lanza en la mano (yara_ani.py)

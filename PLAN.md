@@ -75,12 +75,15 @@ Cada mundo: 4 niveles + jefe, elegidos desde un **mapa del mundo** con scroll.
 | Escudero | bloquea por delante; hay que golpear desde arriba o por detrás |
 | Jefe | por mundo, combinación de estados con varias fases |
 
-### Controles (por decidir, §8)
+### Controles (desde el 2026-12-01)
 
-Joystick de 1 botón + pulsadores A y B de la placa. Propuesta inicial:
-FIRE = golpe de lanza, ARRIBA = saltar, ABAJO + FIRE = lanzar, ABAJO dos veces
-o pulsador A = rodar, ARRIBA en una liana = trepar. Pulsador B = pausa
-(como en DeathCanyon).
+Joystick de 2 botones (el 2.º, pin 35, en el bit 2 de `$C000`) + pulsadores A
+y B de la placa, como en los plataformas de dos botones: botón 2 = saltar,
+FIRE = golpe de lanza, ARRIBA = agarrarse a una liana y trepar, ABAJO =
+agacharse (y FIRE agachada = estocada baja, para los perros), ARRIBA + FIRE =
+lanzar o recuperar la lanza, ABAJO + botón 2 o pulsador A = rodar. Pulsador
+B = pausa; A + B = salir. El emulador tiene el botón 2 desde el 2026-11-30
+(`fire2` en `/joy`; teclas X o Shift izquierdo).
 
 ## 2. Plataforma
 
@@ -144,13 +147,13 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 |---|---|---|
 | `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
 | `$0200-$07FF` | monitor y su pila: no tocar | |
-| `$0800-$3DFF` | código y constantes (hasta `$3C70` (último byte) el 2026-11-30, con el motor de música nuevo) | 13,5 KB |
-| `$3E00-$4DFF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados), que se queda ahí para recargarlo | 4 KB |
-| `$4E00-$5AFF` | mapa del nivel | 3,25 KB |
+| `$0800-$3FFF` | código y constantes (hasta `$3E02` el 2026-12-01; la variante de prueba más grande, `$3E8A`) | 14 KB |
+| `$4000-$4FFF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados), que se queda ahí para recargarlo | 4 KB |
+| `$5000-$5AFF` | mapa del nivel (216 columnas como mucho; las del mundo 1, 180) | 2,75 KB |
 | `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
-| `$6100-$62FF` | lista de enemigos del nivel (usa menos de 100 B) | 0,5 KB |
-| `$6300-$73FF` | Yara: caché de patrones y tabla de frames (`YARA.ANI`, 4.330 B) | 4,25 KB |
-| `$7400-$7AFF` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,75 KB |
+| `$6100-$617F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
+| `$6180-$749F` | Yara: caché de patrones y tabla de frames (`YARA.ANI`, 4.839 B: 255 patrones de 256 y 69 frames) | 4,8 KB |
+| `$74A0-$7AFF` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
 | `$7B00-$7FFF` | variables, actores, colas de vídeo (BSS) | 1,25 KB |
 
 El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
@@ -620,14 +623,42 @@ Nombres 8.3 en mayúsculas.
            Y un fallo del motor: la duración de las notas salía un paso
            corta (una nota de 1 paso esperaba 256); probar_sonido mide
            ahora que las tres voces avanzan un compás cada 16 × m_fp frames.
+   - [x] Placa nueva (2026-12-01, FPGA 16a51b0, monitor v3.4.0): paletas
+         8+8, flips y prioridad por celda, 512 tiles de fondo y 256
+         patrones de sprite; joystick de dos botones (el 2.º en el bit 2 de
+         `$C000`). La batería entera pasa con el emulador nuevo (270).
+   - [x] Trepar de espaldas (2026-11-30): ciclo de 4 frames mano sobre mano
+         (`tools/trepar.py`, esqueleto), un frame cada 4 px trepados y sin
+         espejo; los brazos van detrás de la cabeza (la liana está delante).
+   - [x] Controles de dos botones (2026-12-01, §1): botón 2 = saltar,
+         ARRIBA + FIRE = lanzar, ABAJO + botón 2 = rodar. Las pruebas pulsan
+         `fire2` (el emulador lo tiene desde el 2026-11-30; la A del mando
+         del PC, desde el 2026-12-01).
+   - [x] Agacharse y estocada baja (2026-12-01, `tools/agachar.py`): las
+         rodillas se doblan con el torso de pie y el cuerpo baja 8 px (los
+         patrones de arriba son los de estar de pie: la caché de Yara está
+         en 255 de 256). La lanza en la mano se ve desde el principio: a
+         45 grados (3 sprites, `S_LANZA_D`, patrones 128-130) y luego
+         horizontal; la estocada baja hiere a la altura de un perro
+         (`y_wy + 22`). `y_agacha` cuenta los frames (BSS).
+   - [x] Perro del imperio (2026-12-01, `tools/perro.py`): 24x16 con yelmo y
+         peto de bronce, cuerpo y patas con esqueleto y la cabeza a mano;
+         galope de 4 frames y salto con las fauces abiertas. Patrones 131+ y
+         la paleta de sprite 4 (`s4`, FLAGS `$08`). En actors.s el jefe se
+         distingue por su tabla de frames (el perro también mide 3 tiles).
+   - Memoria (2026-12-01): el código sube hasta `$3FFF` (niveles de 216
+         columnas como mucho), ANI baja a `$6180` (anim.s ya no exige que
+         empiece en una página) y la música sube a `$74A0`.
+   - Pendiente: la batería entera con el perro nuevo (se paró a medias, sin
+         fallos); `probar_jefe` y `probar_pozo` fallan a veces por sus bots.
 8. **Acabado:** música, efectos, equilibrado y los 3 mundos completos.
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 
 ## 8. Por decidir o comprobar
 
-- **Controles:** en la fase 4 se dejó ARRIBA = saltar, FIRE = golpe,
-  ABAJO + FIRE = lanzar, pulsador A = rodar. Falta probarlos en la placa.
+- **Controles:** con dos botones desde el 2026-12-01 (§1). Falta probarlos en
+  la placa.
 - **Scroll vertical:** el mapa envuelve cada 32 filas y el HUD necesita filas
   fijas. Opciones: HUD con sprites, o niveles algo más altos (hasta 30 filas)
   sin anillo vertical. De momento, alto fijo y secciones unidas por puertas.

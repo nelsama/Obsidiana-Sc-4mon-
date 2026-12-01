@@ -7,7 +7,7 @@
 paleta fondo=999  211 863 DB6 | 211 863 DB6 | 211 863 DB6 | 211 863 DB6
 arma 101 963 86B
 bandas 0000
-marco 16x32
+marco 24x32          # (el perro mide 24 de ancho; los demás se recortan a su ancho)
 
 # ---------------- Soldado del imperio ----------------
 # casco de bronce con penacho oscuro y máscara (mira a la derecha)

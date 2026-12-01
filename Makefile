@@ -51,8 +51,18 @@ $(G)/piernas.txt: tools/piernas.py
 	@mkdir -p $(G)
 	python tools/piernas.py $@
 
-YARA_SRC = gfx/animaciones.txt+$(G)/piernas.txt+gfx/yara_partes.txt
-$(G)/yara.txt $(G)/yara_lanza.inc: gfx/animaciones.txt gfx/yara_partes.txt gfx/yara_frames.txt $(G)/piernas.txt tools/yara_ani.py tools/animar.py
+# Trepar: de espaldas, brazos y piernas con esqueleto (tools/trepar.py).
+$(G)/trepar.txt: tools/trepar.py tools/piernas.py
+	@mkdir -p $(G)
+	python tools/trepar.py $@
+
+# Agacharse y la estocada baja (tools/agachar.py).
+$(G)/agachar.txt: tools/agachar.py tools/piernas.py
+	@mkdir -p $(G)
+	python tools/agachar.py $@
+
+YARA_SRC = gfx/animaciones.txt+$(G)/piernas.txt+gfx/yara_partes.txt+$(G)/trepar.txt+$(G)/agachar.txt
+$(G)/yara.txt $(G)/yara_lanza.inc: gfx/animaciones.txt gfx/yara_partes.txt gfx/yara_frames.txt $(G)/piernas.txt $(G)/trepar.txt $(G)/agachar.txt tools/yara_ani.py tools/animar.py
 	python tools/yara_ani.py $(YARA_SRC) gfx/yara_frames.txt $@ output/yara_frames.png
 
 # Enemigos: piezas -> patrones fijos de la VRAM (18-63) y tabla de frames.
@@ -61,8 +71,13 @@ $(G)/yara.txt $(G)/yara_lanza.inc: gfx/animaciones.txt gfx/yara_partes.txt gfx/y
 $(G)/soldado.txt $(G)/soldado_frames.txt: tools/soldado.py tools/piernas.py tools/animar.py $(G)/piernas.txt
 	python tools/soldado.py $(G)/soldado.txt $(G)/soldado_frames.txt
 
-$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos.txt gfx/enemigos_frames.txt $(G)/piernas.txt $(G)/soldado.txt $(G)/soldado_frames.txt tools/enemigos.py tools/animar.py
-	python tools/enemigos.py gfx/enemigos.txt+$(G)/piernas.txt+$(G)/soldado.txt gfx/enemigos_frames.txt+$(G)/soldado_frames.txt $(G)/enemigos.txt output/enemigos.png
+# El perro del yelmo (2026-12-01): tools/perro.py, cuerpo con esqueleto y
+# cabeza a mano.
+$(G)/perro.txt $(G)/perro_frames.txt: tools/perro.py tools/piernas.py
+	python tools/perro.py --exporta $(G)/perro.txt $(G)/perro_frames.txt
+
+$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos.txt gfx/enemigos_frames.txt $(G)/piernas.txt $(G)/soldado.txt $(G)/soldado_frames.txt $(G)/perro.txt $(G)/perro_frames.txt tools/enemigos.py tools/animar.py
+	python tools/enemigos.py gfx/enemigos.txt+$(G)/piernas.txt+$(G)/soldado.txt+$(G)/perro.txt gfx/enemigos_frames.txt+$(G)/soldado_frames.txt+$(G)/perro_frames.txt $(G)/enemigos.txt output/enemigos.png
 
 # Efectos de golpe: patrones de sprite 64+ (en W1.CHR) y sus frames.
 $(G)/efectos.txt $(G)/efectos.inc: tools/efectos.py $(G)/enemigos.inc $(G)/cazador.inc
@@ -92,16 +107,16 @@ output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
 	python tools/chr_nivel.py output/sd/W1.CHR $(G)/campamento.json $@
 
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) niveles/prueba.txt niveles/puertas.txt
-$(G)/nivel.inc: gfx/metatiles.txt $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/rio.json $(G)/campamento.json tools/nivel.py tools/tiles_anim.py
+$(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/rio.json $(G)/campamento.json tools/nivel.py tools/tiles_anim.py
 	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
 $(G)/liana.inc: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
 	python tools/liana.py gfx/tiles.txt $@
 
-$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
+$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
 	python tools/menu.py $@
 
-$(G)/historia.inc: tools/historia.py tools/menu.py tools/gfx.py tools/tiles_anim.py $(G)/yara.txt gfx/paletas.txt
+$(G)/historia.inc: tools/historia.py src/hardware.s tools/menu.py tools/gfx.py tools/tiles_anim.py $(G)/yara.txt gfx/paletas.txt
 	python tools/historia.py $@
 
 # Música y efectos (aprobados el 2026-11-30): MUSICA.SND va a la SD y

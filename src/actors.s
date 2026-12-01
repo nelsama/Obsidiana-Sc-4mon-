@@ -67,6 +67,7 @@ fil:    .res 1
 col:    .res 1
 fl:     .res 1
 .bss
+tb:     .res 1              ; dibujo: 0 = en_frames, 2 = en_frames2 (el jefe)
 a_tipo: .res MAX_ACT        ; 0 = libre
 a_est:  .res MAX_ACT
 a_xl:   .res MAX_ACT
@@ -1289,11 +1290,16 @@ j_fin:
     cmp #E_GOLPE
     bne @no
     lda y_frame
+    ldx #11                 ; a la altura del pecho
     cmp #F_GOLPE2
+    beq @alto
+    ldx #22                 ; agachada: a la de un perro
+    cmp #F_BAJO2
     bne @no
-    lda y_wy                ; a la altura del pecho
+@alto:
+    txa
     clc
-    adc #11
+    adc y_wy
     sta py
     ; punta: 26 px por delante con la lanza, 18 con el cuchillo
     lda #26
@@ -1577,10 +1583,10 @@ j_fin:
     lda a_est,x
     cmp #A_SALTA
     bne @galope
-    lda #EF_PERRO2          ; en el aire, recogido
+    lda #EF_PERRO5          ; en el aire, con las fauces abiertas
     rts
 @galope:
-    lda a_anim,x            ; 1-2-3-2, uno cada 4 pasos
+    lda a_anim,x            ; galope de 4, uno cada 4 pasos
     lsr
     lsr
     and #3
@@ -1651,6 +1657,7 @@ j_fin:
     bcc @t1
     ldy #2
 @t1:
+    sty tb
     clc
     adc tablas_fr,y
     sta fp
@@ -1681,6 +1688,18 @@ j_fin:
     dec sx+1
 @p: pla
 @f: sta k2                  ; paleta y espejo
+    lda k0                  ; el perro (24 px): centrado en su caja de 16
+    cmp #3
+    bne @no3
+    lda tb
+    bne @no3
+    lda sx
+    sec
+    sbc #4
+    sta sx
+    bcs @no3
+    dec sx+1
+@no3:
     lda #4                  ; Y en pantalla de la fila 0: Y + 24 + (4 - alto) * 8
     sec
     sbc k1
@@ -1735,6 +1754,8 @@ j_fin:
     ldy k0
     cpy #3
     bcc @pf
+    ldy tb                  ; (sólo el jefe, en la 2.ª tabla: el perro también
+    beq @pf                 ; mide 3 de ancho)
     lda pk                  ; el jefe: la paleta de la fila fil
     ldy fil
     beq @p0
@@ -1832,7 +1853,7 @@ en_frames2: CAZ_FRAMES      ; (el jefe: EF_CAZ_*)
     EFECTOS_FRAMES          ; (y los efectos de golpe: EF_GOLPE*, EF_BLOQUEO*)
 chispa_tab: .byte EF_GOLPE1, EF_GOLPE2, EF_GOLPE3, EF_BLOQUEO1, EF_BLOQUEO2, EF_BLOQUEO3
 soldado_tab: .byte EF_SOLDADO1, EF_SOLDADO2, EF_SOLDADO3, EF_SOLDADO4, EF_SOLDADO5, EF_SOLDADO6
-perro_tab:   .byte EF_PERRO1, EF_PERRO2, EF_PERRO3, EF_PERRO2
+perro_tab:   .byte EF_PERRO1, EF_PERRO2, EF_PERRO3, EF_PERRO4
 ; por tipo (0 nada, soldado, perro, arquero, flecha, humo, jefe)
 vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE    ; (la chispa no viene de la lista)
 caja_x:    .byte 0, 3, 1, 3, 0, 0, 5

@@ -31,8 +31,8 @@ río arriba, a través de la selva, hasta el campamento del Cazador.
 | 1-5 | El Cazador | el jefe del mundo, en su campamento |
 
 **Yara**
-- Corre, salta (altura variable, *coyote time*), rueda (invulnerable) y trepa
-  por lianas.
+- Corre, salta (altura variable, *coyote time*), rueda (invulnerable), trepa
+  por lianas y se agacha (estocada baja contra los perros).
 - Golpe de lanza y **lanza arrojadiza**, que se clava en las paredes y sirve
   de plataforma.
 - 4 corazones, vidas, altares de reaparición; jade (vida extra cada 100) y
@@ -102,10 +102,12 @@ La partida se guarda en `OBSIDIAN.SAV` al superar cada nivel.
 | Control | Acción |
 |---|---|
 | Izquierda / derecha | correr |
-| Arriba | saltar (agarrarse a una liana; trepar) |
-| FIRE | golpe de lanza |
-| Abajo + FIRE | lanzar la lanza (o recuperarla) |
-| Pulsador A, o abajo corriendo | rodar |
+| Botón 2 del joystick | saltar (soltarse de la liana) |
+| Arriba | agarrarse a una liana y trepar |
+| Abajo | agacharse |
+| FIRE | golpe de lanza (agachada: estocada baja, para los perros) |
+| Arriba + FIRE | lanzar la lanza (o recuperarla) |
+| Abajo + botón 2, o pulsador A | rodar |
 | Pulsador B | pausa |
 | Pulsadores A + B | salir (reinicia con autoarranque) |
 

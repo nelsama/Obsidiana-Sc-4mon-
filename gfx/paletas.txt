@@ -10,3 +10,4 @@ s0 310 A53 E86      # Yara: pelo, bikini y botas (castaño oscuro), piel en somb
 s1 211 863 DB6      # soldados y arqueros: cuero oscuro, bronce, brillo
 s2 111 653 A98      # perros y humo
 s3 101 963 86B      # lanza: obsidiana oscura, madera, brillo de la obsidiana
+s4 110 332 DA5      # perro del imperio: pelo oscuro, gris, bronce del yelmo (FLAGS $08)

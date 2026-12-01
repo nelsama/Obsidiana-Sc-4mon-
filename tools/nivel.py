@@ -28,7 +28,7 @@ Cada nivel es una rejilla de 13 filas de metatiles (16x16). Leyenda:
 
 Formato del nivel (bloque .LVL, igual en la SD y en el binario):
     'L', versión (2; 3 con dos tiles animados tras el nivel, en CARGA + $C00
-    y + $D00: las llamas del 1-1; 4, igual pero con el río), ancho (20-224 columnas), nº de metatiles,
+    y + $D00: las llamas del 1-1; 4, igual pero con el río), ancho (20-216 columnas), nº de metatiles,
     columna y fila de inicio,
     6 tablas de n bytes: tile arriba-izq, arriba-der, abajo-izq, abajo-der,
     paletas (2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6) y propiedades,
@@ -86,7 +86,7 @@ def construye(ruta, idx):
              if l.strip() and not l.startswith(";")]
     assert len(filas) == FILAS, (ruta, len(filas))
     ancho = max(len(f) for f in filas)
-    assert 20 <= ancho <= 224, ancho      # camera.s cuenta con ello
+    assert 20 <= ancho <= 216, ancho      # el mapa (NIVEL) tiene 216 columnas; camera.s, 224
     g = [list(f.ljust(ancho, ".")) for f in filas]
     m = [[0] * ancho for _ in range(FILAS)]
     ini = (1, 9)

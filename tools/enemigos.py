@@ -26,7 +26,10 @@ VACIO = ("." * 8,) * 8
 # efectos de golpe; 126-127, de las estrellas del Cazador).
 ZONA_JEFE = list(range(48, 63))
 ZONA_RESTO = list(range(18, 48)) + [63] + list(range(87, 126))
-DEL_JEFE = ("PERRO", "FLECHA", "HUMO")
+DEL_JEFE = ("FLECHA", "HUMO")
+# El perro del yelmo (2026-12-01, tools/perro.py): 24x16, desde el 131 (la
+# placa tiene 256 patrones; 128-130 son la lanza en diagonal).
+ZONA_PERRO = list(range(131, 200))
 
 
 def lee_frames(rutas):
@@ -64,7 +67,8 @@ def main(entradas, frames_txt, salida, vista=None):
                     ids.append(255)
                     continue
                 if t not in pats:
-                    zona = ZONA_JEFE if nombre.startswith(DEL_JEFE) else ZONA_RESTO
+                    zona = (ZONA_PERRO if nombre.startswith("PERRO") else
+                            ZONA_JEFE if nombre.startswith(DEL_JEFE) else ZONA_RESTO)
                     assert zona, "no caben los patrones de %s" % nombre
                     pats[t] = zona.pop(0)
                     lista.append(t)
@@ -92,7 +96,8 @@ def main(entradas, frames_txt, salida, vista=None):
     print("%d frames, %d patrones (%d-%d), tabla de %d bytes"
           % (len(tabla), len(lista), BASE, BASE + len(lista) - 1, off))
     if vista:
-        paletas = {1: [0x211, 0x863, 0xDB6], 2: [0x111, 0x653, 0xA98], 3: [0x101, 0x963, 0x86B]}
+        paletas = {1: [0x211, 0x863, 0xDB6], 2: [0x111, 0x653, 0xA98], 3: [0x101, 0x963, 0x86B],
+                   8: [0x110, 0x332, 0xDA5]}   # 8: la paleta de sprite 4 (el perro)
         hoja = [[(60, 60, 60)] * 2 for _ in range(32)]
         for g, pal in imgs:
             h, w = len(g), len(g[0])

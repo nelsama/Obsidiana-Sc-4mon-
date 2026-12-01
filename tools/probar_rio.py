@@ -94,7 +94,7 @@ dice("la barandilla del primer puente en la VRAM (col 24, filas 9-10)",
 
 
 def salta(ms=450):
-    emu.joy(["right", "up"], 0)
+    emu.joy(["right", "fire2"], 0)
     time.sleep(ms / 1000)
     emu.joy(["right"], 0)
     Y.hasta(lambda e: e["suelo"], 3)
@@ -149,7 +149,7 @@ dice("hundido: el metatile de 2 px y Yara 2 px más abajo",
      (emu.ram(memoria.NIVEL + 66 * 13 + 11, 2), Y.v("y_hunde")))
 emu.joy(["right"], 0)
 Y.hasta(lambda e: e["x"] >= 1078, 5, 0.005)
-emu.joy(["right", "up"], 0)
+emu.joy(["right", "fire2"], 0)
 seq, fin = [], time.time() + 2.5
 while time.time() < fin:
     h = Y.v("y_hunde")

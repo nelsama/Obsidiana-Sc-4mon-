@@ -158,7 +158,7 @@ while time.time() < fin:
     d = (bx + 12) - yc
     if est == J_EMBISTE and abs(d) < 70:        # salta la embestida (los virotes,
                                                 # no: en el aire no corre hacia él)
-        emu.joy(["up"], 250)
+        emu.joy(["fire2"], 250)
     elif time.time() - t0 < 15:                 # al principio, quieta lejos: él se
         pass                                    # acerca hasta 120 px y dispara...
     elif est in (A_APUNTA, J_MAREADO, J_SILBA):

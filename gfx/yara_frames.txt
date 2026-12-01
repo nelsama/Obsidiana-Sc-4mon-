@@ -42,7 +42,19 @@ GOLPE1 = capas TRENZA 4 1, CARA 4 0, TORSO_ATRAS 4 8, PIERNAS 4 18
 GOLPE2 = capas TRENZA_V 5 2, CARA 5 1, TORSO_ADELANTE 5 9 b1, G_ESTOCADA 4 19
 RODAR1 = capas BOLA 4 16
 RODAR2 = capas BOLA_G 4 16
-TREPA = capas TRENZA 4 1, CARA 4 0, TORSO 4 8, BRAZOS_ARRIBA 4 0, G_TREPA 4 18
+# Trepar (2026-11-30): de espaldas, mano sobre mano (tools/trepar.py); el
+# juego pasa al siguiente cada 4 px trepados.
+TREPA1 = TREPAR_YARA 0
+TREPA2 = TREPAR_YARA 1
+TREPA3 = TREPAR_YARA 2
+TREPA4 = TREPAR_YARA 3
+# Agacharse (2026-12-01, tools/agachar.py): las rodillas se doblan con el
+# torso de pie y luego el cuerpo baja 8 px justos (los patrones de arriba son
+# los de estar de pie). La lanza en la mano la dibujan sus sprites.
+AGACHA1 = AGACHARSE 1
+AGACHA2 = AGACHARSE 2
+BAJO1 = GOLPE_BAJO 0
+BAJO2 = GOLPE_BAJO 1
 HERIDA = capas TRENZA_V 3 2, CARA 3 1, TORSO_ATRAS 3 9 b-1, G_HERIDA 4 18
 MUERE1 = capas TRENZA 4 9, CARA 4 8, TORSO 4 16 b1, G_RODILLAS 4 26
 MUERE2 = capas TRENZA_B 6 12, CARA 6 12, TORSO 5 19 b1, G_RODILLAS 4 26
