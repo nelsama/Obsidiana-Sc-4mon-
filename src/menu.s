@@ -32,6 +32,8 @@ m_f:    .res 1
 m_c:    .res 1
 m_x:    .res 1
 m_y:    .res 1
+.bss
+m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 .code
 
 ; Título: devuelve A = 0 (nueva partida), 1 (continuar: la partida guardada
@@ -548,11 +550,14 @@ m_y:    .res 1
 .endproc
 
 ; Yara de pie (frame de reposo con la lanza) en x = X, y = Y (sprites 0-7).
+; Las baldosas de pelo (pelo_tabla, como en player.s) van con su paleta.
 .proc yara_en
     stx m_x
     sty m_y
     lda #F_QUIETA1_L
     jsr anim_pon
+    lda pelo_tabla+F_QUIETA1_L
+    sta m_pelo
     ldx #0
 @s: txa
     and #1
@@ -563,7 +568,10 @@ m_y:    .res 1
     sta spr_x,x
     lda #0
     sta spr_xh,x
-    sta spr_f,x
+    lsr m_pelo              ; bit x: baldosa de pelo
+    bcc @p
+    lda #SPR_PAL_PELO
+@p: sta spr_f,x
     txa
     lsr
     asl
@@ -581,6 +589,8 @@ m_y:    .res 1
     rts
 .endproc
 
+SPR_PAL_PELO = $09          ; (como en player.s: la paleta de sprite 5)
+pelo_tabla = ANI + N_YPAT * 16 + N_FRAMES * 11
 .rodata
 n_titulo: .byte "TITULO.PAN", 0
 txt_cont: .byte "CONTINUAR", 0
