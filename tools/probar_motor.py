@@ -129,11 +129,12 @@ dice("correr anima (al menos 3 frames)", len(vistos) >= 3, sorted(vistos))
 time.sleep(0.5)
 pal = []
 for _ in range(20):                 # (si parpadea tras un golpe, esperar a verla)
-    pal = [s["flags"] & 3 for s in emu.vram()["sprites"] if s["n"] < 8]
+    pal = [(s["flags"] & 3) | ((s["flags"] & 8) >> 1) for s in emu.vram()["sprites"] if s["n"] < 8]
     if len(pal) == 8:
         break
     time.sleep(0.05)
-dice("Yara usa sólo la paleta de sprite 0", pal == [0] * 8, pal)
+# (desde el 2026-12-01 es pelirroja: las baldosas de pelo van con la paleta 5)
+dice("Yara usa la paleta de sprite 0 y la del pelo (5)", set(pal) == {0, 5}, pal)
 
 # Tiempos (máximos desde el arranque).
 emu.joy(["right"], 0)

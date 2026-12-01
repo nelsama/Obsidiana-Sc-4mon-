@@ -152,9 +152,9 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 | `$5000-$5AFF` | mapa del nivel (216 columnas como mucho; las del mundo 1, 180) | 2,75 KB |
 | `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
 | `$6100-$617F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
-| `$6180-$749F` | Yara: caché de patrones y tabla de frames (`YARA.ANI`, 4.839 B: 255 patrones de 256 y 69 frames) | 4,8 KB |
-| `$74A0-$7AFF` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
-| `$7B00-$7FFF` | variables, actores, colas de vídeo (BSS) | 1,25 KB |
+| `$6180-$74DF` | Yara: caché de patrones, tabla de frames y baldosas de pelo (`YARA.ANI`, 4.908 B: 255 patrones de 256 y 69 frames) | 4,8 KB |
+| `$74E0-$7B3F` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
+| `$7B40-$7FFF` | variables, actores, colas de vídeo (BSS, ~1.180 B) | 1,2 KB |
 
 El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
 y medidor, ya no cabían): la lista de enemigos tenía 2 KB y usaba menos de
@@ -649,8 +649,25 @@ Nombres 8.3 en mayúsculas.
    - Memoria (2026-12-01): el código sube hasta `$3FFF` (niveles de 216
          columnas como mucho), ANI baja a `$6180` (anim.s ya no exige que
          empiece en una página) y la música sube a `$74A0`.
-   - Pendiente: la batería entera con el perro nuevo (se paró a medias, sin
-         fallos); `probar_jefe` y `probar_pozo` fallan a veces por sus bots.
+   - [x] «CARGANDO» sin letras rotas (2026-12-01): los tiles propios del
+         nivel van en huecos de la fuente (la C y la G, entre otros: la
+         aldea los necesita todos); carga.s borra «CARGANDO» antes de subirlos.
+   - [x] Yara pelirroja (2026-12-01): paleta de sprite 5 (`C42` pelo, `821`
+         sombra caoba, `E86` piel). `yara_ani.py` marca, por frame, las
+         baldosas en las que manda el pelo (un byte tras la tabla de frames
+         de YARA.ANI) y `pon_yara` les pone esa paleta; sombrea la trenza y
+         el pelo de atrás (la coronilla no: pasaba de 256 patrones) y en esas
+         baldosas lo oscuro que no es pelo (bikini, lanza) pasa a caoba.
+   - [x] Yara apoyada en el suelo y sin la cabeza cortada (2026-12-01): sus
+         dibujos acababan en la fila 30 (flotaba 1 px); cada animación se
+         dibuja más abajo con el dy de sus frames, sin cambiar los dibujos.
+         Al caminar y correr la cabeza no sube de la fila 0: el cuello se
+         acorta ese instante (`piernas.py`). La pose quieta, con botas
+         enteras como las demás (sus pies de piel se probaron en todos: no
+         cabían sin quitar la herida con la lanza).
+   - Memoria (2026-12-01): las variables empiezan en `$7B40` (sobraban), la
+         música en `$74E0` y la caché de Yara llega a `$74DF`.
+   - `probar_jefe` y `probar_pozo` fallan a veces por sus bots.
 8. **Acabado:** música, efectos, equilibrado y los 3 mundos completos.
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.

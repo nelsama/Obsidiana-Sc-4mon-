@@ -15,7 +15,7 @@ import sys
 MUSLO, ESPINILLA, PIE = 7.0, 6.6, 2.6
 ANCHO, ALTO = 16, 18
 CADERA_X = 9.5                   # en la parte (el cuerpo va en x = 4 del marco)
-SUELO = 30                       # fila de los pies en el marco de 32
+SUELO = 30                       # fila de los pies en el marco de 32 (yara_ani.py los baja a la 31)
 
 
 def onda(p, centro, ancho, vieja=False):
@@ -162,8 +162,12 @@ def main(salida, n=8):
             # busto: va un frame por detrás del cuerpo (si el cuerpo baja, se
             # queda arriba y al revés), 1 px como mucho
             busto = max(-1, min(1, dys[k - 1] - dy))
+            # la cabeza no sube por encima de la fila 0 del sprite (de 32 px):
+            # si el cuerpo sube, el cuello se acorta ese instante y el pelo no
+            # se corta (antes la coronilla salía plana al caminar y correr)
+            yc = max(0, dy)
             frames.append("f %s %d %d, CARA %d %d, %s %d %d b%d, %s 4 %d, LANZA_H %d %d"
-                          % (h, x, 1 + dy, x, dy, torso, x, 8 + dy, busto, nombre, 18 + dy, x + 2, 13 + dy))
+                          % (h, x, 1 + yc, x, yc, torso, x, 8 + dy, busto, nombre, 18 + dy, x + 2, 13 + dy))
         anims.append("anim TRENZA_%s %d" % (ciclo.upper(), ms))
         anims += frames
         anims.append("")

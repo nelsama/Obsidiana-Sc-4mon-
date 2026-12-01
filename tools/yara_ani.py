@@ -13,6 +13,7 @@ vertical en x = 17, 8 px por encima del torso, con los colores de Yara (a b c
 cada frame, el número de su versión con lanza (o el suyo).
 """
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +21,56 @@ import animar  # noqa: E402
 import gfx  # noqa: E402
 
 X0 = 4                      # columna del cuerpo en el marco de 24 px
+# El pelo (2026-12-01, pelirroja): las capas de estos nombres son pelo (de
+# CARA, salvo el ojo: columna 11 o más de la parte).
+PELO = ("TRENZA", "MELENA", "SUELTO", "CARA")
+
+
+def pelo_de(cfg, capas, g):
+    """Sombrea el pelo (tinta 2 en sus bordes de abajo y de atrás; el de la
+    coronilla, de CARA, no: con él la caché pasaba de 256 patrones) y
+    devuelve, para las 8 baldosas del frame (16 px desde X0), un bit si en
+    ella manda el pelo: esas van con la paleta del pelo (s5: rojo, caoba y
+    piel con luz), y lo oscuro que no es pelo pasa a caoba (tinta 2)."""
+    pelo = [[False] * len(g[0]) for _ in g]
+    sombra = [[False] * len(g[0]) for _ in g]
+    for capa in capas:
+        gg = animar.compone(cfg, [capa])
+        es = capa[0].startswith(PELO)
+        for y in range(len(g)):
+            for x in range(len(g[0])):
+                if gg[y][x] != ".":
+                    ojo = capa[0] == "CARA" and x - capa[1] >= 11
+                    pelo[y][x] = es and gg[y][x] == "1" and not ojo
+                    sombra[y][x] = pelo[y][x] and capa[0] != "CARA"
+    H, W = len(g), len(g[0])
+
+    def es_pelo(y, x):
+        return 0 <= y < H and 0 <= x < W and pelo[y][x] and g[y][x] == "1"
+    nuevo = [list(f) for f in g]
+    for y in range(H):
+        for x in range(W):
+            if es_pelo(y, x) and sombra[y][x] and ((not es_pelo(y + 1, x) and y > 3) or
+                                  (not es_pelo(y, x - 1) and (x + y) % 2 == 0)):
+                nuevo[y][x] = "2"                  # sombra (caoba)
+    mascara = 0
+    for k in range(8):
+        ty, tx = k >> 1, k & 1
+        p = o = 0
+        for y in range(ty * 8, ty * 8 + 8):
+            for x in range(X0 + tx * 8, X0 + tx * 8 + 8):
+                if g[y][x] == "1":
+                    if pelo[y][x]:
+                        p += 1
+                    else:
+                        o += 1
+        if p > o:
+            mascara |= 1 << k
+            for y in range(ty * 8, ty * 8 + 8):
+                for x in range(X0 + tx * 8, X0 + tx * 8 + 8):
+                    if nuevo[y][x] == "1" and not pelo[y][x]:
+                        nuevo[y][x] = "2"          # (bikini, lanza: caoba)
+    return nuevo, mascara
 
 
 def lee_frames(ruta):
@@ -68,14 +119,30 @@ def main(entradas, frames_txt, salida, vista=None):
     nombres = [n for n, _ in base]
     assert all(n in nombres for n in lanza), lanza
     trabajo = [(n, r, False) for n, r in base] + [(n + "_L", dict(base)[n], True) for n in lanza]
+    # Los pies van en y+32: la fila 31 del sprite toca el suelo. Cada
+    # animación (CAMINA, CORRE, QUIETA...) se dibuja dy px más abajo en
+    # pantalla (el dy del frame), lo que haga falta para que su frame más bajo
+    # llegue a la 31: antes acababan en la 30 y Yara flotaba 1 px. Se mueve el
+    # sprite y no el dibujo: bajar el dibujo cambiaba las baldosas y la caché
+    # pasaba de 256 patrones. El bote entre sus frames no cambia.
+    def grupo(n):
+        return re.sub(r"[0-9]*(_L)?$", "", n)
+    bajo = {}
     for nombre, resto, con in trabajo:
         capas = [c for c in capas_de(cfg, resto) if not c[0].startswith("LANZA")]
+        g = animar.compone(cfg, capas)
+        fondo = max(y for y, f in enumerate(g) if any(ch != "." for ch in f))
+        bajo[grupo(nombre)] = max(bajo.get(grupo(nombre), 0), fondo)
+    for nombre, resto, con in trabajo:
+        capas = [c for c in capas_de(cfg, resto) if not c[0].startswith("LANZA")]
+        dy = 31 - bajo[grupo(nombre)]
         if con:
             capas = con_lanza(capas)
         g = animar.compone(cfg, capas)
         g = [fila.replace("a", "1").replace("b", "2").replace("c", "3") if isinstance(fila, str)
              else ["1" if ch == "a" else "2" if ch == "b" else "3" if ch == "c" else ch for ch in fila]
              for fila in g]
+        g, mascara = pelo_de(cfg, capas, g)
         g = [fila[X0:X0 + 16] for fila in g]
         imgs.append(g)
         ids = []
@@ -86,7 +153,7 @@ def main(entradas, frames_txt, salida, vista=None):
                     pats[t] = len(lista)
                     lista.append(t)
                 ids.append(pats[t])
-        lineas.append("f %s 0 0000 %s" % (nombre, " ".join(map(str, ids))))
+        lineas.append("f %s %d 0000 %s %d" % (nombre, dy, " ".join(map(str, ids)), mascara))
     assert len(lista) <= 256, len(lista)
     out = ["# Generado por tools/yara_ani.py desde %s: no editar a mano." % frames_txt,
            "# %d frames, %d patrones (%d bytes de caché)." % (len(lineas), len(lista), 16 * len(lista)), ""]

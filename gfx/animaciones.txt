@@ -227,7 +227,7 @@ parte PIERNAS 16x14
 .......111.111..
 .......111.111..
 .......111.111..
-......2333.2333.
+......1111.1111.
 ................
 # Caminar: contacto, recogida y paso (las otras tres con inv)
 parte C_CONTACTO 16x14

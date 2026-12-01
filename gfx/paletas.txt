@@ -11,3 +11,4 @@ s1 211 863 DB6      # soldados y arqueros: cuero oscuro, bronce, brillo
 s2 111 653 A98      # perros y humo
 s3 101 963 86B      # lanza: obsidiana oscura, madera, brillo de la obsidiana
 s4 110 332 DA5      # perro del imperio: pelo oscuro, gris, bronce del yelmo (FLAGS $08)
+s5 C42 821 E86      # pelo de Yara (pelirroja): rojo, sombra caoba, piel con luz (FLAGS $09)

@@ -59,15 +59,24 @@ def pinta_segs(g, segs, tinta_fn):
                         g[y][x] = c
 
 
+def cabeza(g):
+    """La cabeza de espaldas: todo pelo."""
+    for y in range(H):
+        for x in range(W):
+            if ((x + 0.5 - CX) / 3.4) ** 2 + ((y + 0.5 - 6.2) / 3.6) ** 2 <= 1:
+                g[y][x] = "1"
+
+
 def espalda():
-    """Cabeza (pelo), cuello, espalda con la tira del bikini, la trenza y
-    la braguita."""
+    """Cuello, espalda con la tira del bikini y la braguita (la cabeza y la
+    trenza van aparte, en TRENZA_ESPALDA: son pelo, y así se pueden pintar con
+    su color)."""
     g = vacio()
     for y in range(H):
         for x in range(W):
             px, py = x + 0.5, y + 0.5
-            if ((px - CX) / 3.4) ** 2 + ((py - 6.2) / 3.6) ** 2 <= 1:          # cabeza
-                g[y][x] = "1"
+            if ((px - CX) / 3.4) ** 2 + ((py - 6.2) / 3.6) ** 2 <= 1:          # (la cabeza)
+                continue
             elif 9 <= y <= 10 and 11 <= x <= 12:                                 # cuello
                 g[y][x] = "2"
             elif 10 <= y <= 18:                                                  # espalda
@@ -80,7 +89,14 @@ def espalda():
                         g[y][x] = "1"
             elif 19 <= y <= 21 and abs(px - CX) <= 3.8 - (y - 19) * 0.4:        # braguita
                 g[y][x] = "1"
-    for y in range(9, 17):                                                       # trenza
+    return ["".join(f) for f in g]
+
+
+def trenza_espalda():
+    """La cabeza y la trenza que baja por la espalda."""
+    g = vacio()
+    cabeza(g)
+    for y in range(9, 17):
         x = 11 + (y % 2)
         g[y][x] = "1"
         g[y][x + (1 if y % 2 == 0 else -1)] = "1"
@@ -135,6 +151,9 @@ def main(salida):
     out.append("parte LIANA 2x32")
     out += ["ab"] * 32
     out.append("")
+    out.append("parte TRENZA_ESPALDA %dx%d" % (W, H))
+    out += trenza_espalda()
+    out.append("")
     out.append("parte ESPALDA %dx%d" % (W, H))
     out += espalda()
     out.append("")
@@ -150,11 +169,11 @@ def main(salida):
         # los brazos, detrás de la espalda y la cabeza: la liana está delante
         # de Yara, así que las manos que agarran a la altura de la cabeza
         # quedan tapadas por ella (sólo se ve la de arriba, sobre la cabeza)
-        out.append("f LIANA 11 0, PIERNAS_%d 0 0, BRAZOS_%d 0 0, ESPALDA 0 0" % (k, k))
+        out.append("f LIANA 11 0, PIERNAS_%d 0 0, BRAZOS_%d 0 0, ESPALDA 0 0, TRENZA_ESPALDA 0 0" % (k, k))
     out.append("")
     out.append("anim TREPAR_YARA 120     # la del juego: sin la liana (es del fondo)")
     for k in range(4):
-        out.append("f PIERNAS_%d 0 0, BRAZOS_%d 0 0, ESPALDA 0 0" % (k, k))
+        out.append("f PIERNAS_%d 0 0, BRAZOS_%d 0 0, ESPALDA 0 0, TRENZA_ESPALDA 0 0" % (k, k))
     open(salida, "w", encoding="utf-8").write("\n".join(out) + "\n")
 
 

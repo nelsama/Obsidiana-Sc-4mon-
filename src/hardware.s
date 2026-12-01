@@ -136,9 +136,9 @@ ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila);
 ; $6200 y la música sube hasta las variables. 2026-12-01: con agacharse,
 ; ANI baja a $6180 y la música, 32 bytes más arriba)
 ANI      = $6180            ; caché de animación de Yara (16 B por patrón) + frames
-MUS      = $74A0            ; MUSICA.SND, las canciones (tras YARA.ANI)
+MUS      = $74E0            ; MUSICA.SND, las canciones (tras YARA.ANI)
 MUS_MAX  = $0660
-ANI_FIN  = $7B00            ; (ahí empiezan las variables)
+ANI_FIN  = $7B40            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02
 P_MORTAL = $04

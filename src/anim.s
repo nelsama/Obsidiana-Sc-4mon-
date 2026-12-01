@@ -10,7 +10,7 @@
 .import vid_spat
 .importzp vp
 .export anim_init, anim_pon, anim_dir
-.exportzp anim_base, fr_p
+.exportzp anim_base, fr_p, anim_act
 .zeropage
 anim_base: .res 1           ; búfer en uso: 0 u 8
 anim_act:  .res 1           ; frame que hay en él ($FF = ninguno)

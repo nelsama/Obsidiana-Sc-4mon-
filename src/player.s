@@ -14,7 +14,7 @@
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, snd_play
 .import spr_x, spr_xh, spr_y, spr_t, spr_f
-.importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p
+.importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
@@ -94,6 +94,7 @@ k1:       .res 1
 k2:       .res 1
 .bss
 y_agacha: .res 1            ; 0 de pie; 1..AG_MAX agachándose / agachada
+y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: sprite k)
 .code
 
 ; ---------------------------------------------------------------------------
@@ -1413,6 +1414,9 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 
 ; Sprites 0-7. X en pantalla = y_wx - cam_x; Y = y_wy + 24 + dy.
 .proc pon_yara
+    ldy anim_act            ; baldosas de pelo del frame que se ve
+    lda pelo_tabla,y
+    sta y_pelo
     lda y_frame             ; dy y paletas del frame
     jsr anim_dir
     ldy #9
@@ -1497,6 +1501,14 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     lsr
 @bajo:
     and #$0F
+    sta k2
+    lda bit_spr,x           ; baldosa de pelo: la paleta del pelo
+    and y_pelo
+    beq @no_pelo
+    lda #SPR_PAL_PELO
+    sta k2
+@no_pelo:
+    lda k2
     ldy y_izq
     beq @f
     ora #FLIP_X
@@ -1779,6 +1791,12 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 .endproc
 
 .rodata
+; Pelirroja (2026-12-01): en las baldosas de pelo (bit k de pelo_tabla, tras
+; la tabla de frames en YARA.ANI) el sprite k usa la paleta del pelo, s5 (rojo,
+; caoba y piel con luz). FLAGS de la paleta 5: bits 1:0 = 1 y bit 3.
+SPR_PAL_PELO = $09
+pelo_tabla = ANI + N_YPAT * 16 + N_FRAMES * 11
+bit_spr: .byte 1, 2, 4, 8, 16, 32, 64, 128
 ; La lanza horizontal en la mano: frame, x del sprite de la punta (a la
 ; derecha; a la izquierda, x - esto) e y del sprite (el asta en su fila 3).
 mano_f: .byte F_GOLPE2, F_AGACHA2, F_BAJO1, F_BAJO2

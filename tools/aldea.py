@@ -528,6 +528,8 @@ ALDEA_COLS = 24                             # (múltiplo de 6: los troncos lejan
 # Caracteres que el 1-1 sigue necesitando de la fuente (HUD, «SELVA
 # SUPERADA» y avisos de carga). La C sólo la usa el medidor «CPU» de las
 # variantes de prueba: en el 1-1 se usa para la aldea (allí sale rara).
+# Tampoco están la G y la H: «CARGANDO» se borra antes de subir estos tiles
+# (carga.s, carga_juego), y la aldea necesita todos los huecos.
 TEXTO_1_1 = " -:.0123456789ABDEFILMNOPRSTUVW"
 
 

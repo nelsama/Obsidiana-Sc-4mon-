@@ -43,7 +43,8 @@ def lee_tiles(ruta):
         cab = lineas[i].split()
         if cab[0] == "f":
             frames.append((cab[1], int(cab[2]), [int(c) for c in cab[3]],
-                           [cab[4 + k] for k in range(8)]))
+                           [cab[4 + k] for k in range(8)],
+                           int(cab[12]) if len(cab) > 12 else 0))   # baldosas de pelo
             i += 1
             continue
         tipo, nombre, idx = cab[0], cab[1], int(cab[2])
@@ -126,7 +127,7 @@ def vista(ruta, bloques, frames, pal, mostrar="bsf", escala=4):
             continue
         piezas.append((8 * a, 8 * h, lambda x, y, f=filas, p=pals, e=es:
                        color(e, p[y // 8], int(f[y][x]))))
-    for nombre, dy, pals, ts in (frames if "f" in mostrar else []):
+    for nombre, dy, pals, ts, _m in (frames if "f" in mostrar else []):
         def px(x, y, ts=ts, pals=pals):
             fila = pat[("y", int(ts[(y // 8) * 2 + x // 8]))]
             return color(True, pals[y // 8], int(fila[y % 8][x % 8]))
@@ -168,7 +169,7 @@ def main(argv):
                         out.append("GFXO_%s = %d" % (nombre, 18 * len(tabla)))
                     tabla.append((0 if tipo == "b" else 1, n, planos(trozo)))
     assert sorted(cache) == list(range(len(cache))), "caché con huecos"
-    for k, (nombre, dy, pals, ts) in enumerate(frames):
+    for k, (nombre, dy, pals, ts, _m) in enumerate(frames):
         out.append("F_%s = %d" % (nombre, k))
         for t in ts:
             assert ("y", int(t)) in usados, (nombre, t)
@@ -182,7 +183,7 @@ def main(argv):
         for e in sorted(pal):
             f.write("  .byte %d,$%02X,$%02X\n" % (e, pal[e] & 255, pal[e] >> 8))
         f.write("  .byte $FF\n.endmacro\n.macro FRAME_TABLA\n")
-        for nombre, dy, pals, ts in frames:
+        for nombre, dy, pals, ts, _m in frames:
             f.write("  .byte %s,%d,$%X%X,$%X%X  ; %s\n" % (
                 ",".join(ts), dy & 255, pals[1], pals[0], pals[3], pals[2], nombre))
         f.write(".endmacro\n.macro YARA_TABLA\n")
@@ -194,9 +195,12 @@ def main(argv):
     # paletas (entrada, bajo, alto; $FF). Mismo formato que leía vid_init.
     os.makedirs("output/sd", exist_ok=True)
     ani = b"".join(bytes(cache[n]) for n in range(len(cache)))
-    for nombre, dy, pals, ts in frames:
+    for nombre, dy, pals, ts, _m in frames:
         ani += bytes([int(t) for t in ts] + [dy & 255, pals[1] << 4 | pals[0],
                                            pals[3] << 4 | pals[2]])
+    # tras la tabla de frames, un byte por frame: las baldosas de pelo (bit k
+    # = sprite k de Yara, con la paleta del pelo; 2026-12-01)
+    ani += bytes(m for *_r, m in frames)
     # Desde el 2026-11-30 los patrones de sprite van aparte, en W1S.CHR (el
     # mismo formato, sin paletas): juntos no cabían en los 4 KB de CARGA.
     chr_ = b"".join(bytes([t, n] + d) for t, n, d in tabla if t == 0) + bytes([255])

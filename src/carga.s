@@ -127,6 +127,9 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda #<n_spr
     ldx #>n_spr
     jsr chr_a_vram          ; los patrones de sprite (enemigos y efectos)
+    ldx #<txt_borra         ; los tiles propios del nivel van en huecos de la
+    ldy #>txt_borra         ; fuente (la C y la G): «CARGANDO» se borra antes
+    jsr texto
     jsr chr_propio          ; y los del nivel, si tiene (la aldea del 1-1)
     ; (sigue)
 .endproc
@@ -444,6 +447,8 @@ txt_carga:
     .byte FILA_TXT, 15, "SELVA 1-", 0
 txt_cargando:
     .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
+txt_borra:
+    .byte FILA_TXT + 2, 15, "        ", 0, $FF
 txt_falta:
     .byte FILA_TXT + 4, 14, "FALTA", 0
     .byte FILA_TXT + 6, 12, "B: AL MONITOR", 0, $FF
