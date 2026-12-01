@@ -208,7 +208,7 @@ def titulo():
         x += 3
     texto(p, 10, 10, "LA LANZA DE OBSIDIANA")
     texto(p, FILA_MENU, 14, "NUEVA PARTIDA")      # CONTINUAR y el cursor, menu.s
-    texto(p, FILA_MENU + 4, 14, "VOLVER AL MONITOR")
+    texto(p, FILA_MENU + 4, 14, "SALIR")              # reinicia con autoarranque
     for c in range(40):
         pon(p, 24, c, "BORDE%d" % (c % 2), 0)
     selva(p, 25, 30)
@@ -354,7 +354,7 @@ def chr_(idx):
                 continue
             v = PAL[p][c]
             out += bytes([p * 4 + c + 1, v & 255, v >> 8])
-    out += bytes([15, FONDO & 255, FONDO >> 8, 255])
+    out += bytes([15, FONDO & 255, FONDO >> 8]) + gfx.paletas_sprite() + bytes([255])
     return out
 
 

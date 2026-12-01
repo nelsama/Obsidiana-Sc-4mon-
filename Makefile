@@ -98,18 +98,26 @@ $(G)/nivel.inc: gfx/metatiles.txt $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/r
 $(G)/liana.inc: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
 	python tools/liana.py gfx/tiles.txt $@
 
-$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py tools/gfx.py tools/tiles_anim.py
+$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
 	python tools/menu.py $@
 
-$(G)/historia.inc: tools/historia.py tools/menu.py tools/gfx.py tools/tiles_anim.py $(G)/yara.txt
+$(G)/historia.inc: tools/historia.py tools/menu.py tools/gfx.py tools/tiles_anim.py $(G)/yara.txt gfx/paletas.txt
 	python tools/historia.py $@
+
+# Música y efectos (aprobados el 2026-11-30): MUSICA.SND va a la SD y
+# musica.inc (efectos, notas y acordes) a sound.s.
+$(G)/musica.inc output/sd/MUSICA.SND: tools/musica.py tools/sid_motor.py src/hardware.s
+	@mkdir -p $(G) output/sd
+	python tools/musica.py $(G)/musica.inc output/sd/MUSICA.SND
+
+$(B)/sound.o: $(G)/musica.inc
 
 $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/liana.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
 	@mkdir -p $(B) $(O)
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 
 # main.o va primero: el monitor entra por $0800.
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

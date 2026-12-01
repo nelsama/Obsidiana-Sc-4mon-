@@ -144,13 +144,14 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 |---|---|---|
 | `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
 | `$0200-$07FF` | monitor y su pila: no tocar | |
-| `$0800-$3DFF` | código y constantes (hasta `$3771` el 2026-11-30) | 13,5 KB |
+| `$0800-$3DFF` | código y constantes (hasta `$3C70` (último byte) el 2026-11-30, con el motor de música nuevo) | 13,5 KB |
 | `$3E00-$4DFF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados), que se queda ahí para recargarlo | 4 KB |
 | `$4E00-$5AFF` | mapa del nivel | 3,25 KB |
 | `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
 | `$6100-$62FF` | lista de enemigos del nivel (usa menos de 100 B) | 0,5 KB |
-| `$6300-$7AFF` | Yara: caché de patrones y tabla de frames (`YARA.ANI`, 4.210 B con la lanza en la mano) | 6 KB |
-| `$7B00-$7FFF` | variables, actores, colas de vídeo (BSS, ~1 KB); en la fase 6, si la música del mundo viene de la SD, hará falta otro sitio | 1,25 KB |
+| `$6300-$73FF` | Yara: caché de patrones y tabla de frames (`YARA.ANI`, 4.330 B) | 4,25 KB |
+| `$7400-$7AFF` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,75 KB |
+| `$7B00-$7FFF` | variables, actores, colas de vídeo (BSS) | 1,25 KB |
 
 El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
 y medidor, ya no cabían): la lista de enemigos tenía 2 KB y usaba menos de
@@ -242,7 +243,7 @@ Nombres 8.3 en mayúsculas.
 | `W1L1.LVL` … | mapa, tablas de metatiles y actores de cada nivel (formato en `tools/nivel.py`; máx. 3 KB, más los tiles animados en las versiones 3 y 4) |
 | `W1L1.CHR`, `W1L4.CHR` | tiles propios del nivel (la aldea; el río, con la paleta f3 azul), encima de `W1.CHR` |
 | `PRUEBA.LVL` | el nivel de prueba (sólo para las variantes de prueba) |
-| `W1.MUS` … | música del mundo |
+| `MUSICA.SND` | todas las canciones (`tools/musica.py`), se carga al arrancar en `MUS` |
 | `MENU.CHR` | tiles y paletas del título y del mapa del mundo |
 | `TITULO.PAN`, `MAPA.PAN` | las dos pantallas (40×30: tile y paleta de cada celda) |
 | `OBSIDIAN.SAV` | partida guardada (32 B, ver la fase 7b): se crea una vez y se reescribe en su sitio |
@@ -588,6 +589,37 @@ Nombres 8.3 en mayúsculas.
            no cabían en los 4 KB de CARGA): `chr_a_vram` en carga.s.
          - `en_frames` (enemigos, 175 bytes) y `en_frames2` (el Cazador y los
            efectos): juntos pasaban de 256. Código hasta `$3815`.
+   - [x] Música nueva (2026-11-30). Propuesta escuchada en WAV y aprobada,
+         con la música a la mitad que los efectos. Cinco canciones en
+         `MUSICA.SND` (cargado al arrancar en `MUS = $7400`): historia
+         (título, historia y mapa; re menor), aldea (1-1; mi frigio, bordón
+         filtrado y tambores), viaje (1-2 a 1-4; la menor, bajo y batería,
+         acordes en arpegio), Cazador (1-5; si menor, rápida) y victoria
+         (fanfarria, no se repite).
+         - Motor nuevo (`sound.s`): tres voces con listas de órdenes
+           (patrón, transporte) y patrones de eventos; instrumentos con
+           gate corto (la música a la mitad), vibrato, arpegio, barrido del
+           ancho de pulso y filtro paso bajo cuyo corte va y viene.
+         - Efectos rediseñados (salto, estocada, herida, jade, fruta, altar,
+           vida extra, enemigo herido, sello, fin de partida), con arpegio y
+           deslizamiento. Toman una voz (la que diga la canción) y la música
+           sigue en las otras dos.
+         - `tools/sid_motor.py`: compilador, un modelo del motor frame a
+           frame y un SID (con la curva del filtro del NetSID). Los WAV de
+           `graficos/propuesta_musica/` (`python tools/musica.py --wav`)
+           salen de él; probar_sonido y probar_salida comprueban que las
+           notas del juego son las del modelo.
+         - Punteros de lectura en `$F0-$F3` (la página cero está llena: son
+           de la ROM API, que sólo los usa durante sus llamadas).
+         - Segunda versión, tras oírla en la placa (lenta, sin percusión,
+           efectos largos): tempos más rápidos (historia 7, aldea 8, viaje
+           6, Cazador 4, victoria 5 frames por semicorchea); golpes de
+           percusión con tabla de (onda, frecuencia alta) por frame (bombo,
+           caja, timbal, charles: el ruido a frecuencia baja no suena en el
+           SID real); efectos de bayas, jade, altar, vida y sello más cortos.
+           Y un fallo del motor: la duración de las notas salía un paso
+           corta (una nota de 1 paso esperaba 256); probar_sonido mide
+           ahora que las tres voces avanzan un compás cada 16 × m_fp frames.
 8. **Acabado:** música, efectos, equilibrado y los 3 mundos completos.
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
@@ -644,7 +676,7 @@ Cada fase termina con una prueba en el emulador y la luz verde del usuario.
   - Tiempos medidos con el contador de µs del timer (latch en `$C03C`) y
     mostrados en el HUD en hex: volcado del VBLANK ~95-200 µs (objetivo
     1.274 µs) y frame completo ~1.150 µs (7 % de 16,7 ms).
-  - Pulsador A = `J_BOT_A` (no es FIRE), B = pausa, A + B = volver al monitor.
+  - Pulsador A = `J_BOT_A` (no es FIRE), B = pausa, A + B = salir (reinicio con BOOT.INI, desde el 2026-11-30).
   - El pulsador A pone a cero los máximos medidos (sólo en esta fase).
 - **Fase 3 (nivel y scroll):** hecha y probada en el emulador; falta la placa
   real. Binario: 4.685 B. `make prueba` ejecuta además `tools/probar_nivel.py`

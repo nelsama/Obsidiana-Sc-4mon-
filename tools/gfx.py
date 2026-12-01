@@ -63,6 +63,14 @@ def lee_tiles(ruta):
     return bloques, frames
 
 
+def paletas_sprite(ruta="gfx/paletas.txt"):
+    """Las 4 paletas de sprite (entradas 16-31) en el formato de W1.CHR
+    (entrada, bajo, alto), para las pantallas que no cargan W1.CHR (título,
+    mapa, historia): si no, Yara toma las que dejara el programa anterior."""
+    return bytes(b for k, v in sorted(lee_paletas(ruta).items()) if k >= 16
+                 for b in (k, v & 255, v >> 8))
+
+
 def lee_paletas(ruta):
     pal = {}
     for l in open(ruta, encoding="utf-8"):

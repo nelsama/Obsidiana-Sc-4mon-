@@ -1,45 +1,112 @@
-; Sonido (SID). Adaptado de DeathCanyon/src/sound.s.
+; Sonido (SID): música a tres voces y efectos (2026-11-30).
 ;
-; Voz 1: efectos de Yara. Voz 2: ritmo de la música (bajo y tambores), que
-; cede la voz a los efectos de los enemigos mientras suenan. Voz 3: melodía.
+; Las canciones están en MUSICA.SND (cargado en MUS al arrancar), hechas con
+; tools/musica.py; el formato está explicado en tools/sid_motor.py, que tiene
+; además un modelo de este motor frame a frame (con él se hacen los WAV).
+; Cualquier cambio aquí se repite allí.
 ;
-; El SID no tiene volumen por voz: la música se baja cortando el gate en pleno
-; ataque, antes de que la envolvente llegue al máximo (MUS_AD y MUS_GATE en la
-; melodía; la tabla tambor en el ritmo). Más ataque o menos gate = más bajo.
+; Música: cada voz lee una lista de órdenes (patrón, transporte) y sus
+; patrones de eventos (nota, duración, instrumento, acorde, soltar, esperar,
+; golpe de percusión), un paso cada m_fp frames. Cada frame, cada voz corta
+; el gate a los g frames (así la música suena a la mitad que los efectos),
+; arpegia el acorde, hace el vibrato y mueve el ancho de pulso. El corte del
+; filtro va y viene entre dos valores.
 ;
-; Pistas: 64 pasos. Cada paso, una nota de la melodía (o silencio) y un golpe
-; del ritmo (patrón de 8 pasos sobre un acorde que cambia cada 8 pasos).
+; Efectos: dos a la vez, los de Yara (slot 0) y los de los enemigos (slot 1).
+; Cada canción dice qué voz toma cada slot; mientras dura el efecto la
+; música de esa voz sigue su camino sin escribir en el SID, y vuelve a sonar
+; con su nota siguiente.
 .include "hardware.s"
 .export snd_init, snd_play, snd_frame, snd_pista
 .exportzp snd_vol
-SFX_TAM  = 10
-MUS_AD   = $80              ; melodía: ataque 100 ms
-MUS_SR   = $F8              ; suelta en 300 ms
-MUS_GATE = 3                ; frames de gate (~50 % del máximo)
-R_NADA   = $80              ; ritmo: silencio
-R_TAK    = $81              ; tambor agudo
-R_BUM    = $82              ; tambor grave
+
+.rodata
+.include "musica.inc"
+.assert MUSICA_TAM <= MUS_MAX, error, "MUSICA.SND no cabe en MUS"
+
+O_VUELVE  = $FF
+O_TERMINA = $FE
+
 .zeropage
-snd_vol: .res 1             ; volumen general (0 = mudo)
+snd_vol: .res 1             ; volumen general
+; Punteros de paso: la página cero del juego está llena, y $F0-$F3 son de la
+; ROM API del monitor, que sólo los usa durante sus llamadas (carga.s): aquí
+; sólo valen dentro de cada rutina de sonido.
+m_p     = $F0               ; lectura de cabeceras, órdenes y patrones
+m_i     = $F2               ; instrumento (o la tabla de patrones)
+
 .bss
-v_dur:  .res 2              ; frames que le quedan al efecto de cada voz
-v_pri:  .res 2
-v_fl:   .res 2
-v_fh:   .res 2
-v_dl:   .res 2              ; cambio de frecuencia por frame
-v_dh:   .res 2
-v_ctl:  .res 2
 pista:  .res 1              ; $FF = sin música
-m_paso: .res 1              ; 0-63
+m_fp:   .res 1              ; frames por paso
 m_tic:  .res 1              ; frames hasta el siguiente paso
-m_gate: .res 1              ; frames hasta soltar la nota de la melodía
-r_gate: .res 1              ; ídem, voz del ritmo
-r_ctl:  .res 1              ; forma de onda de la nota del ritmo
+m_frm:  .res 1              ; frames (vibrato)
+voz_fx: .res 2              ; voz que toma cada slot de efectos
+f_res:  .res 1              ; resonancia << 4
+c_lo:   .res 1              ; corte del filtro: mínimo, máximo,
+c_hi:   .res 1
+c_div:  .res 1              ; frames por unidad (0 = quieto)
+corte:  .res 1
+c_dir:  .res 1
+c_t:    .res 1
+ins_l:  .res 1              ; instrumentos de la canción
+ins_h:  .res 1
+tab_l:  .res 1              ; tabla de patrones de la canción
+tab_h:  .res 1
+; voces de la música
+v_ini_l: .res 3             ; principio de la lista de órdenes
+v_ini_h: .res 3
+v_ord_l: .res 3             ; orden siguiente
+v_ord_h: .res 3
+v_pat_l: .res 3             ; evento siguiente
+v_pat_h: .res 3
+v_esp:  .res 3              ; pasos hasta el evento siguiente
+v_fin:  .res 3              ; la voz terminó la canción
+v_dur:  .res 3
+v_ins:  .res 3
+v_aco:  .res 3
+v_tra:  .res 3
+v_not:  .res 3
+v_act:  .res 3              ; instrumento de la nota que suena
+v_gol:  .res 3              ; es un golpe de percusión
+v_acn:  .res 3              ; acorde de la nota que suena
+v_k:    .res 3              ; nota del arpegio
+v_kt:   .res 3              ; frames hasta la siguiente
+v_gt:   .res 3              ; frames hasta cortar el gate
+v_ctl:  .res 3
+v_pwl:  .res 3
+v_pwh:  .res 3
+v_pws:  .res 3
+v_on:   .res 3              ; suena una nota de la música
+v_rob:  .res 3              ; la voz la tiene un efecto
+; efectos (slot 0 Yara, 1 enemigos)
+e_dur:  .res 2
+e_pri:  .res 2
+e_voz:  .res 2
+e_ctl:  .res 2
+e_fl:   .res 2
+e_fh:   .res 2
+e_dl:   .res 2
+e_dh:   .res 2
+e_sl:   .res 2              ; desplazamiento acumulado
+e_sh:   .res 2
+e_aco:  .res 2
+e_af:   .res 2
+e_kt:   .res 2
+e_k:    .res 2
+e_not:  .res 2
 s_x:    .res 1
 s_y:    .res 1
 s_v:    .res 1
 s_t:    .res 1
+s_o:    .res 1
+s_c:    .res 1
+s_r:    .res 1
+t_l:    .res 1
+t_h:    .res 1
+u_l:    .res 1
+u_h:    .res 1
 fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
+
 .code
 .proc snd_init
     lda #0
@@ -47,31 +114,25 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
 @l: sta SID,x
     dex
     bpl @l
-    sta v_dur
-    sta v_dur+1
-    sta m_paso
-    sta m_gate
-    sta r_gate
+    sta e_dur
+    sta e_dur+1
+    sta m_frm
+    ldx #2
+@v: sta v_on,x
+    sta v_rob,x
+    dex
+    bpl @v
     ldx #N_FX-1
 @n: sta fx_n,x
     dex
     bpl @n
+    sta voz_fx
     lda #1
-    sta m_tic
+    sta voz_fx+1
     lda #$FF
     sta pista
     lda #$0F
     sta snd_vol
-    sta SID+$18
-    lda #$08                ; pulso al 50 %
-    sta SID+3
-    sta SID+7+3
-    lda #$04                ; melodía al 25 %, más fina
-    sta SID+14+3
-    lda #MUS_AD
-    sta SID+14+5
-    lda #MUS_SR
-    sta SID+14+6
     rts
 .endproc
 
@@ -81,34 +142,67 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
     stx s_x
     sty s_y
     sta s_v
-    tax
-    ldy sfx_off,x
-    ldx sfx,y               ; voz
-    lda v_dur,x
+    asl                     ; Y = A * 13
+    asl
+    sta s_t
+    asl
+    clc
+    adc s_t
+    adc s_v
+    tay
+    ldx sfx,y               ; slot
+    lda e_dur,x
     beq @si
     lda sfx+1,y
-    cmp v_pri,x
-    bcc @no
+    cmp e_pri,x
+    bcs @prio
+    jmp @no
+@prio:
+    lda e_voz,x             ; la canción cambió de voz: suelta la vieja
+    cmp voz_fx,x
+    beq @si
+    jsr fin_fx
 @si:
-    stx s_t
     ldx s_v
     inc fx_n,x
-    ldx s_t
+    ldx sfx,y
+    stx s_t
     lda sfx+1,y
-    sta v_pri,x
+    sta e_pri,x
+    lda voz_fx,x
+    sta e_voz,x
     lda sfx+2,y
-    sta v_ctl,x
+    sta e_ctl,x
     lda sfx+5,y
-    sta v_fl,x
+    sta e_fl,x
     lda sfx+6,y
-    sta v_fh,x
+    sta e_fh,x
     lda sfx+7,y
-    sta v_dl,x
+    sta e_dl,x
     lda sfx+8,y
-    sta v_dh,x
+    sta e_dh,x
     lda sfx+9,y
-    sta v_dur,x
-    stx s_v
+    sta e_dur,x
+    lda sfx+12,y
+    sta e_not,x
+    lda #0
+    sta e_sl,x
+    sta e_sh,x
+    sta e_k,x
+    lda sfx+11,y
+    lsr
+    lsr
+    lsr
+    lsr
+    sta e_aco,x
+    lda sfx+11,y
+    and #15
+    sta e_af,x
+    sta e_kt,x
+    lda e_voz,x
+    tax
+    lda #1
+    sta v_rob,x
     lda voz_off,x
     tax
     lda #0                  ; cierra el gate y lo vuelve a abrir
@@ -117,286 +211,716 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
     sta SID+5,x
     lda sfx+4,y
     sta SID+6,x
-    lda sfx+5,y
-    sta SID,x
-    lda sfx+6,y
-    sta SID+1,x
-    ldy s_v
-    lda v_ctl,y
-    sta SID+4,x
+    lda sfx+10,y
+    asl
+    asl
+    asl
+    asl
+    sta SID+2,x
+    lda sfx+10,y
+    lsr
+    lsr
+    lsr
+    lsr
+    sta SID+3,x
+    ldx s_t
+    jsr frec_fx
+    ldx s_t
+    ldy e_voz,x
+    lda voz_off,y
+    tay
+    lda e_ctl,x
+    sta SID+4,y
 @no:
     ldx s_x
     ldy s_y
     rts
 .endproc
 
-; A = pista (o $FF para callar). Si ya suena, no hace nada.
+; Frecuencia del efecto X: la nota del arpegio (o la fija) más el
+; desplazamiento acumulado.
+.proc frec_fx
+    lda e_aco,x
+    beq @fija
+    tay
+    lda aco_ini,y
+    clc
+    adc e_k,x
+    tay
+    lda aco_off,y
+    clc
+    adc e_not,x
+    tay
+    lda nota_l,y
+    sta t_l
+    lda nota_h,y
+    sta t_h
+    jmp @suma
+@fija:
+    lda e_fl,x
+    sta t_l
+    lda e_fh,x
+    sta t_h
+@suma:
+    ldy e_voz,x
+    lda voz_off,y
+    tay
+    lda t_l
+    clc
+    adc e_sl,x
+    sta SID,y
+    lda t_h
+    adc e_sh,x
+    sta SID+1,y
+    rts
+.endproc
+
+; Termina el efecto X: suelta la nota y devuelve la voz a la música (que
+; vuelve con su nota siguiente). Conserva X e Y.
+.proc fin_fx
+    sty s_c
+    ldy e_voz,x
+    lda #0
+    sta v_rob,y
+    sta v_on,y
+    sta e_dur,x
+    lda voz_off,y
+    tay
+    lda e_ctl,x
+    and #$FE
+    sta SID+4,y
+    ldy s_c
+    rts
+.endproc
+
+; A = pista (PISTA_*, o $FF para callar). Si ya suena, no hace nada.
 .proc snd_pista
     cmp pista
-    beq @r
+    bne @cambia
+    rts
+@cambia:
     sta pista
+    ldx #2                  ; suelta lo que sonara (salvo los efectos)
+@c: lda v_rob,x
+    bne @n
+    ldy voz_off,x
     lda #0
-    sta m_paso
+    sta SID+4,y
+@n: lda #0
+    sta v_on,x
+    dex
+    bpl @c
+    lda pista
+    bpl @hay
+    lda #0
+    sta SID+$17
+    sta voz_fx
+    lda #1
+    sta voz_fx+1
+    rts
+@hay:
+    asl                     ; la cabecera
+    tay
+    lda MUS+1,y
+    sta m_p
+    lda MUS+2,y
+    sta m_p+1
+    ldy #0
+    lda (m_p),y
+    sta m_fp
+    iny
+    lda (m_p),y
+    sta voz_fx
+    iny
+    lda (m_p),y
+    sta voz_fx+1
+    iny
+    lda (m_p),y
+    sta f_res
+    iny
+    lda (m_p),y
+    sta c_lo
+    sta corte
+    iny
+    lda (m_p),y
+    sta c_hi
+    iny
+    lda (m_p),y
+    sta c_div
+    sta c_t
+    ldx #0                  ; órdenes (y = 7)
+@o: iny
+    lda (m_p),y
+    sta v_ini_l,x
+    sta v_ord_l,x
+    iny
+    lda (m_p),y
+    sta v_ini_h,x
+    sta v_ord_h,x
+    lda #1
+    sta v_esp,x
+    sta v_dur,x
+    lda #0
+    sta v_fin,x
+    sta v_ins,x
+    sta v_aco,x
+    inx
+    cpx #3
+    bne @o
+    iny                     ; instrumentos y tabla de patrones (y = 13)
+    lda (m_p),y
+    sta ins_l
+    iny
+    lda (m_p),y
+    sta ins_h
+    iny
+    lda (m_p),y
+    sta tab_l
+    iny
+    lda (m_p),y
+    sta tab_h
     lda #1
     sta m_tic
-    lda #$40                ; suelta lo que sonara
-    sta SID+14+4
-    lda v_dur+1
-    bne @r
+    sta c_dir
     lda #0
-    sta SID+7+4
+    sta SID+$15
+    ldx #2
+@p: jsr sig_patron
+    dex
+    bpl @p
+    rts
+.endproc
+
+; Voz X: el patrón de la orden siguiente (o vuelve al principio, o termina).
+.proc sig_patron
+@l: lda v_ord_l,x
+    sta m_p
+    lda v_ord_h,x
+    sta m_p+1
+    ldy #0
+    lda (m_p),y
+    cmp #O_VUELVE
+    bne @t
+    lda v_ini_l,x
+    sta v_ord_l,x
+    lda v_ini_h,x
+    sta v_ord_h,x
+    jmp @l
+@t: cmp #O_TERMINA
+    bne @p
+    lda #1
+    sta v_fin,x
+    rts
+@p: asl
+    tay
+    lda tab_l
+    sta m_i
+    lda tab_h
+    sta m_i+1
+    lda (m_i),y
+    sta v_pat_l,x
+    iny
+    lda (m_i),y
+    sta v_pat_h,x
+    ldy #1
+    lda (m_p),y
+    sta v_tra,x
+    lda v_ord_l,x
+    clc
+    adc #2
+    sta v_ord_l,x
+    bcc @r
+    inc v_ord_h,x
 @r: rts
+.endproc
+
+; m_i = instrumento A (11 bytes cada uno).
+.proc ins_dir
+    sta s_t
+    asl
+    asl
+    asl
+    clc
+    adc s_t
+    adc s_t
+    adc s_t
+    clc
+    adc ins_l
+    sta m_i
+    lda ins_h
+    adc #0
+    sta m_i+1
+    rts
 .endproc
 
 ; Una vez por frame.
 .proc snd_frame
     lda snd_vol
+    ora #$10                ; paso bajo
     sta SID+$18
-    bne @suena
-    rts
-@suena:
     ldx #1                  ; --- efectos
-@v: lda v_dur,x
+@v: lda e_dur,x
     beq @sig
-    ldy voz_off,x
-    dec v_dur,x
+    dec e_dur,x
     bne @sigue
-    lda v_ctl,x             ; fin: suelta la nota
-    and #$FE
-    sta SID+4,y
+    jsr fin_fx
     jmp @sig
 @sigue:
-    lda v_fl,x
+    lda e_sl,x
     clc
-    adc v_dl,x
-    sta v_fl,x
-    sta SID,y
-    lda v_fh,x
-    adc v_dh,x
-    sta v_fh,x
-    sta SID+1,y
+    adc e_dl,x
+    sta e_sl,x
+    lda e_sh,x
+    adc e_dh,x
+    sta e_sh,x
+    lda e_aco,x
+    beq @fr
+    dec e_kt,x
+    bne @fr
+    lda e_af,x
+    sta e_kt,x
+    inc e_k,x
+    ldy e_aco,x
+    lda aco_ini,y
+    clc
+    adc e_k,x
+    tay
+    lda aco_off,y
+    cmp #$FF
+    bne @fr
+    lda #0
+    sta e_k,x
+@fr:
+    jsr frec_fx
 @sig:
     dex
     bpl @v
-    ldx pista               ; --- música
-    bmi @fin
-    lda m_gate              ; suelta la melodía a los MUS_GATE frames
-    beq @g2
-    dec m_gate
-    bne @g2
-    lda #$40
-    sta SID+14+4
-@g2:
-    lda r_gate              ; y el ritmo a los suyos
-    beq @tic
-    dec r_gate
-    bne @tic
-    lda v_dur+1             ; (la voz 2 puede ser de un efecto)
-    bne @tic
-    lda r_ctl
-    and #$FE
-    sta SID+7+4
-@tic:
+    lda pista               ; --- música
+    bpl @musica
+    jmp @fin
+@musica:
+    ldx #2
+@fv:
+    jsr frame_voz
+    dex
+    bpl @fv
     dec m_tic
-    beq paso
-@fin:
-    rts
-.endproc
-
-; Un paso de la pista X.
-.proc paso
-    lda p_tempo,x
+    bne @filtro
+    lda m_fp
     sta m_tic
-    lda p_mel,x             ; melodía: p_mel * 64 + paso
-    asl
-    asl
-    asl
-    asl
-    asl
-    asl
-    ora m_paso
-    tay
-    lda melodias,y
-    bmi ritmo
-    clc
-    adc p_raiz,x
-    clc
-    adc p_alto,x
-    tay
-    lda nota_l,y
-    sta SID+14
-    lda nota_h,y
-    sta SID+14+1
-    lda #$40
-    sta SID+14+4
-    lda #$41
-    sta SID+14+4
-    lda #MUS_GATE
-    sta m_gate
-    ; (sigue)
-.endproc
-
-.proc ritmo
-    lda v_dur+1             ; la voz 2 está en un efecto
-    bne @nada
-    lda p_rit,x             ; golpe: p_rit * 8 + (paso & 7)
-    asl
-    asl
-    asl
-    sta s_v
-    lda m_paso
-    and #7
-    ora s_v
-    tay
-    lda ritmos,y
-    cmp #R_NADA
-    bne @golpe
-@nada:
-    jmp avanza
-@golpe:
-    bcc @bajo
-    sbc #R_TAK              ; tambor: 0 agudo, 1 grave
-    asl
-    asl
-    tay
-    lda #0
-    sta SID+7+4
-    sta SID+7
-    lda tambor,y
-    sta SID+7+5
-    lda tambor+1,y
-    sta SID+7+6
-    lda tambor+2,y
-    sta SID+7+1
-    lda tambor+3,y
-    sta r_gate
-    lda #$81                ; ruido
-    bne @suena
-@bajo:
-    sta s_v                 ; intervalo sobre el acorde
-    lda p_acor,x            ; acorde: p_acor * 8 + (paso >> 3)
-    asl
-    asl
-    asl
-    sta s_y
-    lda m_paso
+    ldx #2
+@ev:
+    lda v_fin,x
+    bne @ev2
+    dec v_esp,x
+    bne @ev2
+    jsr eventos
+@ev2:
+    dex
+    bpl @ev
+@filtro:
+    lda #0                  ; voces que pasan por el filtro
+    sta s_r
+    ldx #2
+@rt:
+    lda v_on,x
+    beq @rt2
+    lda v_rob,x
+    bne @rt2
+    lda v_act,x
+    jsr ins_dir
+    ldy #8
+    lda (m_i),y
     lsr
-    lsr
-    lsr
-    ora s_y
-    tay
-    lda acordes,y           ; (con signo: la suma da la vuelta)
+    bcc @rt2
+    lda bit_voz,x
+    ora s_r
+    sta s_r
+@rt2:
+    dex
+    bpl @rt
+    lda c_div               ; el corte va y viene
+    beq @pon
+    dec c_t
+    bne @pon
+    sta c_t
+    lda corte
     clc
-    adc s_v
-    clc
-    adc p_raiz,x
-    clc
-    adc #12                 ; bajo desde La de 110 Hz
-    tay
-    lda #0
-    sta SID+7+4
-    lda #$60                ; ataque 68 ms, 2 frames: ~50 %
-    sta SID+7+5
-    lda #$08                ; suelta en 300 ms
-    sta SID+7+6
-    lda nota_l,y
-    sta SID+7
-    lda nota_h,y
-    sta SID+7+1
-    lda #2
-    sta r_gate
-    lda #$11                ; triángulo
-@suena:
-    sta r_ctl
-    sta SID+7+4
-    ; (sigue)
-.endproc
-
-.proc avanza
-    inc m_paso
-    lda m_paso
-    and #63
-    sta m_paso
+    adc c_dir
+    sta corte
+    cmp c_hi
+    bcc @c2
+    lda #$FF
+    sta c_dir
+    bne @pon
+@c2:
+    cmp c_lo
+    beq @c3
+    bcs @pon
+@c3:
+    lda #1
+    sta c_dir
+@pon:
+    lda corte
+    sta SID+$16
+    lda f_res
+    ora s_r
+    sta SID+$17
+@fin:
+    inc m_frm
     rts
+.endproc
+
+; Voz X, cada frame: corta el gate, arpegia, vibrato y ancho de pulso.
+.proc frame_voz
+    lda v_on,x
+    beq @nada
+    lda v_rob,x
+    beq @suena
+@nada:
+    rts
+@suena:
+    lda v_act,x
+    jsr ins_dir
+    lda v_gt,x
+    beq @arp
+    dec v_gt,x
+    bne @arp
+    lda v_ctl,x
+    and #$FE
+    sta v_ctl,x
+    ldy voz_off,x
+    sta SID+4,y
+@arp:
+    lda v_gol,x             ; golpe: la entrada siguiente de su tabla, si hay
+    beq @aco
+    jsr tabla_golpe
+    lda v_k,x
+    asl
+    tay
+    iny
+    iny
+    lda (m_p),y
+    beq @f
+    inc v_k,x
+    bne @f
+@aco:
+    lda v_acn,x
+    beq @f
+    dec v_kt,x
+    bne @f
+    ldy #8
+    lda (m_i),y
+    lsr
+    lsr
+    lsr
+    lsr
+    sta v_kt,x
+    inc v_k,x
+    ldy v_acn,x
+    lda aco_ini,y
+    clc
+    adc v_k,x
+    tay
+    lda aco_off,y
+    cmp #$FF
+    bne @f
+    lda #0
+    sta v_k,x
+@f: jsr pon_frec
+    lda v_pws,x
+    beq @r
+    ldy #0                  ; pw += pws (con signo)
+    cmp #$80
+    bcc @mas
+    dey
+@mas:
+    clc
+    adc v_pwl,x
+    sta v_pwl,x
+    tya
+    adc v_pwh,x
+    sta v_pwh,x
+    lda v_pws,x             ; rebota en los extremos
+    bmi @neg
+    lda v_pwh,x
+    cmp #$0E
+    bcc @pw
+    bcs @inv
+@neg:
+    lda v_pwh,x
+    cmp #2
+    bcs @pw
+@inv:
+    lda v_pws,x
+    eor #$FF
+    clc
+    adc #1
+    sta v_pws,x
+@pw:
+    ldy voz_off,x
+    lda v_pwl,x
+    sta SID+2,y
+    lda v_pwh,x
+    sta SID+3,y
+@r: rts
+.endproc
+
+; Frecuencia de la voz X (m_i = su instrumento): el golpe (onda y tono de
+; su tabla, entrada v_k), o la nota del arpegio con el vibrato.
+.proc pon_frec
+    lda v_gol,x
+    beq @nota
+    jsr tabla_golpe
+    lda v_k,x
+    asl
+    tay
+    lda (m_p),y
+    and #$FE
+    sta t_l
+    lda v_ctl,x
+    and #1
+    ora t_l
+    sty s_c
+    ldy voz_off,x
+    sta SID+4,y
+    ldy s_c
+    iny
+    lda (m_p),y
+    sta t_h
+    lda #0
+    sta t_l
+    jmp @pon
+@nota:
+    ldy v_acn,x
+    lda aco_ini,y
+    clc
+    adc v_k,x
+    tay
+    lda aco_off,y
+    clc
+    adc v_not,x
+    tay
+    lda nota_l,y
+    sta t_l
+    lda nota_h,y
+    sta t_h
+    ldy #7                  ; vibrato: f += (f >> n) * lfo
+    lda (m_i),y
+    beq @pon
+    sta s_c
+    lda t_l
+    sta u_l
+    lda t_h
+    sta u_h
+@sh:
+    lsr u_h
+    ror u_l
+    dec s_c
+    bne @sh
+    lda m_frm
+    lsr
+    and #7
+    tay
+    lda lfo,y
+    beq @pon
+    bmi @resta
+    cmp #2
+    bne @s1
+    asl u_l
+    rol u_h
+@s1:
+    lda t_l
+    clc
+    adc u_l
+    sta t_l
+    lda t_h
+    adc u_h
+    sta t_h
+    jmp @pon
+@resta:
+    cmp #$FE
+    bne @r1
+    asl u_l
+    rol u_h
+@r1:
+    lda t_l
+    sec
+    sbc u_l
+    sta t_l
+    lda t_h
+    sbc u_h
+    sta t_h
+@pon:
+    ldy voz_off,x
+    lda t_l
+    sta SID,y
+    lda t_h
+    sta SID+1,y
+    rts
+.endproc
+
+; m_p = la tabla del golpe (m_i = su instrumento): (onda, frecuencia alta)
+; por frame, hasta un 0.
+.proc tabla_golpe
+    ldy #9
+    lda (m_i),y
+    sta m_p
+    iny
+    lda (m_i),y
+    sta m_p+1
+    rts
+.endproc
+
+; Voz X: los eventos del paso (hasta uno que espere).
+.proc eventos
+@l: lda v_pat_l,x
+    sta m_p
+    lda v_pat_h,x
+    sta m_p+1
+    ldy #0
+    lda (m_p),y
+    inc v_pat_l,x
+    bne @lee
+    inc v_pat_h,x
+@lee:
+    cmp #$FF                ; fin del patrón
+    bne @1
+    jsr sig_patron
+    lda v_fin,x
+    beq @l
+    rts
+@1: cmp #$60                ; nota
+    bcs @2
+    clc
+    adc v_tra,x
+    sta v_not,x
+    lda v_ins,x
+    ldy #0
+    jsr nota_on
+    jmp espera
+@2: cmp #$80                ; duración
+    bcs @3
+    sec                     ; (bcs no saltó: C = 0)
+    sbc #$5F
+    sta v_dur,x
+    jmp @l
+@3: cmp #$90                ; instrumento
+    bcs @4
+    and #15
+    sta v_ins,x
+    jmp @l
+@4: cmp #$A0                ; acorde
+    bcs @5
+    and #15
+    sta v_aco,x
+    jmp @l
+@5: bne @6                  ; soltar
+    lda v_on,x
+    beq @s0
+    lda v_rob,x
+    bne @s0
+    lda v_act,x
+    jsr ins_dir
+    ldy #3
+    lda (m_i),y
+    ldy voz_off,x
+    sta SID+6,y
+    lda v_ctl,x
+    and #$FE
+    sta SID+4,y
+@s0:
+    lda #0
+    sta v_gt,x
+    jmp espera
+@6: cmp #$C0                ; $A1 esperar; $C0+ golpe
+    bcc espera
+    and #15
+    ldy #1
+    jsr nota_on
+    ; (sigue)
+.endproc
+
+.proc espera
+    lda v_dur,x
+    sta v_esp,x
+    rts
+.endproc
+
+; Voz X: nota con el instrumento A (Y = 1: golpe de percusión).
+.proc nota_on
+    sta v_act,x
+    tya
+    sta v_gol,x
+    beq @n
+    lda #0
+    beq @a
+@n: lda v_aco,x
+@a: sta v_acn,x
+    lda #0
+    sta v_k,x
+    lda v_act,x
+    jsr ins_dir
+    ldy #8
+    lda (m_i),y
+    lsr
+    lsr
+    lsr
+    lsr
+    sta v_kt,x
+    ldy #4
+    lda (m_i),y
+    sta v_gt,x
+    ldy #0
+    lda (m_i),y
+    sta v_ctl,x
+    ldy #5
+    lda (m_i),y
+    pha
+    asl
+    asl
+    asl
+    asl
+    sta v_pwl,x
+    pla
+    lsr
+    lsr
+    lsr
+    lsr
+    sta v_pwh,x
+    ldy #6
+    lda (m_i),y
+    sta v_pws,x
+    lda #1
+    sta v_on,x
+    lda v_rob,x
+    bne @r
+    lda voz_off,x
+    sta s_o
+    tay
+    lda v_ctl,x
+    and #$FE
+    sta SID+4,y
+    ldy #1
+    lda (m_i),y
+    ldy s_o
+    sta SID+5,y
+    ldy #2
+    lda (m_i),y
+    ldy s_o
+    sta SID+6,y
+    jsr pon_frec
+    ldy s_o
+    lda v_pwl,x
+    sta SID+2,y
+    lda v_pwh,x
+    sta SID+3,y
+    lda v_ctl,x
+    sta SID+4,y
+@r: rts
 .endproc
 
 .rodata
-voz_off: .byte 0, 7
-sfx_off:
-.repeat N_FX, I
-    .byte I*SFX_TAM
-.endrepeat
-.macro FX voz, pri, ctl, ad, sr, frec, delta, dur
-    .byte voz, pri, ctl, ad, sr
-    .word frec, (delta) & $FFFF
-    .byte dur
-.endmacro
-; voz, prioridad, onda ($11 triángulo, $21 sierra, $41 pulso, $81 ruido),
-; AD, SR, frecuencia, cambio por frame, frames. En el orden de FX_*.
-sfx:
-    FX 0, 2, $41, $08, $00, $1000,  $0120, 10   ; salto
-    FX 0, 1, $81, $06, $00, $6000, -$0700,  7   ; estocada
-    FX 0, 2, $81, $08, $00, $1800,  $0300, 10   ; lanzar
-    FX 0, 3, $81, $05, $00, $0C00,  $0000,  4   ; la lanza se clava
-    FX 0, 1, $81, $4A, $00, $0700,  $0000, 14   ; rodar
-    FX 0, 5, $21, $09, $00, $2000, -$0180, 16   ; herida
-    FX 0, 7, $21, $0B, $A0, $1C00, -$0040, 80   ; muerte
-    FX 0, 3, $11, $09, $00, $3000,  $0500,  7   ; jade
-    FX 0, 4, $11, $0A, $00, $1800,  $0180, 24   ; fruta
-    FX 0, 6, $41, $0A, $A0, $1000,  $0120, 34   ; altar
-    FX 0, 7, $11, $0A, $A0, $2000,  $0200, 40   ; vida extra
-    FX 1, 3, $81, $08, $00, $3000, -$0300,  8   ; enemigo herido
-    FX 1, 4, $81, $09, $00, $1400, -$00C0, 18   ; enemigo vencido
-    FX 1, 1, $21, $07, $00, $1600, -$0140,  9   ; flecha
-    FX 1, 2, $81, $06, $00, $5000, -$0500,  6   ; estocada del soldado
-    FX 1, 2, $21, $07, $00, $0C00,  $0280,  6   ; el perro salta
-    FX 0, 7, $21, $0A, $A0, $1400, -$0060, 45   ; fin de partida
-    FX 0, 6, $11, $0A, $A0, $1400,  $0280, 30   ; sello
-    FX 0, 6, $81, $0B, $00, $0500, -$0008, 40   ; la puerta se hunde
-
-; Tambores: AD, SR, frecuencia alta, frames de gate.
-tambor:
-    .byte $40, $05, $30, 1  ; agudo (tak): ataque 38 ms, 1 frame: ~45 %
-    .byte $40, $08, $07, 1  ; grave (bum)
-
-; Pistas (PISTA_*): frames por paso, raíz, melodía, octava de la melodía,
-; ritmo y acordes.
-;        selva victoria
-p_tempo: .byte  9,  6
-p_raiz:  .byte  0,  0
-p_mel:   .byte  0,  1
-p_alto:  .byte 24, 24       ; La de 220 Hz
-p_rit:   .byte  0,  1
-p_acor:  .byte  0,  1
-
-; Ritmos de 8 pasos: intervalo del bajo, R_TAK, R_BUM o R_NADA.
-ritmos:
-    ; selva: bum . tak bajo | quinta bajo tak tak
-    .byte R_BUM, R_NADA, R_TAK, 0,  7, 12, R_TAK, R_TAK
-    ; victoria: bajo en cada tiempo y redoble al final
-    .byte 0, R_NADA, R_TAK, R_NADA,  7, R_NADA, R_TAK, R_TAK
-
-; Acordes: raíz (semitonos desde la raíz de la pista) de cada 8 pasos.
-acordes:
-    ; selva: lam lam sol lam | fa sol lam lam
-    .byte 0, 0, <-2, 0,  <-4, <-2, 0, 0
-    ; victoria: lam fa sol LA (mayor por la melodía)
-    .byte 0, <-4, <-2, 0,  0, 0, 0, 0
-
-; Melodías de 64 pasos: semitonos desde la octava de la pista, o $80.
-N = $80
-melodias:
-    ; selva (la menor pentatónica, con el si del acorde de sol)
-    .byte 12,N,10,12,  15,N,12,N,   10,N,7,N,    5,7,N,N
-    .byte 10,N,7,10,   14,N,10,N,   12,N,N,N,    7,N,3,N
-    .byte 8,N,12,15,   17,N,15,12,  14,N,12,10,  7,N,10,N
-    .byte 12,15,17,19, 17,15,12,N,  7,N,10,N,    12,N,N,N
-    ; victoria: arpegio que sube y cierra en la mayor (máx. 23: la tabla llega a 47)
-    .byte 0,3,7,12,    N,N,15,N,    8,12,15,20,  N,N,19,N
-    .byte 10,14,17,22, N,N,21,N,    19,N,16,N,   12,N,N,N
-    .byte N,N,N,N,     N,N,N,N,     N,N,N,N,     N,N,N,N
-    .byte N,N,N,N,     N,N,N,N,     N,N,N,N,     N,N,N,N
-
-; Desde La de 55 Hz, por semitonos, con el SID a 964.286 Hz
-nota_l: .byte <957,<1014,<1074,<1138,<1206,<1277,<1353,<1434,<1519,<1609,<1705,<1806,<1914,<2028,<2148,<2276,<2411,<2555,<2707,<2868,<3038,<3219,<3410,<3613,<3828,<4055,<4296,<4552,<4823,<5109,<5413,<5735,<6076,<6437,<6820,<7226,<7655,<8111,<8593,<9104,<9645,<10219,<10826,<11470,<12152,<12875,<13640,<14451
-nota_h: .byte >957,>1014,>1074,>1138,>1206,>1277,>1353,>1434,>1519,>1609,>1705,>1806,>1914,>2028,>2148,>2276,>2411,>2555,>2707,>2868,>3038,>3219,>3410,>3613,>3828,>4055,>4296,>4552,>4823,>5109,>5413,>5735,>6076,>6437,>6820,>7226,>7655,>8111,>8593,>9104,>9645,>10219,>10826,>11470,>12152,>12875,>13640,>14451
+voz_off: .byte 0, 7, 14
+bit_voz: .byte 1, 2, 4
+lfo:     .byte 0, 1, 2, 1, 0, $FF, $FE, $FF

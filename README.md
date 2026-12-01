@@ -1,7 +1,7 @@
 # Obsidiana
 
 > 🚧 **Juego en desarrollo (WIP).** El mundo 1 está completo y jugable; el
-> resto del juego, los sprites definitivos y la música están por hacer.
+> resto del juego y los sprites definitivos están por hacer.
 
 Plataformas de acción con scroll lateral para una **placa casera con un 6502
 en FPGA** (fpga-6502-16k), escrito entero en
@@ -44,14 +44,14 @@ lejos y embiste de cerca; sólo se le hiere mareado (tras estrellarse contra la
 empalizada) o mientras llama a sus perros. Tiene barra de vida.
 
 **Además:** título, historia del comienzo, mapa del mundo con el camino que se
-va abriendo, partida guardada en la SD, música y efectos (SID), efectos de
+va abriendo, partida guardada en la SD, música a tres voces por escena y efectos (SID), efectos de
 golpe y tiles animados (fuego, agua, lianas).
 
 ## Por hacer
 
 - Los mundos 2 (templo hundido) y 3 (fortaleza del volcán), con sus enemigos y
   jefes.
-- Retocar los sprites, la música y el equilibrio.
+- Retocar los sprites y el equilibrio; música para los mundos 2 y 3.
 - Probarlo a fondo en la placa real (se ha desarrollado sobre todo con el
   emulador).
 
@@ -84,7 +84,7 @@ make galeria         # graficos/personajes: hojas PNG y GIF de los personajes
 ## Ejecutar en la placa
 
 1. Copia el contenido de `output/sd/` a la tarjeta SD (el programa,
-   `OBSIDIAN.BIN`, y los datos: `YARA.ANI`, `W1.CHR`, `W1S.CHR`, los
+   `OBSIDIAN.BIN`, y los datos: `YARA.ANI`, `MUSICA.SND`, `W1.CHR`, `W1S.CHR`, los
    niveles `W1Ln.LVL`, las pantallas `*.PAN`...).
 2. Desde el monitor:
 
@@ -107,7 +107,7 @@ La partida se guarda en `OBSIDIAN.SAV` al superar cada nivel.
 | Abajo + FIRE | lanzar la lanza (o recuperarla) |
 | Pulsador A, o abajo corriendo | rodar |
 | Pulsador B | pausa |
-| Pulsadores A + B | volver al monitor |
+| Pulsadores A + B | salir (reinicia con autoarranque) |
 
 ## Estructura
 

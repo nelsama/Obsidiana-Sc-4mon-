@@ -11,7 +11,7 @@
 .import carga_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
 .export titulo, mapa, historia
-.exportzp progreso, p_visto
+.exportzp progreso, p_visto, N_NIV_W1   ; (N_NIV_W1: la música del jefe, main.s)
 
 COL_CURSOR = 12
 
@@ -35,7 +35,7 @@ m_y:    .res 1
 .code
 
 ; Título: devuelve A = 0 (nueva partida), 1 (continuar: la partida guardada
-; queda en sav) o 2 (volver al monitor). CONTINUAR sólo si hay partida.
+; queda en sav) o 2 (salir). CONTINUAR sólo si hay partida.
 .proc titulo
     lda #<n_titulo
     ldx #>n_titulo
@@ -300,7 +300,7 @@ m_y:    .res 1
     pha
     jsr vid_init
     jsr anim_init
-    lda #PISTA_SELVA
+    lda #PISTA_HISTORIA
     jsr snd_pista
     pla
     tax

@@ -2,7 +2,8 @@
 ; (FAT, carpeta actual: los archivos van junto a OBSIDIAN.BIN).
 ;
 ;   carga_yara   al arrancar: YARA.ANI (caché de patrones de Yara y tabla de
-;                frames) -> ANI, para todo el juego.
+;                frames) -> ANI, y MUSICA.SND (las canciones) -> MUS, para
+;                todo el juego.
 ;   carga_menu   MENU.CHR -> CARGA -> VRAM, y TITULO.PAN o MAPA.PAN -> CARGA.
 ;   carga_juego  W1.CHR (patrones de fondo y sprite y paletas del mundo) ->
 ;                CARGA ($3E00-$4DFF, 4 KB) -> VRAM, y el nivel niv_num.
@@ -31,7 +32,7 @@ SAV_TAM = 32
 SAV_VER = 1
 FILA_TXT = 14
 
-.assert ANI + YARA_ANI_TAM <= ANI_FIN, error, "YARA.ANI no cabe en ANI"
+.assert ANI + YARA_ANI_TAM <= MUS, error, "YARA.ANI no cabe en ANI (hasta MUS)"
 .assert W1_CHR_TAM <= CARGA_MAX, error, "W1.CHR no cabe en CARGA"
 .assert W1S_CHR_TAM <= CARGA_MAX, error, "W1S.CHR no cabe en CARGA"
 .assert MENU_CHR_TAM <= CARGA_MAX, error, "MENU.CHR no cabe en CARGA"
@@ -57,12 +58,23 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     sta c_dst
     lda #>ANI
     sta c_dst+1
-    lda #<(ANI_FIN - ANI)
+    lda #<(MUS - ANI)
     sta c_max
-    lda #>(ANI_FIN - ANI)
+    lda #>(MUS - ANI)
     sta c_max+1
     lda #<n_ani
     ldx #>n_ani
+    jsr lee
+    lda #<MUS
+    sta c_dst
+    lda #>MUS
+    sta c_dst+1
+    lda #<MUS_MAX
+    sta c_max
+    lda #>MUS_MAX
+    sta c_max+1
+    lda #<n_mus
+    ldx #>n_mus
     jmp lee
 .endproc
 
@@ -415,6 +427,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 
 .rodata
 n_ani: .byte "YARA.ANI", 0
+n_mus: .byte "MUSICA.SND", 0
 n_chr: .byte "W1.CHR", 0
 n_spr: .byte "W1S.CHR", 0
 n_menu: .byte "MENU.CHR", 0

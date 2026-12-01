@@ -111,7 +111,7 @@ class Pagina:
                     continue
                 v = self.pal[p][c]
                 out += bytes([p * 4 + c + 1, v & 255, v >> 8])
-        return out + bytes([15, FONDO & 255, FONDO >> 8, 255])
+        return out + bytes([15, FONDO & 255, FONDO >> 8]) + gfx.paletas_sprite() + bytes([255])
 
     def pan(self):
         idx = self.indices()

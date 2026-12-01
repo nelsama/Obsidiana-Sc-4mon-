@@ -75,8 +75,12 @@ FX_FIN        = 16
 FX_SELLO      = 17
 FX_PUERTA     = 18
 N_FX          = 19
-PISTA_SELVA   = 0
-PISTA_VICTORIA = 1          ; fanfarria de fin de nivel (no se repite)
+; Canciones (MUSICA.SND, tools/musica.py), en este orden:
+PISTA_HISTORIA = 0          ; título, historia y mapa
+PISTA_ALDEA   = 1           ; 1-1, la aldea en llamas
+PISTA_VIAJE   = 2           ; 1-2 a 1-4, camino del campamento
+PISTA_CAZADOR = 3           ; 1-5, el jefe
+PISTA_VICTORIA = 4          ; fanfarria de fin de nivel (no se repite)
 
 ; --- Bits de joy / joy_new (input.s) ---
 J_LEFT  = $01
@@ -125,6 +129,8 @@ MTT_PAL  = $5F00            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
 MTT_PROP = $6000            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
 ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila) (hasta $62FF)
 ANI      = $6300            ; caché de animación de Yara (16 B por patrón) + frames
+MUS      = $7400            ; MUSICA.SND, las canciones (tras YARA.ANI)
+MUS_MAX  = $0700
 ANI_FIN  = $7B00            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02

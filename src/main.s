@@ -14,7 +14,7 @@
 .import snd_init, snd_frame, snd_play, snd_pista
 .import niv_carga, cam_init, cam_sigue
 .importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
-.importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade
+.importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1
 .exportzp us_cpu_max, us_vbl_max, frames
 .zeropage
 frames:     .res 2
@@ -85,11 +85,11 @@ con_ram:
     bcc @nueva_p
 .else
 @titulo:
-    jsr titulo              ; A = 0 nueva partida, 1 continuar, 2 al monitor
+    jsr titulo              ; A = 0 nueva partida, 1 continuar, 2 salir
     beq @nueva
     cmp #1
     beq @continua
-    lda #1                  ; sin BOOT.INI
+    lda #0                  ; salir: reinicio con BOOT.INI (autoarranque)
     sta SYSFLAGS
     jmp (RESET_VEC)
 @continua:
@@ -148,7 +148,16 @@ con_ram:
     ldy #2
     jsr vid_anim
 @sin_llamas:
-    lda #PISTA_SELVA
+    lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
+    ldx niv_num
+    cpx #1
+    bne @no_aldea
+    lda #PISTA_ALDEA
+@no_aldea:
+    cpx #N_NIV_W1
+    bne @musica
+    lda #PISTA_CAZADOR
+@musica:
     jsr snd_pista
     jsr niv_carga
     jsr hud_init
@@ -189,11 +198,11 @@ bucle:
     inc frames+1
 @lee:
     jsr input_read
-    lda joy                 ; A + B a la vez: volver al monitor
+    lda joy                 ; A + B a la vez: salir
     and #J_PAUSE|J_BOT_A
     cmp #J_PAUSE|J_BOT_A
     bne @sigue
-    lda #1                  ; sin BOOT.INI
+    lda #0                  ; reinicio con BOOT.INI (autoarranque)
     sta SYSFLAGS
     jmp (RESET_VEC)
 @sigue:

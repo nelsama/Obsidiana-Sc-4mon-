@@ -2,9 +2,9 @@
 
 Uso: python tools/probar_menu.py output
 
-- Juego normal: título con NUEVA PARTIDA y VOLVER AL MONITOR, cursor; mapa
+- Juego normal: título con NUEVA PARTIDA y SALIR, cursor; mapa
   con el 1-1 abierto y el resto cerrado; no se pasa a un nivel cerrado; FIRE
-  entra en el 1-1; VOLVER AL MONITOR sale a la ROM.
+  entra en el 1-1; SALIR reinicia (con autoarranque).
 - Variante FANTASMA=1 REAL=1 (output/realfantasma): al superar el 1-1 vuelve
   al mapa con el 1-1 superado y el 1-2 abierto y elegido.
 """
@@ -81,8 +81,8 @@ except Exception:
     pass
 Y.carga(DIR)
 vr = emu.vram()
-dice("título: NUEVA PARTIDA y VOLVER AL MONITOR",
-     "NUEVA PARTIDA" in fila(15, vr) and "VOLVER AL MONITOR" in fila(19, vr))
+dice("título: NUEVA PARTIDA y SALIR",
+     "NUEVA PARTIDA" in fila(15, vr) and "SALIR" in fila(19, vr))
 dice("sin partida guardada no hay CONTINUAR", "CONTINUAR" not in fila(17, vr))
 dice("cursor en NUEVA PARTIDA", fila(15, vr)[12] == ">", fila(15, vr)[10:16])
 pulsa("down")
@@ -125,7 +125,8 @@ dice("y allí se mueven las lianas", Y.v("s_on") == 1 and Y.v("s_plo") + 256 * Y
 Y.carga(DIR)
 pulsa("down")
 pulsa("fire")
-dice("VOLVER AL MONITOR", espera(lambda: pc() >= 0x8000, 4), "PC=%04X" % pc())
+dice("SALIR", espera(lambda: pc() >= 0x8000, 4), "PC=%04X" % pc())
+dice("con autoarranque (BOOT.INI)", "$C004 flag usuario: 0" in emu.estado())
 
 # ------------------------------------------------------------- progreso
 Y.carga(DIR + "/realfantasma")

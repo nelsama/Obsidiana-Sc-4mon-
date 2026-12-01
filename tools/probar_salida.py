@@ -9,11 +9,17 @@ import sys
 import time
 
 import emu
+import musica
 import yara_dbg as Y
 import memoria  # noqa: E402  (direcciones de src/hardware.s)
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else "output"
 NIVEL = memoria.NIVEL
+PISTA = {}
+for _l in open("src/hardware.s", encoding="utf-8"):
+    _m = re.match(r"PISTA_(\w+)\s*= (\d+)", _l)
+    if _m:
+        PISTA[_m[1]] = int(_m[2])
 bien = True
 MT = {}
 for l in open("build/nivel.inc"):
@@ -64,7 +70,28 @@ emu.joy(["left"], 0)
 time.sleep(0.4)
 emu.joy_release()
 dice("los mandos no la mueven", Y.estado()["x"] == x0, (x0, Y.estado()["x"]))
-dice("suena la fanfarria", Y.v("pista") == 1, Y.v("pista"))
+dice("suena la fanfarria", Y.v("pista") == PISTA["VICTORIA"], Y.v("pista"))
+# sus notas (con los acordes en arpegio) son las del modelo del motor
+mod, _ = musica.motor()
+mod.pon_pista(PISTA["VICTORIA"])
+modelo, f = [set(), set(), set()], [0, 0, 0]
+for _ in range(600):
+    for r, v in mod.frame():
+        if r < 21 and r % 7 < 2:
+            k = r // 7
+            f[k] = (f[k] & 0xFF00) | v if r % 7 == 0 else (f[k] & 0xFF) | (v << 8)
+            modelo[k].add(f[k])
+fuera, vistas = [], set()
+for _ in range(15):
+    for l in emu.estado().splitlines():
+        m = re.search(r"voz (\d): freq=\s*(\d+).*ctrl=(\w\w)", l)
+        if m and int(m[3], 16) & 0xF0 and int(m[1]) >= 1:
+            k, fr = int(m[1]) - 1, int(m[2])
+            vistas.add((k, fr))
+            if not any(abs(fr - x) <= 2 for x in modelo[k]):
+                fuera.append((k, fr))
+    time.sleep(0.05)
+dice("la fanfarria toca las notas del modelo", vistas and not fuera, (len(vistas), fuera[:5]))
 dice("Yara ya no se ve", Y.v("y_oculta") == 1 and all(
     s["y"] >= 240 for s in emu.vram()["sprites"] if s["n"] < 8), Y.v("y_oculta"))
 t = "".join(texto(9))
@@ -76,7 +103,9 @@ ok = Y.hasta(lambda e: Y.v("n_fin") == 0, 8, 0.05)
 time.sleep(0.5)
 e = Y.estado()
 dice("vuelve a empezar el nivel", ok is not None and e["x"] <= Y.v("niv_ini_c") * 16 and e["cam"] == 0 and Y.v("y_oculta") == 0, e)
-dice("con la música de la selva", Y.v("pista") == 0, Y.v("pista"))
+n = Y.v("niv_num")
+dice("con la música del nivel", Y.v("pista") == PISTA["ALDEA" if n == 1 else "CAZADOR" if n == 5 else "VIAJE"],
+     (n, Y.v("pista")))
 dice("conserva vidas y jade", (Y.v("y_vidas"), Y.v("o_jade")) == (vidas, jade),
      (Y.v("y_vidas"), Y.v("o_jade")))
 dice("el mensaje ya no está", "SELVA SUPERADA" not in texto(9))
