@@ -13,7 +13,7 @@
 .include "gfx.inc"
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, anim_res, snd_play
-.import spr_x, spr_xh, spr_y, spr_t, spr_f
+.import x5, spr_so, spr_x8
 .importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
@@ -1549,11 +1549,14 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 @c0:
     clc
     adc px
-    sta spr_x,x
+    ldy x5,x
+    sta OAM_X,y
     lda px+1
     adc #0
     and #1
-    sta spr_xh,x
+    asl                     ; bit 8 de X, en su sitio de FLAGS
+    asl
+    sta spr_x8
     lda anim_res
     beq @cach
     txa
@@ -1565,7 +1568,8 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     clc
     adc anim_base
 @tt:
-    sta spr_t,x
+    ldy x5,x
+    sta OAM_T,y
     txa                     ; paleta de la fila x/2
     and #4
     beq @p01
@@ -1598,7 +1602,9 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     beq @f
     ora #FLIP_X
 @f: ora y_prio
-    sta spr_f,x
+    ora spr_x8
+    ldy x5,x
+    sta OAM_F,y
     txa                     ; Y: fila * 8
     lsr
     asl
@@ -1613,10 +1619,13 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     bcc @y2
     lda #SPR_OFF
 @y2:
-    sta spr_y,x
+    ldy x5,x
+    sta OAM_Y,y
     inx
     cpx #8
-    bne @s
+    beq @fin8
+    jmp @s
+@fin8:
     rts
 .endproc
 
@@ -1686,51 +1695,59 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     sta px+1
     beq @visible            ; 0-255
     cmp #1
-    bne @oculta             ; a la izquierda o muy a la derecha
+    beq @c1
+    jmp @oculta             ; a la izquierda o muy a la derecha
+@c1:
     lda px
     cmp #320-256
-    bcs @oculta
+    bcc @visible
+    jmp @oculta
 @visible:
     lda py
     clc
     adc #24
-    sta spr_y+8
-    sta spr_y+9
+    sta OAM_Y+40            ; (sprites 8, 9 y 10: +40, +45 y +50)
+    sta OAM_Y+45
     lda #3                  ; paleta de la lanza
     ldx k1
     beq @der
     ora #FLIP_X
 @der:
-    sta spr_f+8
-    sta spr_f+9
+    sta OAM_F+40
+    sta OAM_F+45
+    sta OAM_F+50
     lda px
-    sta spr_x+8
+    sta OAM_X+40
     lda px+1
-    sta spr_xh+8
+    asl                     ; bit 8 de X, en FLAGS
+    asl
+    ora OAM_F+40
+    sta OAM_F+40
     lda px
     clc
     adc #8
-    sta spr_x+9
+    sta OAM_X+45
     lda px+1
     adc #0
     and #1
-    sta spr_xh+9
+    asl
+    asl
+    ora OAM_F+45
+    sta OAM_F+45
     lda #S_LANZA            ; con espejo, la mitad de la punta va a la izquierda
     ldx k1
     beq @t
     lda #S_LANZA+1
-@t: sta spr_t+8
+@t: sta OAM_T+40
     eor #1
-    sta spr_t+9
+    sta OAM_T+45
     ; sprite 10: otro trozo de asta por detrás (24 px en total, más cerca de
     ; la lanza en la mano); el asta de S_LANZA, a la izquierda (o a la derecha
     ; con espejo). La punta, lo que hiere y dónde se clava no cambian.
     lda #S_LANZA
-    sta spr_t+10
-    lda spr_y+8
-    sta spr_y+10
-    lda spr_f+8
-    sta spr_f+10
+    sta OAM_T+50
+    lda OAM_Y+40
+    sta OAM_Y+50
     lda #<-8
     ldx k1
     beq @cola
@@ -1739,20 +1756,23 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     sta k0
     clc
     adc px
-    sta spr_x+10
+    sta OAM_X+50
     lda k0                  ; (con signo)
     and #$80
     beq @h
     lda #$FF
 @h: adc px+1
     and #1
-    sta spr_xh+10
+    asl
+    asl
+    ora OAM_F+50
+    sta OAM_F+50
     rts
 @oculta:
     lda #SPR_OFF
-    sta spr_y+8
-    sta spr_y+9
-    sta spr_y+10
+    sta OAM_Y+40
+    sta OAM_Y+45
+    sta OAM_Y+50
     rts
 .endproc
 
@@ -1805,32 +1825,40 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     cmp #320-256
     bcs @fuera
 @vis:
+    ldy x5+8,x              ; (sprites 8-10)
     lda px
-    sta spr_x+8,x
+    sta OAM_X,y
     lda px+1
     and #1
-    sta spr_xh+8,x
+    asl                     ; bit 8 de X, en FLAGS
+    asl
+    sta spr_x8
     lda k2
     clc
     adc diag_y,x
-    sta spr_y+8,x
+    sta OAM_Y,y
     txa
     clc
     adc #S_LANZA_D
-    sta spr_t+8,x
+    sta OAM_T,y
     lda #3                  ; paleta de la lanza
     ldy y_izq
     beq @f
     ora #FLIP_X
-@f: sta spr_f+8,x
+@f: ora spr_x8
+    ldy x5+8,x
+    sta OAM_F,y
     jmp @sig
 @fuera:
     lda #SPR_OFF
-    sta spr_y+8,x
+    ldy x5+8,x
+    sta OAM_Y,y
 @sig:
     inx
     cpx #3
-    bne @s
+    beq @fin3
+    jmp @s
+@fin3:
     rts
 .endproc
 

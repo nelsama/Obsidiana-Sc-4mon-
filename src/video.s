@@ -6,7 +6,7 @@
 .import col_t, col_p
 .export vid_gfx, vid_anim, anim_liana
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat
-.export spr_x, spr_xh, spr_y, spr_t, spr_f
+.export x5, spr_so, spr_x8
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
 .zeropage
 ptr:     .res 2
@@ -28,12 +28,9 @@ pq_n:    .res 1             ; colores pendientes
 t0:      .res 1
 vp:      .res 2             ; origen de vid_spat
 .bss
-; Lo que la lógica quiere ver. spr_xh = bit 8 de X (0/1); spr_f sin ese bit.
-spr_x:  .res NSPR
-spr_xh: .res NSPR
-spr_y:  .res NSPR
-spr_t:  .res NSPR
-spr_f:  .res NSPR
+; Los sprites se escriben directo en la OAM sombra (OAM_X...). Auxiliares:
+spr_so: .res 1             ; desplazamiento (5 x sprite) del que se escribe
+spr_x8: .res 1             ; su bit 8 de X, ya en su sitio de FLAGS (0 o SPR_X8)
 vq_lo: .res VQ_MAX
 vq_hi: .res VQ_MAX
 vq_d:  .res VQ_MAX
@@ -206,13 +203,14 @@ s_phi:  .res N_ANIM
 ; Sprites apagados y registros de scroll y bandas (resto de vid_init).
 .proc sprites
     ldx #NSPR-1             ; sprites apagados
-@c: lda #0
-    sta spr_x,x
-    sta spr_xh,x
-    sta spr_t,x
-    sta spr_f,x
+@c: ldy x5,x
+    lda #0
+    sta OAM_X,y
+    sta OAM_T,y
+    sta OAM_F,y
+    sta OAM_SHADOW+4,y      ; COLL
     lda #SPR_OFF
-    sta spr_y,x
+    sta OAM_Y,y
     dex
     bpl @c
     jsr spr_prepara         ; (la sombra, entera, y su copia al OAM)
@@ -242,38 +240,20 @@ s_phi:  .res N_ANIM
 pal_carga: .byte PAL_TEXTO * 4 + 3, $DB, $0E, 15, $11, $00, $FF
 .code
 
-; Pasa lo deseado (spr_*) a la OAM sombra y pide su copia al OAM: el vídeo la
-; hace entera y de golpe al empezar el próximo VBLANK, así que esto va fuera
-; de él y no hay cola ni caché (placa del 2026-12-05).
+; Pide la copia de la OAM sombra al OAM: el vídeo la hace entera y de golpe al
+; empezar el próximo VBLANK, así que esto va fuera de él y no hay cola ni caché.
+; (La lógica ya escribió la sombra directamente.)
 .proc spr_prepara
-    ldx #0
-    ldy #0
-bucle:
-    lda spr_x,x
-    sta OAM_SHADOW,y
-    iny
-    lda spr_y,x
-    sta OAM_SHADOW,y
-    iny
-    lda spr_t,x
-    sta OAM_SHADOW,y
-    iny
-    lda spr_xh,x            ; el bit 8 de X va en FLAGS(2)
-    beq @x8
-    lda #SPR_X8
-@x8:
-    ora spr_f,x
-    sta OAM_SHADOW,y
-    iny
-    lda #0                  ; COLL
-    sta OAM_SHADOW,y
-    iny
-    inx
-    cpx #NSPR
-    bne bucle
     sta OAM_COMMIT          ; (cualquier valor)
     rts
 .endproc
+
+.rodata
+; 5 x n: desplazamiento del sprite n en la OAM sombra.
+x5: .repeat NSPR, i
+    .byte i * 5
+    .endrepeat
+.code
 
 ; Espera el comienzo de un VBLANK (si ya se está dentro, el siguiente).
 .proc vid_frame

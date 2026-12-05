@@ -847,3 +847,13 @@ Medido con `probar_motor` (compilación PRUEBA): volcado del VBLANK 591 µs
 −133 B; variables −384 B. Disponible y sin usar: 16 sprites por línea (el límite
 de enemigos por línea podría subir) y la tabla de scroll por línea
 (`$D819-$D81C`: ondas del agua del 1-4, calor del fuego, más franjas de parallax).
+
+### Sin arrays de sprites (2026-12-05)
+
+La lógica ya no tiene `spr_x/xh/y/t/f` (160 B de variables): escribe directo en la
+OAM sombra legible (`OAM_X/Y/T/F + 5·n`; el índice sale de la tabla `x5` de
+`video.s`; el bit 8 de X va en FLAGS con `SPR_X8`). `spr_prepara` quedó en un
+`sta OAM_COMMIT`. Medido con `make prueba`: frame completo 7.606 µs → 7.204 µs (43 %),
+volcado del VBLANK 399 µs. Variables: 641 B (quedan unos 320 B). El código creció
+unos 80 B (los accesos con `Y` y saltos largos), así que el límite del código sube a
+`$40FF` y el búfer CARGA pasa a `$4100-$4FFF` (3.840 B; lo mayor, W1S.CHR, 3.656 B).

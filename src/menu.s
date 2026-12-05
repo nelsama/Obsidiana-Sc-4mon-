@@ -7,7 +7,7 @@
 .include "nivel.inc"
 .include "menu.inc"
 .import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara, vid_anim
-.import spr_x, spr_xh, spr_y, spr_t, spr_f
+.import x5
 .import carga_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
 .export titulo, mapa, historia
@@ -559,30 +559,30 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     lda pelo_tabla+F_QUIETA1_L
     sta m_pelo
     ldx #0
-@s: txa
+@s: ldy x5,x
+    txa
     and #1
     asl
     asl
     asl
     adc m_x
-    sta spr_x,x
+    sta OAM_X,y
     lda #0
-    sta spr_xh,x
     lsr m_pelo              ; bit x: baldosa de pelo
     bcc @p
     lda #SPR_PAL_PELO
-@p: sta spr_f,x
+@p: sta OAM_F,y
     txa
     lsr
     asl
     asl
     asl
     adc m_y
-    sta spr_y,x
+    sta OAM_Y,y
     txa
     clc
     adc anim_base
-    sta spr_t,x
+    sta OAM_T,y
     inx
     cpx #8
     bne @s

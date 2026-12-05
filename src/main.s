@@ -3,7 +3,6 @@
 .include "hardware.s"
 .include "gfx.inc"
 .import vid_init, vid_frame, vid_flush, spr_prepara, vid_celda, vid_anim, anim_liana
-.import spr_x, spr_xh, spr_y, spr_t, spr_f
 .import input_init, input_read
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja

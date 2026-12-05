@@ -18,6 +18,12 @@ VID_ADDR_HI = $D801
 VID_DATA    = $D802
 OAM_COMMIT  = $D81D         ; copia la OAM sombra a la OAM en el próximo VBLANK
 OAM_SHADOW  = $D900         ; OAM sombra: 32 sprites x 5 bytes (X, Y, TILE, FLAGS, COLL)
+; La lógica escribe aquí directo (sprite n = +5n; el índice sale de x5, en video.s).
+; El bit 8 de X va en FLAGS (SPR_X8); la COLL se queda en 0.
+OAM_X       = OAM_SHADOW
+OAM_Y       = OAM_SHADOW + 1
+OAM_T       = OAM_SHADOW + 2
+OAM_F       = OAM_SHADOW + 3
 VID_STATUS  = $D803         ; 7 VBLANK, 6 OVERFLOW, 5 SOLID_HIT, 4 VIDEO_READY
 VID_SX_LO   = $D804
 VID_SX_HI   = $D805
@@ -123,8 +129,10 @@ PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
 ; para agacharse): los niveles miden como mucho 216 columnas (los del mundo 1,
 ; 180) y el mapa cabe en $5000-$5AFF. Las herramientas (tools/memoria.py)
 ; leen estas direcciones de aquí.
-CARGA    = $4000            ; búfer de la SD: W1.CHR y luego el nivel (se queda)
-CARGA_MAX = $1000           ; hasta $4FFF (el código acaba en $3FFF)
+; Desde el 2026-12-05 el código llega hasta $40FF (256 bytes más: sin la caché de
+; sprites en RAM el OAM se escribe directo, y los saltos de código crecieron).
+CARGA    = $4100            ; búfer de la SD: W1.CHR y luego el nivel (se queda)
+CARGA_MAX = $0F00           ; hasta $4FFF (el código acaba en $40FF; W1S.CHR, 3.656 B, es lo mayor)
 NIVEL    = $5000            ; columnas de metatiles, 13 bytes cada una (216: hasta $5AFF)
 MTT_TL   = $5B00            ; tablas de metatiles, 256 entradas cada una
 MTT_TR   = $5C00

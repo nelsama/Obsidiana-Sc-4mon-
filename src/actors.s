@@ -15,7 +15,7 @@
 .include "cazador.inc"      ; el jefe del mundo 1 (tools/cazador.py)
 .include "efectos.inc"      ; destellos de golpe y chispas (tools/efectos.py)
 .import prop, punta, jug_dano, snd_play, sal_inicia
-.import spr_x, spr_xh, spr_y, spr_t, spr_f
+.import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
 .exportzp act_n
@@ -1512,8 +1512,9 @@ j_fin:
 @off:
     cpx #SLOT_FIN
     bcs @fin
+    ldy x5,x
     lda #SPR_OFF
-    sta spr_y,x
+    sta OAM_Y,y
     inx
     bne @off
 @fin:
@@ -1726,7 +1727,9 @@ j_fin:
     ldx sl
     cpx #SLOT_FIN
     bcs @fin                ; sin sprites libres
-    sta spr_t,x
+    ldy x5,x
+    sty spr_so
+    sta OAM_T,y
     lda col                 ; columna en pantalla (con espejo, al revés)
     ldy fl
     beq @c
@@ -1738,18 +1741,22 @@ j_fin:
     asl
     clc
     adc sx
-    sta spr_x,x
+    ldy spr_so
+    sta OAM_X,y
     lda sx+1
     adc #0
     and #1
-    sta spr_xh,x
+    asl                     ; bit 8 de X, en FLAGS
+    asl
+    sta spr_x8
     lda fil
     asl
     asl
     asl
     clc
     adc sy
-    sta spr_y,x
+    ldy spr_so
+    sta OAM_Y,y
     lda k2
     ldy k0
     cpy #3
@@ -1767,7 +1774,9 @@ j_fin:
     ldy fl
     beq @pf
     ora #FLIP_X
-@pf: sta spr_f,x
+@pf: ora spr_x8
+    ldy spr_so
+    sta OAM_F,y
     inc sl
 @salta:
     inc pidx
@@ -1778,7 +1787,8 @@ j_fin:
     inc fil
     lda fil
     cmp k1
-    bne @fila
+    beq @fin
+    jmp @fila
 @fin:
     ldx i
     lda a_tipo,x            ; el jefe mareado: sus estrellitas
@@ -1809,31 +1819,39 @@ j_fin:
     ldx sl
     cpx #SLOT_FIN
     bcs @fin                ; sin sprites libres
-    lda estrella_dx,y       ; X (con signo) e Y respecto al jefe
+    lda x5,x
+    sta spr_so
+    lda estrella_dy,y       ; X (con signo) e Y respecto al jefe
+    pha
+    lda estrella_dx,y
     pha
     clc
     adc sx
-    sta spr_x,x
+    ldy spr_so
+    sta OAM_X,y
     pla
     and #$80
     beq @h
     lda #$FF
 @h: adc sx+1
     and #1
-    sta spr_xh,x
-    lda estrella_dy,y
+    asl                     ; bit 8 de X, en FLAGS
+    asl
+    sta spr_x8
+    pla
     clc
     adc sy
-    sta spr_y,x
+    sta OAM_Y,y
     lda k0
     lsr
     clc
     adc k1
     and #1
     ora #T_ESTRELLA         ; (126 grande, 127 pequeña)
-    sta spr_t,x
+    sta OAM_T,y
     lda #1                  ; paleta s1 (oro)
-    sta spr_f,x
+    ora spr_x8
+    sta OAM_F,y
     inc sl
     inc k1
     lda k1
