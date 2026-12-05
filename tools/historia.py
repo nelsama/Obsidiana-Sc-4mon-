@@ -380,7 +380,7 @@ def pagina3():
     for f in (12, 13):
         for c in range(40):
             pg.pon(f, c, "AGUA%d" % ((c + f) % 2), 3)
-    pg.anim = ("AGUA0", menu.agua(("AGUA0", "AGUA1")), 6)
+    pg.anim = ("AGUA0", menu.agua(("AGUA0", "AGUA1"), True), 6)     # (corre de lado, como un río)
     pg.texto(PAGINAS[2])
     return pg, (152, 64)                         # Yara en la orilla
 

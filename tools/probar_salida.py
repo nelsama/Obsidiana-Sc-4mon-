@@ -4,6 +4,7 @@ Uso: python tools/probar_salida.py output
 Usa la variante FANTASMA (output/fantasma): sin gravedad ni paredes, Yara
 recorre el nivel por la fila de inicio y llega al hueco del pórtico.
 """
+import os
 import re
 import sys
 import time
@@ -12,6 +13,10 @@ import emu
 import musica
 import yara_dbg as Y
 import memoria  # noqa: E402  (direcciones de src/hardware.s)
+
+FRASES = {1: "LAS PISADAS SE ADENTRAN EN LA SELVA", 2: "PASARON POR AQUI HACE POCO",
+          3: "TRAS LA PUERTA, EL RUMOR DEL RIO", 4: "HUMO RIO ARRIBA: EL CAMPAMENTO",
+          5: "LA OBSIDIANA VUELVE A SUS MANOS"}
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else "output"
 NIVEL = memoria.NIVEL
@@ -48,6 +53,20 @@ def texto(fila):
     t = emu.vram()["tilemap"][fila]
     return "".join(chr(c) if 32 <= c < 127 else "." for c in t)
 
+
+# Los tiles propios de un nivel (W1Ln.CHR) pisan letras de la fuente: las de la
+# frase de su nivel tienen que sobrevivir.
+for n, f in FRASES.items():
+    ruta = "output/sd/W1L%d.CHR" % n
+    if not os.path.exists(ruta):
+        continue
+    d, i, pisadas = open(ruta, "rb").read(), 0, set()
+    while d[i] != 0xFF:
+        if d[i] == 0:
+            pisadas.add(chr(d[i + 1]))
+        i += 18
+    mal = sorted(set(f) & pisadas)
+    dice("la frase del 1-%d no usa letras pisadas por su nivel" % n, not mal, mal)
 
 Y.carga(DIR + "/fantasma")
 pc = [c for c in range(96) if emu.ram(NIVEL + c * 13 + 9, 1)[0] == MT["PORTAL_11"]]
@@ -95,7 +114,8 @@ dice("la fanfarria toca las notas del modelo", vistas and not fuera, (len(vistas
 dice("Yara ya no se ve", Y.v("y_oculta") == 1 and all(
     s["y"] >= 240 for s in emu.vram()["sprites"] if s["n"] < 8), Y.v("y_oculta"))
 t = "".join(texto(9))
-dice("sale el mensaje", "SELVA SUPERADA" in t, t.strip("."))
+frase = FRASES[Y.v("niv_num")]
+dice("sale la frase de su nivel", frase in t + t, t.strip("."))   # (el mapa es circular, de 64 columnas)
 foto("salida_mensaje")                  # (la captura puede tardar segundos)
 # (al principio, o algo antes si el soldado del nivel de prueba ya la empujó:
 # la captura de arriba puede tardar segundos)
@@ -108,5 +128,5 @@ dice("con la música del nivel", Y.v("pista") == PISTA["ALDEA" if n == 1 else "C
      (n, Y.v("pista")))
 dice("conserva vidas y jade", (Y.v("y_vidas"), Y.v("o_jade")) == (vidas, jade),
      (Y.v("y_vidas"), Y.v("o_jade")))
-dice("el mensaje ya no está", "SELVA SUPERADA" not in texto(9))
+dice("el mensaje ya no está", frase not in "".join(texto(9)))
 sys.exit(not bien)

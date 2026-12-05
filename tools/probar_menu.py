@@ -99,7 +99,7 @@ pulsa("fire")
 dice("página 2", espera(lambda: "Se llevaron la Lanza" in fila(16)), fila(16).strip("."))
 pulsa("fire")
 dice("página 3, con Yara", espera(lambda: "una sobreviv" in fila(16)) and
-     any(s["n"] < 8 for s in emu.vram()["sprites"]), fila(16).strip("."))
+     espera(lambda: any(s["n"] < 8 for s in emu.vram()["sprites"])), fila(16).strip("."))
 # ------------------------------------------------------------- mapa
 pulsa("fire")
 dice("FIRE: el mapa", espera(lambda: "MUNDO 1" in fila(1)), fila(1).strip("."))

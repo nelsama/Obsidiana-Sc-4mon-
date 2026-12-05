@@ -258,15 +258,20 @@ def mapa():
     return p, [(16 * 8, 20 * 8 - 16)]                   # Yara de pie sobre el nodo 1-3
 
 
-def agua(nombres=("AGUA0", "AGUA1", "BRILLO")):
-    """El río fluye: los tiles de agua bajan 1 px por fase."""
+def agua(nombres=("AGUA0", "AGUA1", "BRILLO"), horizontal=False):
+    """El río fluye: los tiles de agua se desplazan 1 px por fase, hacia abajo
+    (el del mapa, que baja por el valle) o, con horizontal, hacia la derecha
+    (el de la página 3 de la historia, que cruza la pantalla de lado a lado)."""
     filas = sum((T[n] for n in nombres), [])
     fases = []
     for ph in range(8):
         f = []
         for t in range(len(nombres)):
             r = filas[t * 8:t * 8 + 8]
-            f += (r[8 - ph:] + r[:8 - ph]) if ph else r
+            if horizontal:
+                f += [(x[8 - ph:] + x[:8 - ph]) if ph else x for x in r]
+            else:
+                f += (r[8 - ph:] + r[:8 - ph]) if ph else r
         fases.append(f)
     return fases
 

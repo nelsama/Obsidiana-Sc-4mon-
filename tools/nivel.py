@@ -48,9 +48,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 FILAS = 13
 ALDEA = "build/aldea.json"                 # la aldea del 1-1 (tools/aldea.py)
 PROPIOS = {"W1L1": ALDEA,                  # niveles con metatiles propios en sus
+           "W1L2": "build/final2.json",    # (el 1-2, sólo los de su final)
            "W1L5": "build/campamento.json"}  # primeras columnas (y tiles animados)
 ANIM_OFS = (0xC00, 0xD00)                  # sus llamas animadas, en el búfer CARGA
 RIO = "build/rio.json"                     # el río del 1-4 (tools/rio.py)
+FINALES = {"w1l1": "SENDERO", "w1l2": "SENDERO"}              # el final de cada nivel (letra E): metatiles NOMBRE_rc
 PROPS = {"S": 1, "A": 2, "M": 4, "L": 8, "J": 16, "F": 32, "X": 64, "E": 128, "-": 0}
 OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
@@ -110,9 +112,20 @@ def construye(ruta, idx):
             if ch == ".":
                 n = aire(r, c)
             elif ch == "#":
-                n = "SUELO" if r == 0 or g[r - 1][c] != "#" else "TIERRA"
+                n = "SUELO" if r == 0 or g[r - 1][c] not in "#u" else "TIERRA"
             elif ch == "m":
                 n = "MATA"
+            elif ch == "h":                  # el casco tirado (final del 1-1), sobre el suelo
+                assert r == 10 and g[11][c] == "u", "%s: casco fuera de la fila 10 (col %d)" % (ruta, c)
+                n = "CASCO"
+            elif ch in "bk":                 # estandarte (3 filas) y antorcha (2), final del 1-2
+                r0 = r
+                while r0 > 0 and g[r0 - 1][c] == ch:
+                    r0 -= 1
+                n = ("ESTANDARTE_%d" if ch == "b" else "ANTORCHA_%d") % (r - r0)
+            elif ch == "u":                  # pasto con pisadas (finales del 1-1 y el 1-2)
+                assert r == 11, "%s: pisadas fuera de la fila 11 (col %d)" % (ruta, c)
+                n = "SUELO_PISADAS"
             elif ch == "l":
                 n = "LIANA" if r + 1 < FILAS and g[r + 1][c] == "l" else "LIANA_FIN"
             elif ch == "R":
@@ -154,7 +167,8 @@ def construye(ruta, idx):
                 while c0 > 0 and g[r][c0 - 1] == "E":
                     c0 -= 1
                 assert r - r0 < 3 and c - c0 < 3, "%s: pórtico de más de 3x3" % ruta
-                n = "PORTAL_%d%d" % (r - r0, c - c0)
+                n = "%s_%d%d" % (FINALES.get(os.path.splitext(os.path.basename(ruta))[0].lower(), "PORTAL"),
+                                 r - r0, c - c0)
             elif ch in PUERTAS:
                 arriba = r > 0 and g[r - 1][c] == ch
                 abajo = r + 1 < FILAS and g[r + 1][c] == ch
@@ -247,7 +261,15 @@ def main(argv):
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()
-        ancho, (ci, ri), m, enemigos = construye(ruta, idx_rio)
+        idx_n, nombrados = idx_rio, []
+        if nombre in PROPIOS and os.path.exists(PROPIOS[nombre]):
+            import json
+            al0 = json.load(open(PROPIOS[nombre]))
+            nombrados = list(al0.get("nombrados", {}).items())     # (el final del nivel)
+            idx_n = dict(idx_rio)
+            for k, (nn, _t) in enumerate(nombrados):
+                idx_n[nn] = len(mts) + len(al0.get("metatiles", [])) + k
+        ancho, (ci, ri), m, enemigos = construye(ruta, idx_n)
         mts_n = mts
         anim = None
         if any(v >= len(mts) for f in m for v in f):
@@ -262,10 +284,10 @@ def main(argv):
             base = len(mts)
             anim, version = al.get("anim"), 3
             mts_n = mts + [("ALDEA_%d" % k, list(t[:4]), t[4], PROPS[t[5]])
-                           for k, t in enumerate(al["metatiles"])]
+                           for k, t in enumerate(al.get("metatiles", []))] +                     [(nn, list(t[:4]), t[4], PROPS[t[5]]) for nn, t in nombrados]
             assert len(mts_n) <= 256
             for r in range(FILAS):
-                for c, k in enumerate(al["rejilla"][r]):
+                for c, k in enumerate(al.get("rejilla", [[]] * FILAS)[r]):
                     m[r][c] = base + k
         blob = [ord("L"), 2, ancho & 255, len(mts_n), ci, ri]
         for k in range(4):

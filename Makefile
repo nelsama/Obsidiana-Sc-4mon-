@@ -88,10 +88,17 @@ $(G)/gfx.inc: gfx/tiles.txt $(G)/yara.txt $(G)/enemigos.txt $(G)/efectos.txt gfx
 	python tools/gfx.py gfx/tiles.txt+$(G)/yara.txt+$(G)/enemigos.txt+$(G)/efectos.txt gfx/paletas.txt $@ output/vista.png
 
 # La aldea del 1-1: sus tiles (W1L1.CHR, encima de W1.CHR) y sus metatiles.
-$(G)/aldea.json: tools/aldea.py gfx/paletas.txt
+$(G)/aldea.json: tools/aldea.py tools/final.py tools/propuesta_finales.py gfx/paletas.txt gfx/tiles.txt
 	python tools/aldea.py $@
 output/sd/W1L1.CHR: $(G)/aldea.json $(G)/gfx.inc tools/chr_nivel.py
 	python tools/chr_nivel.py output/sd/W1.CHR $(G)/aldea.json $@
+
+# El final del 1-2: el sendero, el estandarte roto y la antorcha (W1L2.CHR).
+$(G)/final2.json: tools/final.py tools/propuesta_finales.py gfx/tiles.txt
+	@mkdir -p $(G)
+	python tools/final.py $@
+output/sd/W1L2.CHR: $(G)/final2.json $(G)/gfx.inc tools/chr_nivel.py
+	python tools/chr_nivel.py output/sd/W1.CHR $(G)/final2.json $@
 
 # El río del 1-4: agua, puente y troncos (W1L4.CHR, con la paleta f3 azul).
 $(G)/rio.json: tools/rio.py tools/aldea.py
@@ -107,7 +114,7 @@ output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
 	python tools/chr_nivel.py output/sd/W1.CHR $(G)/campamento.json $@
 
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) niveles/prueba.txt niveles/puertas.txt
-$(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/rio.json $(G)/campamento.json tools/nivel.py tools/tiles_anim.py
+$(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json tools/nivel.py tools/tiles_anim.py
 	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
 $(G)/liana.inc: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
@@ -132,7 +139,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 
 # main.o va primero: el monitor entra por $0800.
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

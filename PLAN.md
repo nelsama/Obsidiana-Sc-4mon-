@@ -154,7 +154,7 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 | `$6100-$617F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
 | `$6180-$74DF` | Yara: caché de patrones, tabla de frames y baldosas de pelo (`YARA.ANI`, 4.908 B: 255 patrones de 256 y 69 frames) | 4,8 KB |
 | `$74E0-$7B3F` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
-| `$7B40-$7FFF` | variables, actores, colas de vídeo (BSS, ~1.180 B) | 1,2 KB |
+| `$7B40-$7FFF` | variables, actores, colas de vídeo (BSS, ~800 B desde la OAM sombra) | 0,8 KB |
 
 El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
 y medidor, ya no cabían): la lista de enemigos tenía 2 KB y usaba menos de
@@ -219,7 +219,7 @@ Se mide en la fase 2 (como en DeathCanyon: contador de frames tarde).
 | Módulo | Función |
 |---|---|
 | `main.s` | arranque, comprobación de RAM y ROM API, bucle principal |
-| `video.s` | **único** módulo que escribe la VRAM; colas, caché del OAM, espera de VBLANK |
+| `video.s` | **único** módulo que escribe la VRAM; colas de celdas y paletas, OAM sombra (`$D900`, un `STA $D81D` la copia entera al empezar el VBLANK), espera de VBLANK |
 | `camera.s` | sigue a Yara con zona muerta; anillo horizontal: columna nueva cada 8 px |
 | `level.s` | carga de nivel y mundo desde la SD; consulta de metatile y propiedades |
 | `physics.s` | velocidades en punto fijo 8.8, gravedad, colisión por ejes contra metatiles |
@@ -822,3 +822,14 @@ Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 - **Observado:** el `/run` del emulador guarda el archivo como `OBSIDIAN.BI`
   (recorta la extensión). Revisar en la fase 6 cómo nombra los archivos de
   datos.
+
+## OAM sombra (2026-12-05, placa con 16 sprites por línea)
+
+`spr_prepara` pasa `spr_*` a la OAM sombra (`$D900-$D99F`) y escribe `$D81D`; el
+vídeo la copia entera al OAM al empezar el VBLANK. Se quitaron la caché del OAM
+(`c_*`) y la cola de OAM (`oq_*`) y su volcado de `vid_flush`.
+Medido con `probar_motor` (compilación PRUEBA): volcado del VBLANK 591 µs
+(1.994 ciclos) → 401 µs (1.353); frame completo 7.886 µs → 7.606 µs; código
+−133 B; variables −384 B. Disponible y sin usar: 16 sprites por línea (el límite
+de enemigos por línea podría subir) y la tabla de scroll por línea
+(`$D819-$D81C`: ondas del agua del 1-4, calor del fuego, más franjas de parallax).

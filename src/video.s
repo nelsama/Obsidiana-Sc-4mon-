@@ -23,7 +23,6 @@ an_hi:   .res 1
 v_lo:    .res 1
 v_hi:    .res 1
 v_a:     .res 1
-oq_n:    .res 1             ; bytes de OAM pendientes (máx. 128)
 vq_n:    .res 1             ; celdas pendientes (máx. VQ_MAX)
 pq_n:    .res 1             ; colores pendientes
 t0:      .res 1
@@ -35,13 +34,6 @@ spr_xh: .res NSPR
 spr_y:  .res NSPR
 spr_t:  .res NSPR
 spr_f:  .res NSPR
-; Lo que hay en el OAM.
-c_x:   .res NSPR
-c_y:   .res NSPR
-c_t:   .res NSPR
-c_f:   .res NSPR
-oq_a:  .res 128
-oq_d:  .res 128
 vq_lo: .res VQ_MAX
 vq_hi: .res VQ_MAX
 vq_d:  .res VQ_MAX
@@ -213,39 +205,18 @@ s_phi:  .res N_ANIM
 
 ; Sprites apagados y registros de scroll y bandas (resto de vid_init).
 .proc sprites
-    ldx #NSPR-1             ; sprites apagados: deseado y caché iguales
+    ldx #NSPR-1             ; sprites apagados
 @c: lda #0
     sta spr_x,x
     sta spr_xh,x
     sta spr_t,x
     sta spr_f,x
-    sta c_x,x
-    sta c_t,x
-    sta c_f,x
     lda #SPR_OFF
     sta spr_y,x
-    sta c_y,x
     dex
     bpl @c
-    lda #AREA_OAM
-    sta VID_ADDR_HI
-    ldy #0
-@o: ldx #0
-@campo:
-    sty VID_ADDR_LO
+    jsr spr_prepara         ; (la sombra, entera, y su copia al OAM)
     lda #0
-    cpx #1
-    bne @w
-    lda #SPR_OFF
-@w: sta VID_DATA
-    iny
-    inx
-    cpx #5
-    bne @campo
-    cpy #NSPR*5
-    bne @o
-    lda #0
-    sta oq_n
     sta vq_n
     sta pq_n
     sta tarde
@@ -271,49 +242,36 @@ s_phi:  .res N_ANIM
 pal_carga: .byte PAL_TEXTO * 4 + 3, $DB, $0E, 15, $11, $00, $FF
 .code
 
-; Compara lo deseado con el OAM y encola las diferencias. Fuera del VBLANK.
-; CAMPO_A compara el valor que ya está en A.
-.macro CAMPO_A cache, despl
-    .local igual
-    cmp cache,x
-    beq igual
-    sta cache,x
-    sta oq_d,y
-    lda t0
-    .if despl > 0
-    clc
-    adc #despl
-    .endif
-    sta oq_a,y
-    iny
-igual:
-.endmacro
-.macro CAMPO quiero, cache, despl
-    lda quiero,x
-    CAMPO_A cache, despl
-.endmacro
+; Pasa lo deseado (spr_*) a la OAM sombra y pide su copia al OAM: el vídeo la
+; hace entera y de golpe al empezar el próximo VBLANK, así que esto va fuera
+; de él y no hay cola ni caché (placa del 2026-12-05).
 .proc spr_prepara
     ldx #0
-    stx t0
     ldy #0
 bucle:
-    CAMPO spr_x, c_x, 0
-    CAMPO spr_y, c_y, 1
-    CAMPO spr_t, c_t, 2
+    lda spr_x,x
+    sta OAM_SHADOW,y
+    iny
+    lda spr_y,x
+    sta OAM_SHADOW,y
+    iny
+    lda spr_t,x
+    sta OAM_SHADOW,y
+    iny
     lda spr_xh,x            ; el bit 8 de X va en FLAGS(2)
     beq @x8
     lda #SPR_X8
 @x8:
     ora spr_f,x
-    CAMPO_A c_f, 3
-    lda t0
-    clc
-    adc #5
-    sta t0
+    sta OAM_SHADOW,y
+    iny
+    lda #0                  ; COLL
+    sta OAM_SHADOW,y
+    iny
     inx
     cpx #NSPR
     bne bucle
-    sty oq_n
+    sta OAM_COMMIT          ; (cualquier valor)
     rts
 .endproc
 
@@ -332,18 +290,6 @@ bucle:
     lda sc_x+1
     and #$01
     sta VID_SX_HI
-    ldx oq_n
-    beq @celdas
-    lda #AREA_OAM
-    sta VID_ADDR_HI
-@o: lda oq_a-1,x
-    sta VID_ADDR_LO
-    lda oq_d-1,x
-    sta VID_DATA
-    dex
-    bne @o
-    stx oq_n
-@celdas:
     ldx pq_n
     beq @c0
 @p: lda pq_e-1,x

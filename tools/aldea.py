@@ -600,7 +600,12 @@ def exporta(ruta_json):
         assert [v for _, v in trozo] == list(range(trozo[0][1], trozo[0][1] + len(trozo)))
         grupos.append({"tile": trozo[0][1], "frames": FRAMES_ANIM,
                        "fases": [sum((list(sig[f]) for sig, _ in trozo), []) for f in range(4)]})
-    json.dump({"tiles": tiles, "metatiles": mts, "rejilla": rejilla, "anim": grupos},
+    import final                                # el sendero del final (pisa el pórtico)
+    t_fin, nombrados = final.construye()
+    assert not set(t_fin) & set(tiles), "el final pisa tiles de la aldea"
+    tiles.update(t_fin)
+    json.dump({"tiles": tiles, "metatiles": mts, "rejilla": rejilla, "anim": grupos,
+               "pisa": final.SLOTS, "nombrados": nombrados},
               open(ruta_json, "w"), indent=0)
     return len(tiles), len(mts)
 

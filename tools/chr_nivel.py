@@ -31,7 +31,7 @@ def main(chr_mundo, ruta_json, salida):
     out = b""
     for k, filas in aldea["tiles"].items():
         k = int(k)
-        assert k not in del_mundo or 234 <= k <= 249, ("pisaría un tile del 1-1", k)
+        assert k not in del_mundo or 234 <= k <= 249 or k in aldea.get("pisa", []),             ("pisaría un tile del 1-1", k)
         out += bytes([0, k] + gfx.planos(filas))
     for k, filas in aldea.get("sprites", {}).items():   # patrones de sprite (el jefe)
         out += bytes([1, int(k)] + gfx.planos(filas))
