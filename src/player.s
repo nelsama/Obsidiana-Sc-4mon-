@@ -12,7 +12,7 @@
 .include "hardware.s"
 .include "gfx.inc"
 .include "yara_lanza.inc"
-.import niv_mt, anim_pon, anim_dir, snd_play
+.import niv_mt, anim_pon, anim_dir, anim_res, snd_play
 .import spr_x, spr_xh, spr_y, spr_t, spr_f
 .importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
@@ -45,6 +45,10 @@ VCORTE  = $0180             ; al soltar el botón 2 subiendo, no más de esto
 VRUEDA  = $0300
 COYOTE  = 6                 ; frames para saltar después de dejar el suelo
 BUF_SALTO = 6               ; frames que se recuerda el botón 2 antes de tocar suelo
+PREP_SALTO = 2              ; frames agachada para tomar impulso antes de despegar (SJ1)
+AIRE_SJ2 = 3                ; hasta este frame en el aire, el empuje (SJ2)
+AIRE_ATERRIZA = 4           ; con tantos frames en el aire, al tocar suelo amortigua
+T_ATERRIZA = 4              ; frames de aterrizaje: SJ6 los 2 primeros, SJ7 el último
 DUR_GOLPE = 14                ; 5 de impulso + 9 de estocada
 DUR_LANZA = 12
 DUR_RUEDA = 24
@@ -95,6 +99,9 @@ k2:       .res 1
 .bss
 y_agacha: .res 1            ; 0 de pie; 1..AG_MAX agachándose / agachada
 y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: sprite k)
+y_prep:   .res 1            ; saltando: frames que lleva agachándose para tomar impulso
+y_aire:   .res 1            ; frames seguidos en el aire (hasta 255)
+y_aterr:  .res 1            ; frames que quedan amortiguando el aterrizaje
 .code
 
 ; ---------------------------------------------------------------------------
@@ -156,6 +163,9 @@ y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: spri
     sta y_paso
     sta l_est
     sta y_agacha
+    sta y_prep
+    sta y_aire
+    sta y_aterr
     lda #T_INVULNERABLE     ; al aparecer, un rato invulnerable (parpadea)
     sta y_inv
     lda #0
@@ -624,6 +634,19 @@ y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: spri
     lda y_suelo
     ora y_coyote
     beq @corte
+    lda y_suelo             ; en el suelo: primero se agacha (SJ1) PREP_SALTO
+    beq @lanza              ; frames; en el aire (coyote), salta ya
+    lda y_prep
+    beq @inicia
+    dec y_prep
+    bne @espera
+    beq @lanza
+@inicia:
+    lda #PREP_SALTO
+    sta y_prep
+@espera:
+    rts
+@lanza:
     lda #<-VSALTO
     sta y_vy
     lda #>-VSALTO
@@ -636,6 +659,8 @@ y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: spri
     jsr snd_play
     rts
 @corte:
+    lda #0
+    sta y_prep              ; (sin salto pendiente: no queda agachada)
     lda y_vy+1
     bpl @fin
     lda joy
@@ -1316,14 +1341,51 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 @normal:
     lda y_suelo
     bne @pie
+    lda y_aire              ; en el aire: las fases del salto (SJ2-SJ5)
+    cmp #255
+    beq @a1
+    inc y_aire
+@a1:
     lda y_vy+1
     bmi @sube
-    lda #F_CAE
+    beq @apogeo             ; bajando despacio: aún agrupada
+    lda #F_SJ5              ; bajando: estira las piernas para caer
     rts
 @sube:
-    lda #F_SALTO
+    lda y_aire
+    cmp #AIRE_SJ2
+    bcs @sj3
+    lda #F_SJ2              ; los 2 primeros frames: el empuje
+    rts
+@sj3:
+    lda y_vy+1
+    cmp #$FF
+    bcs @apogeo             ; subiendo despacio: agrupada
+    lda #F_SJ3              ; despegando: recoge las piernas
+    rts
+@apogeo:
+    lda #F_SJ4
     rts
 @pie:
+    lda y_aire              ; ¿acaba de tocar suelo tras estar en el aire?
+    beq @sin_aire
+    cmp #AIRE_ATERRIZA
+    bcc @sin_t
+    lda #T_ATERRIZA
+    sta y_aterr
+@sin_t:
+    lda #0
+    sta y_aire
+@sin_aire:
+    lda y_aterr
+    beq @no_aterr
+    dec y_aterr
+@no_aterr:
+    lda y_prep              ; tomando impulso para saltar
+    beq @sin_prep
+    lda #F_SJ1
+    rts
+@sin_prep:
     lda y_agacha            ; agachándose / agachada
     beq @de_pie
     cmp #AG_ABAJO
@@ -1354,6 +1416,16 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     bcs @camina             ; >= 0,25: caminar
     ; reposo: 8 pasos, 6 frames de vídeo cada uno (gfx/yara_frames.txt: el
     ; busto se retrasa un solo paso al bajar y al subir)
+    lda y_aterr             ; recién aterrizada y parada: amortigua (SJ6, SJ7)
+    beq @quieta
+    cmp #2
+    bcc @sj7
+    lda #F_SJ6
+    rts
+@sj7:
+    lda #F_SJ7
+    rts
+@quieta:
     lda #F_QUIETA1
     ldx #8
     ldy #6
@@ -1463,6 +1535,11 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     lda y_wx+1
     sbc cam_x+1
     sta px+1
+    lda anim_res            ; frame residente: sus patrones de VRAM salen del
+    beq @s0                 ; registro del frame que se ve (anim_act)
+    lda anim_act
+    jsr anim_dir
+@s0:
     ldx #0
 @s: txa                     ; X: columna (con espejo, intercambiadas)
     and #1
@@ -1477,9 +1554,17 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     adc #0
     and #1
     sta spr_xh,x
+    lda anim_res
+    beq @cach
+    txa
+    tay
+    lda (fr_p),y            ; residente: el patrón de sprite que dice el frame
+    jmp @tt
+@cach:
     txa
     clc
     adc anim_base
+@tt:
     sta spr_t,x
     txa                     ; paleta de la fila x/2
     and #4

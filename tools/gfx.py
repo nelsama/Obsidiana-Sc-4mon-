@@ -21,7 +21,7 @@ Salida (.inc): NOMBRE = indice, F_NOMBRE = nº de frame, y las macros
 GFX_TABLA (registros de 18 bytes: tipo, índice, plano 0, plano 1; fin $FF),
 PAL_TABLA (entrada, bajo, alto; fin $FF), FRAME_TABLA (11 bytes por frame:
 8 patrones, dy, paletas de las filas 0-1 y 2-3 en nibbles) e YARA_TABLA
-(16 bytes por patrón de la caché: plano 0 y plano 1; N_YPAT patrones).
+(16 bytes por patrón de la caché: plano 0 y plano 1; N_YPAT patrones, hasta 512).
 """
 import struct
 import sys
@@ -128,8 +128,8 @@ def vista(ruta, bloques, frames, pal, mostrar="bsf", escala=4):
         piezas.append((8 * a, 8 * h, lambda x, y, f=filas, p=pals, e=es:
                        color(e, p[y // 8], int(f[y][x]))))
     for nombre, dy, pals, ts, _m in (frames if "f" in mostrar else []):
-        def px(x, y, ts=ts, pals=pals):
-            fila = pat[("y", int(ts[(y // 8) * 2 + x // 8]))]
+        def px(x, y, ts=ts, pals=pals, k="s" if _m >> 8 else "y"):
+            fila = pat[(k, int(ts[(y // 8) * 2 + x // 8]))]
             return color(True, pals[y // 8], int(fila[y % 8][x % 8]))
         piezas.append((16, 32, px))
     ancho, img, x0, y0, alto_f = 320, [], 0, 0, 0
@@ -154,7 +154,7 @@ def main(argv):
     out, tabla, usados, cache = [], [], set(), {}
     for tipo, nombre, idx, a, h, filas, pals in bloques:
         out.append("%s = %d" % (nombre, idx))
-        limite = {"b": 256, "s": 256, "y": 256}[tipo]   # 256 sprites desde la FPGA 16a51b0
+        limite = {"b": 256, "s": 256, "y": 512}[tipo]   # y: caché de Yara, índice de 9 bits
         for ty in range(h):
             for tx in range(a):
                 n = idx + ty * a + tx
@@ -172,7 +172,7 @@ def main(argv):
     for k, (nombre, dy, pals, ts, _m) in enumerate(frames):
         out.append("F_%s = %d" % (nombre, k))
         for t in ts:
-            assert ("y", int(t)) in usados, (nombre, t)
+            assert ("s" if _m >> 8 else "y", int(t)) in usados, (nombre, t)
     out.append("N_FRAMES = %d" % len(frames))
     out.append("N_YPAT = %d" % len(cache))
     with open(argv[3], "w") as f:
@@ -185,7 +185,7 @@ def main(argv):
         f.write("  .byte $FF\n.endmacro\n.macro FRAME_TABLA\n")
         for nombre, dy, pals, ts, _m in frames:
             f.write("  .byte %s,%d,$%X%X,$%X%X  ; %s\n" % (
-                ",".join(ts), dy & 255, pals[1], pals[0], pals[3], pals[2], nombre))
+                ",".join(str(int(t) & 255) for t in ts), dy & 255, pals[1], pals[0], pals[3], pals[2], nombre))
         f.write(".endmacro\n.macro YARA_TABLA\n")
         for n in range(len(cache)):
             f.write("  .byte %s\n" % ",".join(map(str, cache[n])))
@@ -196,11 +196,18 @@ def main(argv):
     os.makedirs("output/sd", exist_ok=True)
     ani = b"".join(bytes(cache[n]) for n in range(len(cache)))
     for nombre, dy, pals, ts, _m in frames:
-        ani += bytes([int(t) for t in ts] + [dy & 255, pals[1] << 4 | pals[0],
+        ani += bytes([int(t) & 255 for t in ts] + [dy & 255, pals[1] << 4 | pals[0],
                                            pals[3] << 4 | pals[2]])
     # tras la tabla de frames, un byte por frame: las baldosas de pelo (bit k
     # = sprite k de Yara, con la paleta del pelo; 2026-12-01)
-    ani += bytes(m for *_r, m in frames)
+    ani += bytes(m & 255 for *_r, m in frames)
+    # y otro por frame: el 9.º bit de los 8 índices (bit k = el patrón del
+    # sprite k es el 256 o más; 2026-12-05, para no toparse con 256)
+    # (los residentes llevan $FF: sus 8 índices son patrones de sprite de la VRAM)
+    alto = [0xFF if m >> 8 else sum((int(t) >> 8) << k for k, t in enumerate(ts))
+            for _n, _d, _p, ts, m in frames]
+    assert all(a != 0xFF for a, f in zip(alto, frames) if not f[4] >> 8), "frame de caché con todo >= 256"
+    ani += bytes(alto)
     # Desde el 2026-11-30 los patrones de sprite van aparte, en W1S.CHR (el
     # mismo formato, sin paletas): juntos no cabían en los 4 KB de CARGA.
     chr_ = b"".join(bytes([t, n] + d) for t, n, d in tabla if t == 0) + bytes([255])

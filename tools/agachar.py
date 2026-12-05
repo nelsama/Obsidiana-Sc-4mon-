@@ -63,7 +63,7 @@ def main(salida):
     out.append("")
     out.append("anim GOLPE_BAJO 120")
     out.append("f %s, A_PIERNAS_CUCLILLAS 4 %d" % (cuerpo(BAJA, "TORSO_ATRAS"), y_de("CUCLILLAS")))
-    out.append("f TRENZA_V 5 %d, CARA 5 %d, TORSO_ADELANTE 5 %d b1, A_PIERNAS_ESTOCADA 4 %d"
+    out.append("f TRENZA_RB 5 %d, CARA 5 %d, TORSO_ADELANTE 5 %d b1, A_PIERNAS_ESTOCADA 4 %d"
                % (2 + BAJA + HONDA, 1 + BAJA + HONDA, 9 + BAJA + HONDA, y_de("ESTOCADA")))
     open(salida, "w", encoding="utf-8").write("\n".join(out) + "\n")
 

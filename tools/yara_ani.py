@@ -21,6 +21,7 @@ import animar  # noqa: E402
 import gfx  # noqa: E402
 
 X0 = 4                      # columna del cuerpo en el marco de 24 px
+RES0 = 155                  # primer patrón de sprite de los frames residentes (155-255 libres)
 # El pelo (2026-12-01, pelirroja): las capas de estos nombres son pelo (de
 # CARA, salvo el ojo: columna 11 o más de la parte).
 PELO = ("TRENZA", "MELENA", "SUELTO", "CARA")
@@ -64,7 +65,9 @@ def pelo_de(cfg, capas, g):
                         p += 1
                     else:
                         o += 1
-        if p > o:
+        # (un empate con mucho pelo también cuenta: la azagaya vertical de la
+        # herida con lanza empataba 8 a 8 y media cabeza salía marrón)
+        if p > o or (p == o and p >= 4):
             mascara |= 1 << k
             for y in range(ty * 8, ty * 8 + 8):
                 for x in range(X0 + tx * 8, X0 + tx * 8 + 8):
@@ -115,9 +118,17 @@ def main(entradas, frames_txt, salida, vista=None):
     todos = lee_frames(frames_txt)
     lanza = [r.split() for n, r in todos if n == "LANZA"]
     lanza = lanza[0] if lanza else []
-    base = [(n, r) for n, r in todos if n != "LANZA"]
+    # RESIDENTE: frames (y sus versiones con lanza) cuyos patrones viven siempre
+    # en la VRAM de sprites (desde RES0), cargados con W1S.CHR: no gastan caché
+    # de RAM ni se copian al cambiar de frame (anim_pon)
+    resi = [r.split() for n, r in todos if n == "RESIDENTE"]
+    resi = resi[0] if resi else []
+    base = [(n, r) for n, r in todos if n not in ("LANZA", "RESIDENTE")]
     nombres = [n for n, _ in base]
     assert all(n in nombres for n in lanza), lanza
+    assert all(n in nombres for n in resi), resi
+    es_res = lambda n: n[:-2] in resi if n.endswith("_L") else n in resi
+    rpats, rlista = {}, []
     trabajo = [(n, r, False) for n, r in base] + [(n + "_L", dict(base)[n], True) for n in lanza]
     # Los pies van en y+32: la fila 31 del sprite toca el suelo. Cada
     # animación (CAMINA, CORRE, QUIETA...) se dibuja dy px más abajo en
@@ -146,19 +157,31 @@ def main(entradas, frames_txt, salida, vista=None):
         g = [fila[X0:X0 + 16] for fila in g]
         imgs.append(g)
         ids = []
+        res = es_res(nombre)
         for ty in range(4):
             for tx in range(2):
                 t = tuple("".join(g[ty * 8 + r][tx * 8:tx * 8 + 8]) for r in range(8))
-                if t not in pats:
-                    pats[t] = len(lista)
-                    lista.append(t)
-                ids.append(pats[t])
-        lineas.append("f %s %d 0000 %s %d" % (nombre, dy, " ".join(map(str, ids)), mascara))
-    assert len(lista) <= 256, len(lista)
+                if res:
+                    if t not in rpats:
+                        rpats[t] = RES0 + len(rlista)
+                        rlista.append(t)
+                    ids.append(rpats[t])
+                else:
+                    if t not in pats:
+                        pats[t] = len(lista)
+                        lista.append(t)
+                    ids.append(pats[t])
+        # bit 8 de la máscara de pelo: frame residente (gfx.py lo lee)
+        lineas.append("f %s %d 0000 %s %d" % (nombre, dy, " ".join(map(str, ids)), mascara + (256 if res else 0)))
+    assert len(lista) <= 512, len(lista)    # índice de 9 bits (gfx.py)
+    assert RES0 + len(rlista) <= 256, ("residentes", len(rlista))
     out = ["# Generado por tools/yara_ani.py desde %s: no editar a mano." % frames_txt,
            "# %d frames, %d patrones (%d bytes de caché)." % (len(lineas), len(lista), 16 * len(lista)), ""]
     for i, t in enumerate(lista):
         out.append("y Y_%d %d" % (i, i))
+        out += list(t)
+    for i, t in enumerate(rlista):          # residentes: patrones de sprite fijos
+        out.append("s YR_%d %d" % (i, RES0 + i))
         out += list(t)
     out.append("")
     out += lineas
@@ -169,7 +192,7 @@ def main(entradas, frames_txt, salida, vista=None):
         f.write("; Generado por tools/yara_ani.py: frame -> su versión con la lanza.\n"
                 "N_FRAMES_BASE = %d\n.macro LANZA_FRAMES\n  .byte %s\n.endmacro\n"
                 % (len(base), ",".join(map(str, tabla))))
-    print("%d frames, %d patrones (con lanza: %s)" % (len(lineas), len(lista), " ".join(lanza)))
+    print("%d frames, %d patrones (con lanza: %s); %d residentes" % (len(lineas), len(lista), " ".join(lanza), len(rlista)))
     if vista:
         cfg["w"] = 16
         filas = []

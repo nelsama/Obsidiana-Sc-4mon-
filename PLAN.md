@@ -152,9 +152,9 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 | `$5000-$5AFF` | mapa del nivel (216 columnas como mucho; las del mundo 1, 180) | 2,75 KB |
 | `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
 | `$6100-$617F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
-| `$6180-$74DF` | Yara: caché de patrones, tabla de frames y baldosas de pelo (`YARA.ANI`, 4.908 B: 255 patrones de 256 y 69 frames) | 4,8 KB |
-| `$74E0-$7B3F` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
-| `$7B40-$7FFF` | variables, actores, colas de vídeo (BSS, ~800 B desde la OAM sombra) | 0,8 KB |
+| `$6180-$75DF` | Yara: caché de patrones, tabla de frames, baldosas de pelo y 9.º bit de los índices (`YARA.ANI`, 4.867 B el 2026-12-05: 240 patrones de 512 y 79 frames; quedan unos 350 B) | 5 KB |
+| `$75E0-$7C3F` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
+| `$7C40-$7FFF` | variables, actores, colas de vídeo (BSS, 795 B; quedan unos 165 B) | 0,95 KB |
 
 El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
 y medidor, ya no cabían): la lista de enemigos tenía 2 KB y usaba menos de
@@ -165,7 +165,21 @@ herramientas y las pruebas leen las direcciones de `src/hardware.s`
 Zero page: la ROM API usa `$02-$27` y `$F0-$F7`. Desde el monitor v2.9.0 su pila
 está en `$0660-$07FF` (antes en `$3E00`), así que `$3E00-$3FFF` es del juego.
 
-### Patrones de sprite (128 desde el 2026-11-30)
+**Caché de Yara sin tope de 256 (2026-12-05):** cada frame guarda 8 índices de 1 byte
+y, aparte, 1 byte por frame con su 9.º bit (`alto_tabla` en `anim.s`, tras `pelo_tabla`):
+hasta 512 patrones. El techo ahora es la RAM de `ANI`; el siguiente paso, si hace falta,
+es partir `YARA.ANI` en un núcleo y paquetes por nivel (trepar, rodar, morir, lanza).
+
+**Salto por esqueleto (2026-12-05):** 7 fases (`SJ1`-`SJ7`, generadas en `tools/piernas.py`
+como caminar y correr): agacharse para el impulso (2 frames antes de despegar,
+`PREP_SALTO`), empuje, despegue, apogeo, bajada con las piernas estiradas y
+amortiguar al aterrizar (3 frames). Son frames **residentes**: sus 77 patrones (con
+las versiones con lanza) viven en la VRAM de sprites, **155-231**, y se cargan con
+`W1S.CHR`; no ocupan caché de RAM ni se copian al cambiar de frame (`anim_pon`
+los reconoce por `alto_tabla` = `$FF`; `pon_yara` toma sus 8 patrones del frame).
+Libres en la VRAM de sprites: 232-255 (y 125-127, 53-62).
+
+### Patrones de sprite (256 en la placa; antes 64 y 128)
 
 La placa pasó de 64 a 128 patrones de sprite (FPGA e4c959b, monitor v3.2.2;
 el emulador también). Los de fondo siguen siendo 256.

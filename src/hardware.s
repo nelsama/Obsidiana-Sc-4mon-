@@ -136,11 +136,13 @@ ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila);
                             ; 32 (97 B): hasta $617F
 ; (2026-11-30: con los 4 frames de trepar, YARA.ANI no cabía; ANI baja a
 ; $6200 y la música sube hasta las variables. 2026-12-01: con agacharse,
-; ANI baja a $6180 y la música, 32 bytes más arriba)
+; ANI baja a $6180 y la música, 32 bytes más arriba. 2026-12-05: el índice de
+; patrón pasa a 9 bits (hasta 512 patrones) y la tabla de frames gana 1 B por
+; frame: la música y las variables suben $100 (las variables sobraban: 421 B)
 ANI      = $6180            ; caché de animación de Yara (16 B por patrón) + frames
-MUS      = $74E0            ; MUSICA.SND, las canciones (tras YARA.ANI)
+MUS      = $75E0            ; MUSICA.SND, las canciones (tras YARA.ANI)
 MUS_MAX  = $0660
-ANI_FIN  = $7B40            ; (ahí empiezan las variables)
+ANI_FIN  = $7C40            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02
 P_MORTAL = $04

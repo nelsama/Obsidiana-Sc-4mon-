@@ -74,16 +74,21 @@ def guarda(carpeta, nombre, imgs, ms):
 # --------------------------------------------------------------- Yara
 def yara():
     s = open("build/yara.txt", encoding="utf-8").read().splitlines()
-    pats, frames, i = {}, {}, 0
+    pats, rpats, frames, i = {}, {}, {}, 0
     while i < len(s):
         p = s[i].split()
         if s[i].startswith("y Y_"):
             pats[int(p[2])] = s[i + 1:i + 9]
             i += 9
             continue
+        if s[i].startswith("s YR_"):             # patrones residentes en la VRAM
+            rpats[int(p[2])] = s[i + 1:i + 9]
+            i += 9
+            continue
         if s[i].startswith("f "):
             nombre, pals, ts = p[1], [int(c) for c in p[3]], [int(t) for t in p[4:12]]
-            filas = ["".join(pats[ts[ty * 2 + tx]][r] for tx in range(2))
+            fuente = rpats if len(p) > 12 and int(p[12]) >> 8 else pats
+            filas = ["".join(fuente[ts[ty * 2 + tx]][r] for tx in range(2))
                      for ty in range(4) for r in range(8)]
             frames[nombre] = rejilla(filas, pals)
         i += 1
@@ -91,7 +96,7 @@ def yara():
 
 
 YARA = [("quieta", "QUIETA", 250), ("camina", "CAMINA", 110), ("corre", "CORRE", 80),
-        ("salta_y_cae", ("SALTO", "CAE"), 300), ("golpe", "GOLPE", 150), ("rueda", "RODAR", 120),
+        ("salta_y_cae", "SJ", 120), ("golpe", "GOLPE", 150), ("rueda", "RODAR", 120),
         ("trepa", "TREPA", 120), ("herida", "HERIDA", 300), ("muere", "MUERE", 400)]
 
 
