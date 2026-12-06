@@ -29,15 +29,29 @@ def carga(dire="output"):
     time.sleep(0.3)
 
 
+def vista(seg=8):
+    """Espera a que no haya fundido en marcha y la pantalla esté a la vista
+    (fundidos del 2026-12-05: entre pantallas, ~0,5 s a cada lado)."""
+    fin = time.time() + seg
+    n = 0
+    while time.time() < fin:
+        n = n + 1 if (v("fd_act") == 0 and v("fd_obj") == 0) else 0
+        if n >= 3:
+            return True
+        time.sleep(0.03)
+    return False
+
+
 def al_nivel():
     """Juego normal: del título (FIRE: nueva partida), por la historia (FIRE
     en cada página) y el mapa (FIRE: el nivel elegido), hasta ver el HUD."""
-    for _ in range(7):
+    for _ in range(9):
         t = emu.vram()["tilemap"][1]
         if "VIDAS" in "".join(chr(c) if 32 <= c < 127 else "." for c in t):
             break
         emu.joy(["fire"], 100)
-        time.sleep(1.2)
+        time.sleep(0.4)
+        vista(10)
     time.sleep(0.3)
 
 

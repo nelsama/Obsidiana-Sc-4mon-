@@ -13,7 +13,12 @@
 .include "gfx.inc"
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, anim_res, snd_play
-.import x5, spr_so, spr_x8
+.import vid_spat, x5, spr_so, spr_x8, anim_init, carga_ani, carga_muerte
+.importzp vp
+.ifdef DEPURA
+.importzp no_cuenta
+.endif
+.include "muerte.inc"
 .importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
@@ -102,6 +107,15 @@ y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: spri
 y_prep:   .res 1            ; saltando: frames que lleva agachándose para tomar impulso
 y_aire:   .res 1            ; frames seguidos en el aire (hasta 255)
 y_aterr:  .res 1            ; frames que quedan amortiguando el aterrizaje
+y_mpack:  .res 1            ; 1 = MUERTE.ANI está en ANI (la caché de Yara, borrada)
+y_mvar:   .res 1            ; muerte: 0 = cae hacia delante (A), 1 = se apoya en la lanza (C)
+m_ult:    .res 1            ; muerte: último frame que se copió a la VRAM
+m_base:   .res 1            ; muerte: patrón de sprite del primer sprite (0 o 232: doble búfer)
+m_n:      .res 1            ; sprites del frame
+m_i:      .res 1
+m_o:      .res 1            ; posición en su registro
+m_dx:     .res 1
+m_py:     .res 1
 .code
 
 ; ---------------------------------------------------------------------------
@@ -166,6 +180,7 @@ y_aterr:  .res 1            ; frames que quedan amortiguando el aterrizaje
     sta y_prep
     sta y_aire
     sta y_aterr
+    sta y_mpack
     lda #T_INVULNERABLE     ; al aparecer, un rato invulnerable (parpadea)
     sta y_inv
     lda #0
@@ -228,18 +243,228 @@ y_aterr:  .res 1            ; frames que quedan amortiguando el aterrizaje
     sta y_est
     lda #T_MUERTE
     sta y_t
+    lda #2                  ; ¿cae hacia delante o se apoya en la lanza?: al azar
+    sta TIM_LATCH
+    lda TIM_USEC0
+    and #1
+    sta y_mvar
 @fin:
     rts
 .endproc
 
 ; Pierde una vida: reaparece al principio, o fin de partida.
 .proc pierde_vida
+    jsr muerte_fin
     lda #1
     dec y_vidas
     bne @r
     lda #2
 @r: sta y_reaparece
     jmp jug_init
+.endproc
+
+; ---------------------------------------------------------------------------
+; La muerte (2026-12-05): tras el dibujo de herida se ve MUERTE.ANI (tools/muerte.py,
+; leído en ANI al empezar la muerte, encima de la caché de Yara, que se vuelve a
+; leer al reaparecer: carga_muerte, muerte_fin). Cada frame son hasta 13
+; sprites sueltos (0-12; los enemigos empiezan en el 13). Dos secuencias, al
+; azar: A cae hacia delante; C se apoya en la lanza y se arrodilla.
+; Los patrones se copian al búfer que no se ve (patrones 0-12 o 232-244) y el
+; OAM cambia de tile en el VBLANK, como en anim_pon.
+.proc leer                  ; A = siguiente byte del registro del frame
+    ldy m_o
+    lda (fr_p),y
+    inc m_o
+    rts
+.endproc
+
+.proc muerte_dibuja
+    lda y_mpack
+    bne @cargado
+    jsr carga_muerte        ; (una pausa corta: lee unos 2,7 KB de la SD)
+.ifdef DEPURA
+    lda #1
+    sta no_cuenta           ; la lectura de la SD no cuenta para el máximo de CPU
+.endif
+    lda #1
+    sta y_mpack
+    lda #$FF
+    sta m_ult
+    lda #232                ; el primer frame irá al búfer de 0
+    sta m_base
+@cargado:
+    lda #<M_SEQ0            ; la secuencia de su variante
+    ldx #>M_SEQ0
+    ldy y_mvar
+    beq @a
+    lda #<M_SEQ1
+    ldx #>M_SEQ1
+@a: sta fr_p
+    stx fr_p+1
+    lda #T_MUERTE-20        ; frames desde el comienzo del paquete
+    sec
+    sbc y_t
+    sta k0
+    ldy #0
+@sec:
+    lda (fr_p),y            ; fin de este tramo (> k0: es el que toca)
+    cmp k0
+    beq @sig
+    bcs @hay
+@sig:
+    iny
+    iny
+    bne @sec
+@hay:
+    iny
+    lda (fr_p),y
+    sta k1                  ; frame
+    asl                     ; su registro: la dirección de la tabla
+    tay
+    lda M_TAB,y
+    sta fr_p
+    lda M_TAB+1,y
+    sta fr_p+1
+    ldy #0
+    lda (fr_p),y
+    sta m_n
+    lda k1
+    cmp m_ult
+    beq @pos
+    sta m_ult               ; frame nuevo: sus patrones al búfer oculto
+    lda m_base
+    eor #232                ; 0 <-> 232
+    sta m_base
+    lda #0
+    sta m_i
+@pat:
+    lda m_i
+    cmp m_n
+    bcs @pos
+    asl
+    asl
+    adc m_i                 ; (5 bytes por sprite; C = 0 hasta 51 sprites)
+    adc #3                  ; dirección del patrón: tras dx, dy
+    tay
+    lda (fr_p),y
+    sta vp
+    iny
+    lda (fr_p),y
+    sta vp+1
+    lda m_base
+    clc
+    adc m_i
+    jsr vid_spat
+    inc m_i
+    jmp @pat
+@pos:                       ; posición de la caja de 16x32: px, m_py
+    lda y_wx
+    sec
+    sbc cam_x
+    sta px
+    lda y_wx+1
+    sbc cam_x+1
+    sta px+1
+    lda y_wy
+    clc
+    adc #24
+    clc
+    adc y_hunde
+    sta m_py
+    lda #0
+    sta m_i
+    lda #1
+    sta m_o
+@s: ldx m_i
+    cpx #13
+    bne @c
+    rts
+@c: lda x5,x
+    sta spr_so
+    cpx m_n
+    bcc @dib
+    lda #SPR_OFF            ; sobra: apagado
+    ldy spr_so
+    sta OAM_Y,y
+    inc m_i
+    jmp @s
+@dib:
+    jsr leer                ; dx (con signo; mirando a la izquierda, 8 - dx)
+    ldx y_izq
+    beq @d
+    eor #$FF
+    clc
+    adc #9
+@d: sta m_dx
+    clc
+    adc px
+    ldy spr_so
+    sta OAM_X,y
+    lda m_dx
+    and #$80
+    beq @p
+    lda #$FF
+@p: adc px+1
+    and #1
+    asl                     ; bit 8 de X, en FLAGS
+    asl
+    sta spr_x8
+    jsr leer                ; dy (con signo)
+    pha
+    clc
+    adc m_py
+    sta k2
+    pla
+    and #$80
+    beq @q
+    lda #$FF
+@q: adc #0                  ; parte alta: 0 = dentro de 0-255
+    beq @y
+    lda #SPR_OFF
+    sta k2
+@y: lda k2
+    cmp #240
+    bcc @y2
+    lda #SPR_OFF
+@y2:
+    ldy spr_so
+    sta OAM_Y,y
+    lda m_o                 ; (el patrón, 2 bytes: el sprite i usa m_base + i)
+    clc
+    adc #2
+    sta m_o
+    jsr leer                ; FLAGS: paleta
+    ldx y_izq
+    beq @f
+    ora #FLIP_X
+@f: ora y_prio
+    ora spr_x8
+    ldy spr_so
+    sta OAM_F,y
+    lda m_base
+    clc
+    adc m_i
+    sta OAM_T,y
+    inc m_i
+    jmp @s
+.endproc
+
+; Al reaparecer (o acabar la partida) tras morir: la caché de Yara otra vez.
+.proc muerte_fin
+    lda y_mpack
+    beq @f
+    lda #0
+    sta y_mpack
+    jsr carga_ani
+.ifdef DEPURA
+    lda #1
+    sta no_cuenta
+.endif
+    jsr anim_init           ; (anim_act = $FF: el primer frame recopia sus patrones)
+    lda #SPR_OFF            ; los sprites 11 y 12 sólo los usa la muerte: apagados
+    sta OAM_Y + 5 * 11
+    sta OAM_Y + 5 * 12
+@f: rts
 .endproc
 
 ; ---------------------------------------------------------------------------
@@ -1249,6 +1474,14 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 ; ---------------------------------------------------------------------------
 ; Elige el frame, lo pone en el búfer de patrones y coloca los sprites.
 .proc jug_dibuja
+    lda y_est
+    cmp #E_MUERE
+    bne @vive
+    lda y_t
+    cmp #T_MUERTE-20        ; los primeros frames, el dibujo de herida
+    bcs @vive
+    jmp muerte_dibuja
+@vive:
     jsr elige
     sta y_frame             ; (el frame base: elige sigue la fase con él)
     ldx l_est               ; con la lanza en la mano, se ve su versión con
@@ -1262,23 +1495,8 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 
 .proc elige
     ldx y_est
-    cpx #E_MUERE
-    bne @herida
-    lda y_t                 ; tambaleo, de rodillas, derrumbándose, en el suelo
-    cmp #T_MUERTE-20
-    bcs @f_herida
-    cmp #T_MUERTE-40
-    bcc @m2
-    lda #F_MUERE1
-    rts
-@m2:
-    cmp #T_MUERTE-55
-    bcc @m3
-    lda #F_MUERE2
-    rts
-@m3:
-    lda #F_MUERE3
-    rts
+    cpx #E_MUERE            ; (sólo el comienzo: lo demás, muerte_dibuja)
+    beq @f_herida
 @herida:
     lda y_herida            ; recién golpeada: dibujo de herida
     beq @trepa

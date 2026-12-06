@@ -16,6 +16,7 @@ NIVEL_FIJO = 1
 VID_ADDR_LO = $D800
 VID_ADDR_HI = $D801
 VID_DATA    = $D802
+VID_FADE    = $D825         ; fundido: bits 3:0 nivel (0 normal, 15 del todo), bit 4 a blanco
 OAM_COMMIT  = $D81D         ; copia la OAM sombra a la OAM en el próximo VBLANK
 OAM_SHADOW  = $D900         ; OAM sombra: 32 sprites x 5 bytes (X, Y, TILE, FLAGS, COLL)
 ; La lógica escribe aquí directo (sprite n = +5n; el índice sale de x5, en video.s).
@@ -131,9 +132,13 @@ PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
 ; leen estas direcciones de aquí.
 ; Desde el 2026-12-05 el código llega hasta $40FF (256 bytes más: sin la caché de
 ; sprites en RAM el OAM se escribe directo, y los saltos de código crecieron).
-CARGA    = $4100            ; búfer de la SD: W1.CHR y luego el nivel (se queda)
-CARGA_MAX = $0F00           ; hasta $4FFF (el código acaba en $40FF; W1S.CHR, 3.656 B, es lo mayor)
-NIVEL    = $5000            ; columnas de metatiles, 13 bytes cada una (216: hasta $5AFF)
+; Y desde el mismo día hasta $423F (320 bytes más, para la muerte de Yara): el mapa
+; pasa a 192 columnas como mucho (los niveles del mundo 1 miden 180) y NIVEL, y con
+; él CARGA, suben $140. Y $80 más (hasta $42BF, para los fundidos): el mapa, a 182
+; columnas como mucho.
+CARGA    = $42C0            ; búfer de la SD: W1.CHR y luego el nivel
+CARGA_MAX = $0F00           ; hasta $51BF (el código acaba en $42BF; W1S.CHR, 3.656 B, y W1L1.LVL, 3.788 B, son lo mayor)
+NIVEL    = $51C0            ; columnas de metatiles, 13 bytes cada una (182: hasta $5AFF)
 MTT_TL   = $5B00            ; tablas de metatiles, 256 entradas cada una
 MTT_TR   = $5C00
 MTT_BL   = $5D00

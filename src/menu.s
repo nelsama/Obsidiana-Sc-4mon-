@@ -6,6 +6,7 @@
 .include "gfx.inc"
 .include "nivel.inc"
 .include "menu.inc"
+.import vid_fundido, vid_negro
 .import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara, vid_anim
 .import x5
 .import carga_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
@@ -56,6 +57,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 @sin:
     sta m_hay
     jsr cursor
+    jsr fundido_a_vista
 @bucle:
     jsr frame
     lda joy_new
@@ -101,6 +103,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     lda joy_new
     and #J_FIRE
     beq @bucle
+    jsr vid_negro
     lda m_sel
     rts
 .endproc
@@ -145,6 +148,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     lda p_visto             ; Yara donde estaba
     jsr a_sel
     jsr elige
+    jsr fundido_a_vista
 @tn:
     lda p_visto             ; los tramos nuevos se dibujan paso a paso
     cmp progreso
@@ -187,6 +191,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     lda joy_new
     and #J_FIRE
     beq @bucle
+    jsr vid_negro
     ldx m_sel
     inx
     stx niv_num
@@ -213,15 +218,18 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 @yara:
     ldx m_sel
     lda hist_yara_x-1,x     ; y Yara, si sale
-    beq @espera
+    beq @vista
     ldy hist_yara_y-1,x
     tax
     jsr yara_en
+@vista:
+    jsr fundido_a_vista
 @espera:
     jsr frame
     lda joy_new
     and #J_FIRE
     beq @espera
+    jsr vid_negro
     inc m_sel
     lda m_sel
     cmp #N_PAGINAS + 1
@@ -300,6 +308,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     pha
     txa
     pha
+    jsr vid_negro     ; (ya lo está, salvo la primera vez)
     jsr vid_init
     jsr anim_init
     lda #PISTA_HISTORIA
@@ -367,6 +376,14 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     cmp #30
     bne @fila
     rts
+.endproc
+
+; Fundidos entre pantallas (vid_fundido, 2 frames por paso: ~0,5 s). Se pasa a
+; negro antes de borrar la VRAM y se vuelve a la vista con la pantalla hecha.
+.proc fundido_a_vista
+    lda #0
+    ldx #2
+    jmp vid_fundido
 .endproc
 
 ; Un frame: OAM, VBLANK, sonido y mandos.

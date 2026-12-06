@@ -14,7 +14,7 @@
 .include "enemigos.inc"
 .include "cazador.inc"      ; el jefe del mundo 1 (tools/cazador.py)
 .include "efectos.inc"      ; destellos de golpe y chispas (tools/efectos.py)
-.import prop, punta, jug_dano, snd_play, sal_inicia
+.import prop, punta, jug_dano, snd_play, sal_inicia, vid_fade
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
@@ -43,7 +43,7 @@ J_SILBA    = 9
 J_DISPARO  = 10             ; tras soltar el virote: la ballesta vacía, un momento
 ; Yara (player.s)
 E_GOLPE = 2
-SLOT0   = 11                ; sprites 11-31 para enemigos (8-10: la lanza)
+SLOT0   = 13                ; sprites 13-31 para enemigos (8-10: la lanza; 11 y 12: sólo la muerte de Yara)
 SLOT_FIN = 32
 
 .zeropage
@@ -1421,6 +1421,10 @@ j_fin:
     jsr sal_inicia
     lda #0
     sta y_oculta
+    lda #$1F                ; destello blanco: sube a todo blanco y vuelve
+    ldx #1
+    ldy #1
+    jsr vid_fade
     ldx i
 @m: lda #FX_EN_MUERE
     jsr snd_play

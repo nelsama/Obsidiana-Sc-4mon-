@@ -134,12 +134,19 @@ $(G)/musica.inc output/sd/MUSICA.SND: tools/musica.py tools/sid_motor.py src/har
 
 $(B)/sound.o: $(G)/musica.inc
 
+# La muerte de Yara (tools/muerte.py): MUERTE.ANI a la SD y sus desplazamientos a player.s.
+$(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memoria.py src/hardware.s
+	@mkdir -p $(G) output/sd
+	python tools/muerte.py output/sd/MUERTE.ANI $(G)/muerte.inc output/muerte_vista.png
+
+$(B)/player.o: $(G)/muerte.inc
+
 $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/liana.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
 	@mkdir -p $(B) $(O)
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 
 # main.o va primero: el monitor entra por $0800.
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

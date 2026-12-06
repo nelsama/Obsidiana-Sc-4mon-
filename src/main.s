@@ -2,6 +2,7 @@
 ; Las variantes de prueba (NIVEL_FIJO) van directas a su nivel.
 .include "hardware.s"
 .include "gfx.inc"
+.import vid_fade_ini, vid_fade, vid_negro
 .import vid_init, vid_frame, vid_flush, spr_prepara, vid_celda, vid_anim, anim_liana
 .import input_init, input_read
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
@@ -14,7 +15,7 @@
 .import niv_carga, cam_init, cam_sigue
 .importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
 .importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1
-.exportzp us_cpu_max, us_vbl_max, frames
+.exportzp us_cpu_max, us_vbl_max, frames, no_cuenta
 .zeropage
 frames:     .res 2
 us_ini:     .res 2          ; µs al empezar el VBLANK
@@ -61,6 +62,7 @@ parado:
     jmp parado
 
 con_ram:
+    jsr vid_fade_ini        ; (a oscuras: cada pantalla se hace a escondidas y se funde)
     jsr vid_init
     jsr snd_init
     jsr input_init
@@ -172,6 +174,10 @@ con_ram:
     jsr cam_init
     jsr jug_dibuja
     jsr spr_prepara
+    lda #0                  ; el nivel sale del negro
+    ldx #2
+    ldy #0
+    jsr vid_fade
     ; (sigue en el bucle)
 .endproc
 
@@ -216,11 +222,13 @@ bucle:
     bne @vida
     lda #FX_FIN             ; fin de partida
     jsr snd_play
+    jsr vid_negro             ; la pantalla se apaga (y suena la fanfarria)
     clc
     rts
 @fin_nivel:
     jsr sal_frame           ; Z = 1: se acabó la secuencia
     bne @camara
+    jsr vid_negro
     sec                     ; nivel superado
     rts
 @vida:

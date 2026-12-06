@@ -61,13 +61,18 @@ ms = (emu.ciclos() - c0) * 1000 // HZ
 dice("arranca en el título", ok, fila(15).strip("."))
 dice("en menos de 1 s", ms < 1000, "%d ms" % ms)
 for _ in range(4):                      # la historia (3 páginas) y el mapa
+    Y.vista(10)                         # (cada cambio de pantalla lleva su fundido)
     emu.joy(["fire"], 100)
-    if espera_texto(1, "MUNDO 1", 1.5):
+    if espera_texto(1, "MUNDO 1", 2.5):
         break
 dice("FIRE: la historia y el mapa", "MUNDO 1" in fila(1), fila(1).strip("."))
-time.sleep(0.3)
-# --- entrar en el 1-1 (W1.CHR y W1L1.LVL)
+Y.vista(10)
+# --- entrar en el 1-1 (W1.CHR y W1L1.LVL): la carga se cuenta desde que la
+# pantalla acaba de apagarse (el fundido a negro dura ~0,5 s)
+fin2 = time.time() + 15
 emu.joy(["fire"], 100)
+while Y.v("fd_act") != 15 and time.time() < fin2:
+    time.sleep(0.005)
 c0 = emu.ciclos()
 ok = espera_texto(1, "VIDAS")
 ms = (emu.ciclos() - c0) * 1000 // HZ
@@ -86,10 +91,11 @@ emu.http("/run?name=%s&addr=0800" % emu.SD_NAME, timeout=20)
 emu.espera_programa()
 espera_texto(15, "NUEVA PARTIDA")
 for _ in range(4):
+    Y.vista(10)
     emu.joy(["fire"], 100)
-    if espera_texto(1, "MUNDO 1", 1.5):
+    if espera_texto(1, "MUNDO 1", 2.5):
         break
-time.sleep(0.3)
+Y.vista(10)
 emu.joy(["fire"], 100)
 ok = espera_texto(18, "FALTA")
 txt = fila(18)

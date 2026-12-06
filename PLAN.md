@@ -147,9 +147,9 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 |---|---|---|
 | `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
 | `$0200-$07FF` | monitor y su pila: no tocar | |
-| `$0800-$3FFF` | código y constantes (hasta `$3E02` el 2026-12-01; la variante de prueba más grande, `$3E8A`) | 14 KB |
-| `$4000-$4FFF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados), que se queda ahí para recargarlo | 4 KB |
-| `$5000-$5AFF` | mapa del nivel (216 columnas como mucho; las del mundo 1, 180) | 2,75 KB |
+| `$0800-$42BF` | código y constantes (hasta `$41C0` el 2026-12-05) | 14,5 KB |
+| `$42C0-$51BF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados y los datos de sus fases en los huecos) | 3,75 KB |
+| `$51C0-$5AFF` | mapa del nivel (182 columnas como mucho; las del mundo 1, 180) | 2,4 KB |
 | `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
 | `$6100-$617F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
 | `$6180-$75DF` | Yara: caché de patrones, tabla de frames, baldosas de pelo y 9.º bit de los índices (`YARA.ANI`, 4.867 B el 2026-12-05: 240 patrones de 512 y 79 frames; quedan unos 350 B) | 5 KB |
@@ -848,6 +848,29 @@ Medido con `probar_motor` (compilación PRUEBA): volcado del VBLANK 591 µs
 de enemigos por línea podría subir) y la tabla de scroll por línea
 (`$D819-$D81C`: ondas del agua del 1-4, calor del fuego, más franjas de parallax).
 
+### La muerte de Yara (2026-12-05)
+
+Tras el dibujo de herida (20 frames) hay dos muertes, al azar (`y_mvar`, el bit bajo de
+los µs del timer): **A** cae hacia delante y queda boca abajo; **C** se apoya en la
+lanza, se arrodilla y se derrumba sobre ella. Salen de `tools/morir.py` (esqueleto
+completo: pelvis, torso, cabeza, trenza, brazos, piernas y lanza, apoyado en el
+suelo; con la trenza y el bikini como en el juego) y `tools/muerte.py` los
+cuantiza a baldosas de 8x8 y escribe `MUERTE.ANI` (2.668 B, 119 patrones, 12
+frames) y `build/muerte.inc`.
+- Cada frame es una lista de hasta 13 sprites sueltos (0-12) con su propio
+  desplazamiento, patrón y paleta (cuerpo, pelo o lanza), no la rejilla de 2x4:
+  los tumbados miden 36 px de ancho. Los enemigos empiezan ahora en el sprite 13
+  (`SLOT0`).
+- Al empezar la muerte (pasados los 20 frames de herida) `MUERTE.ANI` se lee de la
+  SD en ANI, encima de la caché de Yara, que no hace falta mientras muere; al
+  reaparecer o acabar la partida (`pierde_vida`) se vuelve a leer `YARA.ANI`. (Se probó
+  en CARGA, al empezar el nivel, sin pausas, pero los datos de las fases de las llamas
+  (`nivel.py`) van en los huecos de CARGA y se estropeaban; 2.668 B más no caben ahí.)
+  `muerte_dibuja` (`player.s`) copia los patrones del frame al búfer de VRAM que no se
+  ve (patrones 0-12 o 232-244) y escribe la OAM sombra.
+- Para el código: el mapa del nivel baja a 192 columnas y NIVEL y CARGA suben `$140`
+  (el código llega hasta `$423F`). Se quitaron los frames MUERE1-3.
+
 ### Sin arrays de sprites (2026-12-05)
 
 La lógica ya no tiene `spr_x/xh/y/t/f` (160 B de variables): escribe directo en la
@@ -857,3 +880,22 @@ OAM sombra legible (`OAM_X/Y/T/F + 5·n`; el índice sale de la tabla `x5` de
 volcado del VBLANK 399 µs. Variables: 641 B (quedan unos 320 B). El código creció
 unos 80 B (los accesos con `Y` y saltos largos), así que el límite del código sube a
 `$40FF` y el búfer CARGA pasa a `$4100-$4FFF` (3.840 B; lo mayor, W1S.CHR, 3.656 B).
+
+## Fundidos con el hardware nuevo (2026-12-05)
+
+`FADE` (`$D825`, nivel 0-15, bit 4 = a blanco; el core lo aplica al empezar el VBLANK
+siguiente). Todo en `video.s`, con un paso por `vid_flush`:
+
+- `vid_fade` (A = nivel, X = frames por paso, Y = 1: al llegar vuelve a 0), la máquina de
+  estados `fade_tick` (variables `fd_*` en bss) y `vid_fundido` / `vid_negro`, que esperan
+  el fundido siguiendo la música. De un color al otro se pasa siempre por 0.
+- `vid_fade_ini` en el arranque: negro, y cada pantalla se hace a oscuras.
+- Título, mapa e historia: a negro antes de borrar la VRAM (`pantalla`) y a la vista con la
+  pantalla hecha. Al salir de cada una, a negro. ~0,5 s a cada lado (2 frames por paso).
+- Niveles: el mapa se apaga, la carga (SD) se hace a oscuras y el nivel sale del negro; al
+  superarlo o al acabarse la partida, a negro. «CARGANDO» sigue dibujándose pero ya no se ve.
+- El Cazador vencido: destello blanco (`$1F`, 1 frame por paso: sube y vuelve).
+- Código: hasta `$42BF` (+$80 por los fundidos y las variantes de prueba); NIVEL
+  en `$51C0`, mapa de 182 columnas como mucho (los niveles del mundo 1 miden 180).
+- Pruebas: `Y.vista()` espera a que no haya fundido; `al_nivel`, probar_menu, probar_carga y
+  probar_jefe esperan los fundidos. La carga del nivel se cuenta desde que se apaga la pantalla.

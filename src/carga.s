@@ -17,7 +17,7 @@
 .include "menu.inc"
 .import vid_gfx, pon_celda, input_read
 .importzp c_fila, c_col, c_pal, joy
-.export carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
+.export carga_ani, carga_muerte, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export sav
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -54,17 +54,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldx #<txt_cargando
     ldy #>txt_cargando
     jsr texto
-    lda #<ANI
-    sta c_dst
-    lda #>ANI
-    sta c_dst+1
-    lda #<(MUS - ANI)
-    sta c_max
-    lda #>(MUS - ANI)
-    sta c_max+1
-    lda #<n_ani
-    ldx #>n_ani
-    jsr lee
+    jsr carga_ani
     lda #<MUS
     sta c_dst
     lda #>MUS
@@ -76,6 +66,36 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda #<n_mus
     ldx #>n_mus
     jmp lee
+.endproc
+
+; YARA.ANI -> ANI (al arrancar y al reaparecer tras la muerte).
+.proc carga_ani
+    lda #<n_ani
+    ldx #>n_ani
+    ; (sigue)
+.endproc
+
+; Archivo A/X -> ANI.
+.proc ani_lee
+    pha
+    lda #<ANI
+    sta c_dst
+    lda #>ANI
+    sta c_dst+1
+    lda #<(MUS - ANI)
+    sta c_max
+    lda #>(MUS - ANI)
+    sta c_max+1
+    pla
+    jmp lee
+.endproc
+
+; Al morir Yara: MUERTE.ANI -> ANI, encima de su caché de patrones (que no hace
+; falta mientras muere); al reaparecer se vuelve a leer YARA.ANI (carga_ani).
+.proc carga_muerte
+    lda #<n_muerte
+    ldx #>n_muerte
+    jmp ani_lee
 .endproc
 
 ; Título, mapa o historia: los tiles a la VRAM (Y = 0: MENU.CHR; Y = n:
@@ -431,6 +451,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 .rodata
 n_ani: .byte "YARA.ANI", 0
 n_mus: .byte "MUSICA.SND", 0
+n_muerte: .byte "MUERTE.ANI", 0
 n_chr: .byte "W1.CHR", 0
 n_spr: .byte "W1S.CHR", 0
 n_menu: .byte "MENU.CHR", 0

@@ -3,8 +3,9 @@
 ; del VBLANK: ahí sólo se copia, no se decide nada.
 .include "hardware.s"
 .include "gfx.inc"
-.import col_t, col_p
+.import col_t, col_p, snd_frame
 .export vid_gfx, vid_anim, anim_liana
+.export vid_fade_ini, vid_fade, vid_fundido, vid_negro
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat
 .export x5, spr_so, spr_x8
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
@@ -30,6 +31,11 @@ vp:      .res 2             ; origen de vid_spat
 .bss
 ; Los sprites se escriben directo en la OAM sombra (OAM_X...). Auxiliares:
 spr_so: .res 1             ; desplazamiento (5 x sprite) del que se escribe
+fd_act: .res 1             ; fundido: nivel puesto en VID_FADE ($10 = a blanco)
+fd_obj: .res 1             ; nivel al que va
+fd_v:   .res 1             ; frames por paso
+fd_c:   .res 1             ; frames hasta el siguiente paso
+fd_vuel: .res 1            ; 1 = al llegar, vuelve a 0 (destello)
 spr_x8: .res 1             ; su bit 8 de X, ya en su sitio de FLAGS (0 o SPR_X8)
 vq_lo: .res VQ_MAX
 vq_hi: .res VQ_MAX
@@ -309,10 +315,102 @@ x5: .repeat NSPR, i
     cpx #N_ANIM
     bne @an
 @tarde:
+    jsr fade_tick
     bit VID_STATUS
     bmi @ok
     inc tarde
 @ok:
+    rts
+.endproc
+
+; Fundido (VID_FADE, $D825): el hardware lo aplica en el VBLANK siguiente. Un
+; paso por vid_flush, cada fd_v frames. Los niveles van de 0 (normal) a 15
+; (negro, o blanco con el bit 4); de un color al otro se pasa siempre por 0.
+; Reset: negro (la primera pantalla se dibuja a oscuras).
+.proc vid_fade_ini
+    lda #15
+    sta fd_act
+    sta fd_obj
+    sta VID_FADE
+    lda #0
+    sta fd_vuel
+    rts
+.endproc
+
+; A = nivel al que ir, X = frames por paso (>= 1), Y = 1: al llegar, vuelve a 0
+; (destello; entonces A es el color: $1F blanco).
+.proc vid_fade
+    sta fd_obj
+    stx fd_v
+    lda #1
+    sta fd_c                ; el primer paso, ya
+    sty fd_vuel
+    rts
+.endproc
+
+.proc fade_tick
+    lda fd_act
+    cmp fd_obj
+    bne @mueve
+    lda fd_vuel
+    beq @r
+    lda #0                  ; llegó: ahora de vuelta a la imagen normal
+    sta fd_vuel
+    sta fd_obj
+    lda #1
+    sta fd_c
+@r: rts
+@mueve:
+    dec fd_c
+    bne @r
+    lda fd_v
+    sta fd_c
+    lda fd_act
+    beq @sube0
+    eor fd_obj
+    and #$10
+    bne @baja               ; otro color: primero a 0
+    lda fd_act              ; (del mismo color: comparar es comparar los niveles)
+    cmp fd_obj
+    bcc @sube
+@baja:
+    dec fd_act
+    lda fd_act
+    and #$0F
+    bne @pon
+    sta fd_act              ; (sin el bit del blanco)
+    beq @pon
+@sube0:
+    lda fd_obj
+    and #$10
+    ora #1
+    sta fd_act
+    bne @pon
+@sube:
+    inc fd_act
+@pon:
+    lda fd_act
+    sta VID_FADE
+    rts
+.endproc
+
+; Fundido a negro, esperándolo (entre pantallas: 2 frames por paso, ~0,5 s).
+.proc vid_negro
+    lda #15
+    ldx #2
+    ; (sigue)
+.endproc
+
+; Fundido a A / X frames por paso, esperándolo (sigue la música). Z = 1.
+.proc vid_fundido
+    ldy #0
+    jsr vid_fade
+@e: jsr vid_frame
+    jsr vid_flush
+    jsr snd_frame
+    lda fd_act
+    cmp fd_obj
+    bne @e
     rts
 .endproc
 

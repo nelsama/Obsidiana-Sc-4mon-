@@ -13,4 +13,6 @@ for _l in open(_RUTA, encoding="utf-8"):
 
 CARGA = _D["CARGA"]
 NIVEL = _D["NIVEL"]
+ANI = _D["ANI"]
+MUS = _D["MUS"]
 ACT_LISTA = _D["ACT_LISTA"]

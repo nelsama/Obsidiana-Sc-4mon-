@@ -72,12 +72,13 @@ Y.carga(DIR)
 for t in ("down", "fire"):
     emu.joy([t], 100)
     time.sleep(0.6)
-time.sleep(1.2)
+    Y.vista(10)                         # (los fundidos entre pantallas)
 dice("el mapa con el campamento (1-5) elegido", "1-5  EL CAZADOR" in fila(27), fila(27).strip("."))
 emu.joy(["fire"], 100)
 fin = time.time() + 8
 while time.time() < fin and "VIDAS" not in fila(1):
     time.sleep(0.1)
+Y.vista(10)
 time.sleep(0.5)
 dice("el campamento: una pantalla de 20 columnas", Y.v("niv_ancho") == 20, Y.v("niv_ancho"))
 j = jefe()

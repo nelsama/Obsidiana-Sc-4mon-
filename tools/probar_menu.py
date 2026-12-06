@@ -66,6 +66,7 @@ def nodos():
 def pulsa(t):
     emu.joy([t], 100)
     time.sleep(0.35)
+    Y.vista(10)
 
 
 def pc():
@@ -140,6 +141,7 @@ time.sleep(0.5)
 dice("superado: vuelve al mapa", ok)
 dice("el 1-1 superado y el 1-2 abierto", nodos() == ["HECHO", "ABIERTO", "CERRADO", "CERRADO", "CERRADO"], nodos())
 dice("el camino del 1-1 al 1-2 se dibuja", espera(lambda: all(tramo(0)), 4), tramo(0))
+time.sleep(1)                           # (y Yara salta al nuevo nodo cuando acaba)
 dice("y elegido el 1-2", "1-2  LAS RUINAS" in fila(27), fila(27).strip("."))
 pulsa("left")
 dice("IZQUIERDA: vuelve al 1-1", "1-1  LA SELVA" in fila(27), fila(27).strip("."))

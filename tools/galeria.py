@@ -97,7 +97,7 @@ def yara():
 
 YARA = [("quieta", "QUIETA", 250), ("camina", "CAMINA", 110), ("corre", "CORRE", 80),
         ("salta_y_cae", "SJ", 120), ("golpe", "GOLPE", 150), ("rueda", "RODAR", 120),
-        ("trepa", "TREPA", 120), ("herida", "HERIDA", 300), ("muere", "MUERE", 400)]
+        ("trepa", "TREPA", 120), ("herida", "HERIDA", 300)]
 
 
 def de_grupo(frames, clave, lanza):
