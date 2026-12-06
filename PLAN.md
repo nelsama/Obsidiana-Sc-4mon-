@@ -14,6 +14,84 @@ de conquistadores con máscaras de bronce arrasó su aldea y se llevó la **Lanz
 de Obsidiana**, reliquia de su pueblo. Yara los persigue río arriba, por templos
 hundidos, hasta la fortaleza del volcán.
 
+**Hilo de la historia (aprobado el 2026-12-06):**
+
+- **Comienzo** (hecho): Yara cree ser la única superviviente («nadie quedó en
+  pie»: las que no murieron fueron llevadas, no quedaron en la aldea).
+- **Mundo 1, Selva:** persigue a los saqueadores. Al vencer al Cazador
+  recupera la Lanza («LA OBSIDIANA VUELVE A SUS MANOS», final del 1-5).
+- **Interludio 1 → 2:** en el campamento del Cazador descubre que **no es la
+  última**: el imperio se llevó amazonas cautivas hacia el volcán. Desde aquí
+  el objetivo es liberarlas.
+  - Cómo se entera: al vencerlo, el Cazador suelta una **tablilla de bronce**
+    con el sello de la máscara (rebota, brilla; Yara la recoge y entonces
+    llegan la fanfarria y la frase del 1-5). Es su recibo del imperio, en
+    grabados: mujeres con trenza encadenadas con una marca por cabeza, la
+    serpiente enroscada (el templo) y el volcán con la máscara. Hace de mapa:
+    por eso Yara va al templo. La 1.ª página del interludio es la tablilla en
+    primer plano, con los grabados encendiéndose a la luz del fuego.
+  - Arte del interludio aprobado el 2026-12-06 (`tools/propuesta_interludio1.py`
+    → `graficos/propuesta_interludio1/`): 1 la tablilla (grabados que se
+    encienden: un color de la paleta 1), 2 Yara de perfil junto a la hoguera
+    con la tablilla y las jaulas vacías (fuego en tiles por fases), 3 la
+    columna de cautivas y soldados con antorchas ante el sol, entrando en el
+    templo (agua y antorchas por fases: hoy el motor anima un solo grupo de
+    tiles por página). Tablilla en el juego: sprite de 16x16, 17 patrones.
+- **Enemigos del mundo 2** (propuestas): la escolta del General (carcelero
+  con látigo, portador de antorcha, arquero de las cornisas) y las bestias de
+  las ruinas (murciélago, piraña, culebra). La escolta comparte 4 paletas de
+  sprite, elegidas por celda de 8x8 con el oscuro común: bronce (máscara),
+  cuero rojizo, paño carmesí, hierro.
+  - Carcelero aprobado el 2026-12-06 (`tools/carcelero.py`): 16x40, piernas
+    propias por esqueleto (ciclo de Yara, más largas), brazo por esqueleto y
+    látigo de 14 tramos que siguen al anterior con retraso (llega a 40 px).
+    ANDA 6, PREPARA 2, CHASQUIDO 3, RECOGE 2, HERIDO 1: 114 patrones.
+  - Portador de antorcha aprobado el 2026-12-06 (`tools/antorchero.py`, usa
+    las piernas del carcelero): yelmo-máscara con velo carmesí (el bronce
+    queda en la 1.ª fila de sprites), gambesón carmesí, calzas de cuero, haz
+    de antorchas a la espalda; la llama va en la paleta del bronce. ANDA 6,
+    PREPARA 2, LANZA 2, SACA 3, HERIDO 1: 99 patrones; antorcha que gira (4)
+    y fuego en el suelo (3): 27.
+  - Arquero de las cornisas aprobado el 2026-12-06 (`tools/arquero2.py`):
+    rodilla en tierra, yelmo con cresta, jubón de cuero, capa carmesí y
+    aljaba; brazos por cinemática inversa, el arco se curva con la tensión;
+    tira en horizontal y en diagonal hacia abajo. QUIETO 2, APUNTA 3, SUELTA
+    2, APUNTA_ABAJO 3, SUELTA_ABAJO 1, HERIDO 1: 84 patrones; flechas: 3.
+  - Bestias aprobadas el 2026-12-06 (`tools/bestias2.py`, sustituyen a las
+    de `tools/enemigos2.py`): murciélago gigante 32x24 (alas con húmero,
+    antebrazo y 3 dedos; pelo pardo y alas vinosas; CUELGA 2, SUELTA 2,
+    VUELA 8, PICA 3, HERIDO 1: 104 patrones), piraña 24x16 (perfil que se
+    dobla sobre 6 vértebras; una paleta, plata con vientre rojo; SALTA 8,
+    HERIDA 1, chapoteo 3: 70) y culebra de agua 48x24 (16 vértebras con onda;
+    se alza en S y lanza la cabeza; NADA 6, ATACA 4, HERIDA 1: 95). Cada
+    nivel cargaría sólo las bestias que use.
+- **Trampas del mundo 2** aprobadas el 2026-12-06 (`tools/trampas2.py`,
+  sustituyen al boceto de `trampas_hoja.png`). Todas avisan antes de herir.
+  Lo fijo es fondo (metatiles con variantes, como los troncos del 1) en las
+  paletas piedra/oro/agua; el aviso cambia un tile a la paleta del oro. Lo
+  que vuela o cae es sprite en las paletas de la escolta (bronce, hierro).
+  - Losa de presión + boca de dardos: la losa baja 2 px y su glifo se dora;
+    la cabeza de serpiente (pared, 2x2 metatiles) parpadea los ojos en oro
+    30 frames, abre la mandíbula (6) y escupe un dardo 16x8 a la altura del
+    pecho: se esquiva agachada.
+  - Losa que se hunde (2 metatiles sobre el agua): se agrieta y suelta polvo
+    20 frames, baja 4-8-12-16 px, queda bajo el agua con burbujas 180 y
+    vuelve a subir.
+  - Colmillos de piedra (2 metatiles de suelo, 3 colmillos curvos): ciclo
+    fijo ocultos 90, puntas con polvo 20, medio 4, fuera (16 px) 40.
+  - Estalactita (1x2 metatiles): al pasar Yara debajo tiembla y suelta
+    piedrecitas 24 frames, cae acelerando como sprite 16x32 y se rompe en 3
+    trozos con polvo; queda el muñón.
+- **Mundo 2, Templo hundido:** las columnas de cautivas cruzan la montaña por
+  el templo de la Serpiente; Yara las sigue. Enemigos: las tropas del General
+  que las custodian, las bestias de las ruinas y la Serpiente de piedra,
+  guardiana del paso.
+- **Interludio 2 → 3** y **mundo 3, Volcán:** las cautivas trabajan en la
+  fortaleza; el General de la máscara las tiene. Final: Yara lo vence y las
+  libera; con la Lanza vuelven a la selva.
+- Entre mundos hay **interludios ilustrados** (2-3 páginas como la historia
+  del comienzo, con animación) que cuentan el paso de un mundo al siguiente.
+
 **Tono:** serio y adulto, de aventura y venganza, en la línea de las películas
 de espada y brujería de los 80. Paleta oscura y terrosa, sin humor infantil.
 Hay violencia de combate, sin sangre explícita. Yara es una guerrera atlética y
