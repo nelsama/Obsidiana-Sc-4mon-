@@ -47,6 +47,10 @@ empalizada) o mientras llama a sus perros. Tiene barra de vida.
 va abriendo, partida guardada en la SD, música a tres voces por escena y efectos (SID), efectos de
 golpe y tiles animados (fuego, agua, lianas).
 
+**Detalles:** la muerte de Yara es una de dos al azar (cae hacia delante, o se apoya en la
+lanza y se arrodilla), hecha con sprites sueltos sobre un esqueleto; las pantallas se
+funden a negro entre sí (hardware `FADE`), con destello blanco al vencer al Cazador.
+
 ## Por hacer
 
 - Los mundos 2 (templo hundido) y 3 (fortaleza del volcán), con sus enemigos y
@@ -84,7 +88,7 @@ make galeria         # graficos/personajes: hojas PNG y GIF de los personajes
 ## Ejecutar en la placa
 
 1. Copia el contenido de `output/sd/` a la tarjeta SD (el programa,
-   `OBSIDIAN.BIN`, y los datos: `YARA.ANI`, `MUSICA.SND`, `W1.CHR`, `W1S.CHR`, los
+   `OBSIDIAN.BIN`, y los datos: `YARA.ANI`, `MUERTE.ANI`, `MUSICA.SND`, `W1.CHR`, `W1S.CHR`, los
    niveles `W1Ln.LVL`, las pantallas `*.PAN`...).
 2. Desde el monitor:
 
