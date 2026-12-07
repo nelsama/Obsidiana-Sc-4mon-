@@ -5,7 +5,8 @@
 ; cada «archivo» se busca por su nombre en el directorio del .DAT y se copia
 ; por el puerto de la PSRAM: la SD sólo se lee al arrancar (y la partida).
 ;
-;   carga_yara   al arrancar: el almacén; de YARA.ANI y MUERTE.ANI sólo las
+;   carga_yara   al arrancar: el almacén (en trozos de 4 KB, con la pantalla
+;                de carga: la Lanza se enciende de la contera a la punta); de YARA.ANI y MUERTE.ANI sólo las
 ;                tablas -> YANI y MANI (los patrones se quedan en la PSRAM,
 ;                en yara_ps y muerte_ps; fase PSRAM P3) y MUSICA.SND (las
 ;                canciones) -> MUS, para todo el juego.
@@ -22,7 +23,7 @@
 .include "nivel.inc"
 .include "menu.inc"
 .include "muerte.inc"
-.import vid_gfx, pon_celda, input_read
+.import vid_gfx, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
 .importzp c_fila, c_col, c_pal, joy
 .export yara_ps, muerte_ps, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export sav, mundo
@@ -39,6 +40,15 @@ PS_LOAD = $BFA0             ; ps_load_t en A/X (monitor v3.7)
 SAV_TAM = 32
 SAV_VER = 1
 FILA_TXT = 14
+; La pantalla de carga (tools/pantalla_carga.py, CARGA.CHR en CARGA):
+TROZO_PAG = $10             ; trozos de 4 KB
+L_COLS  = 30                ; la Lanza: 30 columnas x 3 filas de tiles del banco 1
+L_COL0  = 5                 ; en la pantalla
+L_FILA0 = 13
+L_HOJA  = 22                ; primera columna de la hoja
+L_DEST  = 90                ; en CARGA.CHR: los 3 colores del destello (x3)
+L_TABLA = L_DEST + 18       ; y la tabla de vid_gfx
+L_ENT_HOJA = 32 + (6 - 4) * 4 + 1   ; entrada de la paleta 6 (hoja encendida), color 1
 
 .assert YARA_ANI_TAM - N_YPAT * 16 <= YANI_MAX, error, "las tablas de YARA.ANI no caben en YANI"
 .assert MUERTE_ANI_TAM - MUERTE_NP * 16 <= MANI_MAX, error, "las tablas de MUERTE.ANI no caben en MANI"
@@ -60,27 +70,26 @@ a_ofs: .res 3               ; el archivo hallado por busca: desplazamiento
 a_tam: .res 2               ; y tamaño
 a_lon: .res 1               ; largo del nombre buscado, con su 0
 a_sal: .res 2               ; tablas: los bytes de patrones que se saltan
+blq:   .res 18              ; ps_load_t: nombre, desplazamiento, bytes (al volver,
+                            ; los copiados), dirección en la PSRAM, tamaño (al volver)
+l_tot: .res 2               ; tamaño del .DAT en páginas
+l_acc: .res 2               ; reparto de los trozos entre las columnas (Bresenham)
+l_enc: .res 1               ; columnas encendidas
+l_dib: .res 1               ; de ellas, las ya dibujadas
+l_x:   .res 1
+l_i:   .res 1
 yara_ps:   .res 3           ; dirección en la PSRAM de los patrones de Yara
 muerte_ps: .res 3           ; y de los de su muerte (registros: p * 16 desde aquí)
 sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
                             ; jade (BCD), 0..., suma de los 31 primeros
 .code
-; Al arrancar: «CARGANDO» y la caché de Yara (se queda para todo el juego).
+; Al arrancar: OBSIDIAN.DAT a la PSRAM con la pantalla de carga, y las tablas
+; de Yara y de su muerte y la música en la RAM (para todo el juego).
 .proc carga_yara
     ldx #<txt_cargando
     ldy #>txt_cargando
     jsr texto
-    lda #<blq_dat           ; OBSIDIAN.DAT -> PSRAM $010000 (todo de una vez)
-    ldx #>blq_dat
-    jsr PS_LOAD
-    tax
-    beq @hay
-    lda #<n_dat
-    sta c_nom
-    lda #>n_dat
-    sta c_nom+1
-    jmp falta
-@hay:
+    jsr almacen
     lda #<n_ani             ; YARA.ANI: patrones en la PSRAM, tablas -> YANI
     ldx #>n_ani
     jsr nombre
@@ -128,6 +137,262 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda #<n_mus
     ldx #>n_mus
     jmp lee
+.endproc
+
+; OBSIDIAN.DAT -> PSRAM $010000 en trozos de 4 KB (ps_load con desplazamiento).
+; Tras el primero (que trae el directorio y CARGA.CHR) se ve la Lanza; tras
+; cada uno se encienden las columnas que tocan. Al acabar, el destello y
+; fundido a negro.
+.proc almacen
+    lda #<n_dat
+    sta blq
+    lda #>n_dat
+    sta blq+1
+    lda #0
+    ldx #15
+@z: sta blq+2,x
+    dex
+    bpl @z
+    sta l_acc
+    sta l_acc+1
+    sta l_enc
+    sta l_dib
+@trozo:
+    lda #0                  ; 4 KB
+    sta blq+6
+    sta blq+8
+    sta blq+9
+    sta blq+13
+    lda #TROZO_PAG
+    sta blq+7
+    lda blq+2               ; destino: ALM_HI * $10000 + desplazamiento
+    sta blq+10
+    lda blq+3
+    sta blq+11
+    lda blq+4
+    clc
+    adc #ALM_HI
+    sta blq+12
+    lda #<blq
+    ldx #>blq
+    jsr PS_LOAD
+    tax
+    beq @bien
+    lda #<n_dat
+    sta c_nom
+    lda #>n_dat
+    sta c_nom+1
+    jmp falta
+@bien:
+    lda blq+3               ; ¿el primero?
+    ora blq+4
+    bne @suma
+    lda blq+14              ; el tamaño en páginas (redondeado arriba)
+    cmp #1
+    lda blq+15
+    adc #0
+    sta l_tot
+    lda blq+16
+    adc #0
+    sta l_tot+1
+    jsr lanza_ini
+@suma:
+    lda blq+3               ; desplazamiento += 4 KB
+    clc
+    adc #TROZO_PAG
+    sta blq+3
+    bcc @cols
+    inc blq+4
+@cols:
+    lda l_acc               ; acc += 16 páginas x 30 columnas
+    clc
+    adc #<(TROZO_PAG * L_COLS)
+    sta l_acc
+    lda l_acc+1
+    adc #>(TROZO_PAG * L_COLS)
+    sta l_acc+1
+@col:
+    lda l_enc               ; mientras acc >= total: una columna más
+    cmp #L_COLS
+    bcs @pinta
+    lda l_acc
+    cmp l_tot
+    lda l_acc+1
+    sbc l_tot+1
+    bcc @pinta
+    sta l_acc+1
+    lda l_acc
+    sbc l_tot
+    sta l_acc
+    inc l_enc
+    bne @col
+@pinta:
+    jsr lanza_pinta
+    lda blq+2               ; ¿desplazamiento < tamaño? otro trozo
+    cmp blq+14
+    lda blq+3
+    sbc blq+15
+    lda blq+4
+    sbc blq+16
+    bcs @fin
+    jmp @trozo
+@fin:
+    lda #L_COLS             ; toda encendida
+    sta l_enc
+    jsr lanza_pinta
+    ; (sigue)
+.endproc
+
+; El destello de la hoja (oro claro, oro y la suya) y «CARGANDO» dorado;
+; después, fundido a negro y la pantalla limpia para el título.
+.proc destello
+    lda #7                  ; «CARGANDO» con la paleta del frente (oro)
+    ldx #<txt_cargando
+    ldy #>txt_cargando
+    jsr texto_pal
+    lda #<(CARGA + L_DEST)
+    ldx #>(CARGA + L_DEST)
+    ldy #6
+    jsr colores
+    lda #<(CARGA + L_DEST + 6)
+    ldx #>(CARGA + L_DEST + 6)
+    ldy #8
+    jsr colores
+    lda #<(CARGA + L_DEST + 12)
+    ldx #>(CARGA + L_DEST + 12)
+    ldy #30
+    jsr colores
+    jsr vid_negro
+    lda #$20                ; la Lanza y el texto fuera (espacios, paleta 0)
+    ldx #0
+@c: stx l_x
+    lda #L_FILA0
+    sta c_fila
+    txa
+    clc
+    adc #L_COL0
+    sta c_col
+    lda #0
+    sta c_pal
+    ldy #3
+@f: sty l_i
+    lda #$20
+    jsr pon_celda
+    inc c_fila
+    ldy l_i
+    dey
+    bne @f
+    ldx l_x
+    inx
+    cpx #L_COLS
+    bne @c
+    ldx #<txt_nocarga
+    ldy #>txt_nocarga
+    jmp texto
+.endproc
+
+; En el VBLANK, los 3 colores de A/X a la hoja encendida y Y frames de espera.
+.proc colores
+    pha
+    tya
+    pha
+    jsr vid_frame
+    pla
+    sta l_i
+    pla
+    ldy #L_ENT_HOJA
+    jsr vid_colores
+@e: jsr vid_frame
+    dec l_i
+    bne @e
+    rts
+.endproc
+
+; Tras el primer trozo: CARGA.CHR -> CARGA, sus tiles y paletas a la VRAM (aún
+; a oscuras), la Lanza apagada y fundido para verla.
+.proc lanza_ini
+    lda #<CARGA
+    ldx #>CARGA
+    jsr destino
+    lda #<CARGA_MAX
+    sta c_max
+    lda #>CARGA_MAX
+    sta c_max+1
+    lda #<n_cchr
+    ldx #>n_cchr
+    jsr lee
+    lda #<(CARGA + L_TABLA)
+    ldx #>(CARGA + L_TABLA)
+    jsr vid_gfx
+    ldx #0
+@c: lda #0
+    jsr lanza_col
+    inx
+    cpx #L_COLS
+    bne @c
+    lda #0                  ; fundido para verla (1 frame por paso)
+    ldx #1
+    jmp vid_fundido
+.endproc
+
+; En el VBLANK: las columnas que faltan, encendidas, y las dos siguientes, el
+; frente (oro).
+.proc lanza_pinta
+    jsr vid_frame
+@enc:
+    ldx l_dib
+    cpx l_enc
+    bcs @frente
+    lda #1
+    jsr lanza_col
+    inc l_dib
+    bne @enc
+@frente:
+    ldx l_enc
+    cpx #L_COLS
+    bcs @r
+    lda #2
+    jsr lanza_col
+    inx
+    cpx #L_COLS
+    bcs @r
+    lda #2
+    jmp lanza_col
+@r: rts
+.endproc
+
+; La columna X de la Lanza (se conserva) en el estado A: 0 apagada, 1
+; encendida, 2 el frente. Sus celdas vacías no se tocan.
+.proc lanza_col
+    stx l_x
+    tay
+    lda pal_asta,y
+    cpx #L_HOJA
+    bcc @p
+    lda pal_hoja,y
+@p: ora #$08                ; banco 1
+    sta c_pal
+    lda #L_FILA0
+    sta c_fila
+    txa
+    clc
+    adc #L_COL0
+    sta c_col
+    txa
+@f: sta l_i                 ; l_i = índice en el mapa de CARGA.CHR
+    tay
+    lda CARGA,y
+    beq @sig
+    jsr pon_celda
+@sig:
+    inc c_fila
+    lda l_i
+    clc
+    adc #L_COLS
+    cmp #L_COLS * 3
+    bcc @f
+    ldx l_x
+    rts
 .endproc
 
 .proc nombre                ; c_nom = A/X
@@ -559,10 +824,13 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     iny
     bne @c
 @espera:
-    jsr input_read
+    lda #0                  ; a la vista (al arrancar la pantalla está a oscuras)
+    ldx #1
+    jsr vid_fundido
+@b: jsr input_read
     lda joy
     and #J_PAUSE
-    beq @espera
+    beq @b
     lda #1                  ; sin BOOT.INI
     sta SYSFLAGS
     jmp (RESET_VEC)
@@ -570,6 +838,13 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 
 ; Escribe ya los textos X/Y: fila, columna, texto, 0; $FF = fin.
 .proc texto
+    lda #PAL_TEXTO
+    ; (sigue)
+.endproc
+
+; Igual, con la paleta A.
+.proc texto_pal
+    sta l_x
     stx c_txt
     sty c_txt+1
     ldy #0
@@ -581,7 +856,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     iny
     lda (c_txt),y
     sta c_col
-    lda #PAL_TEXTO
+    lda l_x
     sta c_pal
 @car:
     iny
@@ -604,9 +879,11 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 .endproc
 
 .rodata
-; ps_load_t de OBSIDIAN.DAT (está en RAM: ps_load escribe en él lo copiado)
-blq_dat: .word n_dat
-         .dword 0, 0, ALM_HI * $10000, 0
+; Paletas de la Lanza por estado (apagada, encendida, frente): la 2 es la del
+; texto y la 3 no se usa (su color 3 es el de fondo).
+pal_asta: .byte 1, 4, 7
+pal_hoja: .byte 5, 6, 7
+n_cchr: .byte "CARGA.CHR", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0
 n_mus: .byte "MUSICA.SND", 0
@@ -628,8 +905,10 @@ txt_carga:
     .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
 txt_carga2:
     .byte FILA_TXT, 15, "TEMPLO 2-", 0
-txt_cargando:
-    .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
+txt_cargando:               ; (la del arranque, bajo la Lanza)
+    .byte L_FILA0 + 4, 16, "CARGANDO", 0, $FF
+txt_nocarga:
+    .byte L_FILA0 + 4, 16, "        ", 0, $FF
 txt_borra:
     .byte FILA_TXT + 2, 15, "        ", 0, $FF
 txt_falta:

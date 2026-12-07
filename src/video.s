@@ -7,7 +7,7 @@
 .export vid_gfx, vid_anim, anim_liana
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat, vid_spat_ps
-.export x5, spr_so, spr_x8
+.export x5, spr_so, spr_x8, vid_colores
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
 .zeropage
 ptr:     .res 2
@@ -49,6 +49,7 @@ s_t:    .res N_ANIM         ; frames hasta su siguiente fase
 s_fase: .res N_ANIM
 s_plo:  .res N_ANIM         ; su estructura
 s_phi:  .res N_ANIM
+spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
 .code
 ; Escribe A en la celda v_lo/v_hi ahora mismo (arranque, no en el frame).
 .proc vid_celda
@@ -120,7 +121,7 @@ s_phi:  .res N_ANIM
 .endproc
 
 ; Patrones y paletas desde la RAM (A/X = W1.CHR leído de la SD): entradas de
-; tipo (0 fondo, 1 sprite), índice y 16 bytes hasta $FF; después, paletas
+; tipo (0 fondo, 1 sprite, 2 fondo del banco 1), índice y 16 bytes hasta $FF; después, paletas
 ; (entrada, bajo, alto) hasta $FF. Fuera del juego: la pantalla de carga no
 ; usa estos patrones.
 .proc vid_gfx
@@ -131,7 +132,10 @@ s_phi:  .res N_ANIM
     lda (ptr),y             ; 0 fondo, 1 sprite, $FF fin
     bmi @oam
     beq @fondo
+    lsr                     ; 1: C = 1 (sprite); 2: C = 0 (banco 1)
     lda #AREA_SPAT0-AREA_PAT0
+    bcs @fondo
+    lda #$10                ; $90: fondo, banco 1
 @fondo:
     ora #AREA_PAT0          ; $80 fondo, $C8 sprite
     sta t0
@@ -203,6 +207,24 @@ s_phi:  .res N_ANIM
     iny
     bne @p
 @fin:
+    rts
+.endproc
+
+; 3 colores seguidos desde la entrada Y de las paletas (A/X: bajo y alto de
+; cada uno). Sólo en el VBLANK (el destello de la pantalla de carga).
+.proc vid_colores
+    sta ptr
+    stx ptr+1
+    sty VID_PAL_PTR
+    ldy #0
+@c: lda (ptr),y
+    sta VID_PAL_LO
+    iny
+    lda (ptr),y
+    sta VID_PAL_HI          ; (y PAL_PTR + 1)
+    iny
+    cpy #6
+    bne @c
     rts
 .endproc
 
@@ -601,45 +623,23 @@ x5: .repeat NSPR, i
 
 ; Como vid_spat, pero los 16 bytes vienen del puerto de la PSRAM (PS_DATA, ya
 ; apuntando al patrón: 8 filas del plano 0 y 8 del 1). Para la caché de Yara y
-; su muerte (fase PSRAM P3). Destruye X e Y.
+; su muerte (fase PSRAM P3). Destruye X e Y. La VRAM de patrones es de palabras:
+; el plano 0 se queda en un latch y la palabra se escribe con el plano 1, así
+; que hay que escribir cada fila con sus dos planos seguidos (vid_spat): por eso
+; el patrón se lee antes a spat_buf (escribir los 8 planos 0 y luego los 8
+; planos 1 dejaba el plano 0 de la fila 7 en todas).
 .proc vid_spat_ps
-    tax
-    asl
-    asl
-    asl
-    sta v_lo                ; patrón * 8 (bits 7:0)
-    txa
-    lsr
-    lsr
-    lsr
-    lsr
-    lsr
-    ora #AREA_SPAT0
-    sta v_hi                ; bit 8 de la dirección y el área (plano 0)
-    ldy #0
-@f0:tya
-    ora v_lo
-    sta VID_ADDR_LO
-    lda v_hi
-    sta VID_ADDR_HI
-    lda PS_DATA
-    sta VID_DATA
+    pha
+    ldy #0                  ; los 16 bytes (plano 0 y plano 1) a spat_buf
+@l: lda PS_DATA
+    sta spat_buf,y
     iny
-    cpy #8
-    bne @f0
-    ldy #0
-    lda v_hi
-    ora #$20                ; plano 1
-    sta v_hi
-@f1:tya
-    ora v_lo
-    sta VID_ADDR_LO
-    lda v_hi
-    sta VID_ADDR_HI
-    lda PS_DATA
-    sta VID_DATA
-    iny
-    cpy #8
-    bne @f1
-    rts
+    cpy #16
+    bne @l
+    lda #<spat_buf
+    sta vp
+    lda #>spat_buf
+    sta vp+1
+    pla
+    jmp vid_spat            ; (fila a fila, cada plano 0 con su plano 1)
 .endproc

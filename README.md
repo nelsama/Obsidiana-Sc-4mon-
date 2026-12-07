@@ -89,7 +89,8 @@ make galeria         # graficos/personajes: hojas PNG y GIF de los personajes
 
 1. Copia a la tarjeta SD `output/sd/OBSIDIAN.BIN` (el programa) y
    `output/sd/OBSIDIAN.DAT` (todos los datos en un archivo: al arrancar se
-   copia a la PSRAM; hace falta el monitor v3.7 o posterior). Los demás
+   copia a la PSRAM mientras la Lanza de Obsidiana se enciende en la
+   pantalla de carga; hace falta el monitor v3.7 o posterior). Los demás
    archivos de `output/sd/` son las piezas del `.DAT` y no hacen falta.
 2. Desde el monitor:
 

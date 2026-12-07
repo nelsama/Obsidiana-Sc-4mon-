@@ -4,7 +4,7 @@ todos de una vez (OBSIDIAN.DAT -> PSRAM al arrancar) y después de la PSRAM.
 Uso: python tools/probar_carga.py output
 
 - Arranca en el título y mide cuánto tarda (ciclos del emulador: el almacén
-  entero, ~60 KB); FIRE lleva al mapa y FIRE al 1-1, y mide esa carga hasta
+  entero, ~60 KB, en trozos de 4 KB con la pantalla de carga); FIRE lleva al mapa y FIRE al 1-1, y mide esa carga hasta
   ver el HUD (ya sin la SD).
 - Si falta OBSIDIAN.DAT, la pantalla de arranque se queda con «FALTA
   OBSIDIAN.DAT» y el pulsador B vuelve al monitor.
@@ -61,10 +61,12 @@ c0 = emu.ciclos()
 ok = espera_texto(15, "NUEVA PARTIDA")
 ms = (emu.ciclos() - c0) * 1000 // HZ
 dice("arranca en el título", ok, fila(15).strip("."))
-# (el arranque se cuenta desde que se ve el programa en la RAM; si la
-# primera vez que se ve ya pasó ps_load, que corre en la ROM, sale de menos:
-# medido aparte con el timer, el almacén tarda ~2,8 s en el emulador)
-dice("en menos de 4 s (con el almacén: ~60 KB a la PSRAM)", ms < 4000, "%d ms" % ms)
+# (el arranque se cuenta desde que se ve el programa en la RAM. Con la
+# pantalla de carga, 2026-12-07: 15 trozos de ~0,25 s a 17 KB/s, más el
+# fundido de entrada, el destello, el fundido a negro y el del título, ~1,5 s;
+# en la placa, a 23 KB/s, ~1 s menos)
+dice("en menos de 6 s (el almacén, ~60 KB a la PSRAM, y la pantalla de carga)",
+     ms < 6000, "%d ms" % ms)
 for _ in range(4):                      # la historia (3 páginas) y el mapa
     Y.vista(10)                         # (cada cambio de pantalla lleva su fundido)
     emu.joy(["fire"], 100)
@@ -97,7 +99,7 @@ emu.espera_programa()
 ok = espera_texto(18, "FALTA")
 txt = fila(18)
 dice("sin OBSIDIAN.DAT avisa", ok and "OBSIDIAN.DAT" in txt, txt.strip("."))
-dice("en la pantalla de arranque", "CARGANDO" in fila(16))
+dice("en la pantalla de arranque", "CARGANDO" in fila(17))
 emu.http("/btn?press=b&hold=300", timeout=5)
 fin = time.time() + 5
 while time.time() < fin and pc() < 0x8000:

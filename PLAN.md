@@ -870,6 +870,16 @@ Nombres 8.3 en mayúsculas.
          `probar_carga`, `probar_yara` (34 OK), `probar_enemigos`,
          `probar_menu` y `probar_psram`, bien; la muerte (variante C) se ve
          bien en una captura.
+         **Fallo hallado después (2026-12-07, lo vio el usuario):** Yara salía
+         con baldosas rotas. La VRAM de patrones es de palabras: el plano 0
+         se queda en un latch y la palabra se escribe con el plano 1, y
+         `vid_spat_ps` escribía los 8 planos 0 y después los 8 planos 1 (el
+         plano 0 de la fila 7 en todas las filas). Ahora lee los 16 bytes a
+         `spat_buf` y usa `vid_spat` (fila a fila). Ni las pruebas (miran el
+         estado, no los píxeles) ni la captura a escala 1 lo detectaron;
+         medido comparando con `798bcba` y con lo leído de la PSRAM. (La
+         medida de P1, «8 patrones en 969 µs», tenía el mismo fallo: sólo
+         midió el tiempo.)
        - **Pantalla de carga aprobada (2026-12-07,
          `tools/pantalla_carga.py` → `graficos/propuesta_carga/`):** la
          Lanza de Obsidiana (30 x 3 tiles, 52 distintos) se enciende de la
@@ -879,6 +889,26 @@ Nombres 8.3 en mayúsculas.
          dora. 6 paletas de fondo. Sus tiles van en `CARGA.CHR` (~1 KB), que
          se lee antes que el `.DAT`. Se programa tras P3 (hace falta el
          código que libera).
+       - **Pantalla de carga hecha (2026-12-07):** `tools/pantalla_carga.py
+         chr` escribe `CARGA.CHR` (986 B: el mapa de 30 x 3, los colores del
+         destello, 46 tiles del banco 1 y las paletas 1, 4-7; la 2 es la del
+         texto y la 3 no se usa, su color 3 es el de fondo global).
+         `almacen.py` lo pone el primero en el `.DAT`, así que llega en el
+         primer trozo y en la SD siguen bastando dos archivos. `almacen`
+         (`carga.s`) llama a `ps_load` con desplazamiento, 4 KB cada vez;
+         tras el primero lee `CARGA.CHR`, dibuja la Lanza y la funde a la
+         vista; tras cada trozo enciende las columnas que tocan (Bresenham
+         con el tamaño que devuelve `ps_load`, sin dividir) en el VBLANK.
+         Al acabar: «CARGANDO» dorado, la hoja destella (paleta 6 en el
+         VBLANK: oro claro, oro y la suya), fundido a negro y la pantalla
+         limpia para el título. `vid_gfx` admite el tipo 2 (banco 1);
+         `vid_colores` (`video.s`) escribe 3 colores; `falta` funde para que
+         su aviso se vea (al arrancar la pantalla está a oscuras). Medido en
+         el emulador: ~0,25 s por trozo (17 KB/s; el coste de cada llamada
+         es de ~20 ms), el arranque hasta el título, 5,3 s (~1,5 s son los
+         fundidos y el destello); el código creció 531 B. «CARGANDO» va en
+         la fila 17 (la 18 es la de «FALTA»). `yara_dbg.carga` ya no se fía
+         del título que dejó la ejecución anterior en la VRAM.
      - **Llegada (decidido el 2026-12-07):** tras el fundido Yara entra
        caminando sola desde el borde izquierdo hasta la columna 3 y entonces
        el jugador toma el control (sigue a «bajó hacia el agua» del

@@ -159,7 +159,11 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 
 # main.o va primero: el monitor entra por $0800.
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI
+# La pantalla de carga (tools/pantalla_carga.py): la Lanza que se enciende.
+output/sd/CARGA.CHR: tools/pantalla_carga.py
+	python tools/pantalla_carga.py chr $@
+
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

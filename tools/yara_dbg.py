@@ -16,16 +16,21 @@ def carga(dire="output"):
     emu.joy_release()
     emu.post_run(dire + "/obsidian.bin")
     emu.espera_programa()
-    # El juego lee sus datos de la SD al arrancar (fase 6): esperar a que
-    # termine (el HUD de un nivel, o el título en el juego normal) y a que
-    # pasen unos frames.
-    fin = time.time() + 8
-    while time.time() < fin:
+    # El juego copia el almacén a la PSRAM al arrancar, con la pantalla de
+    # carga (~5 s): esperar a que termine (el HUD de un nivel, o el título en
+    # el juego normal) y a que acabe su fundido. Lo que dejó en la VRAM la
+    # ejecución anterior no cuenta: primero, a que vid_init lo borre.
+    def listo():
         t = emu.vram()["tilemap"]
         txt = "".join(chr(c) if 32 <= c < 127 else "." for c in t[1] + t[15])
-        if "VIDAS" in txt or "NUEVA PARTIDA" in txt:
-            break
+        return "VIDAS" in txt or "NUEVA PARTIDA" in txt
+    fin = time.time() + 6
+    while time.time() < fin and listo():
         time.sleep(0.05)
+    fin = time.time() + 12
+    while time.time() < fin and not listo():
+        time.sleep(0.05)
+    vista(4)
     time.sleep(0.3)
 
 

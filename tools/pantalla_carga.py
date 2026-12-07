@@ -2,6 +2,17 @@
 enciende de la contera a la punta mientras OBSIDIAN.DAT pasa a la PSRAM.
 
 Uso: python tools/pantalla_carga.py graficos/propuesta_carga
+     python tools/pantalla_carga.py chr output/sd/CARGA.CHR
+
+El segundo escribe CARGA.CHR para el juego (carga.s): el almacén lo pone el
+primero en OBSIDIAN.DAT para que llegue en el primer trozo. Formato:
+    90 B      la Lanza, 3 filas x 30 columnas: tile del banco 1 (0 = vacía)
+    3 x 6 B   colores 1-3 de la paleta de la hoja encendida (bajo, alto) para
+              el destello: oro claro, oro y la suya
+    tabla de vid_gfx: tipo 2 (fondo, banco 1), índice, 16 B; $FF; paletas
+    (entrada, bajo, alto); $FF
+Paletas en el juego (la 2 es la del texto y la entrada 15, paleta 3 color 3,
+es el color de fondo global, así que la 3 no se usa):
 
 Escribe carga.png (a medio cargar), carga_fin.png, carga.gif y la hoja de
 tiles sobre fondo claro (tiles_carga.png).
@@ -159,6 +170,50 @@ def hoja_tiles(ruta):
     return len(vistos)
 
 
+# paleta de la propuesta -> paleta del juego
+PAL_JUEGO = {1: 1, 2: 4, 3: 5, 4: 6, 5: 7}
+HOJA_COL = 22                    # primera columna de la hoja (carga.s)
+PAL_TEXTO = 2
+
+
+def color(c):
+    return bytes([c & 0xFF, c >> 8])
+
+
+def entrada(p, c):
+    return (p * 4 + c) if p < 4 else (32 + (p - 4) * 4 + c)
+
+
+def chr_juego(ruta):
+    g = lanza()
+    n = ANCHO // 8
+    assert all((tipo(c)[0] == 3) == (c >= HOJA_COL) for c in range(n))
+    tiles, mapa = [], bytearray()
+    for ty in range(ALTO // 8):
+        for tx in range(n):
+            t = tuple("".join(str(g[ty * 8 + y][tx * 8 + x]) for x in range(8)) for y in range(8))
+            if not any(int(c) for f in t for c in f):
+                mapa.append(0)
+                continue
+            if t not in tiles:
+                tiles.append(t)
+            mapa.append(tiles.index(t) + 1)
+    assert len(tiles) <= 255
+    out = bytearray(mapa)
+    for p in (6, 5, 4):                                   # el destello de la hoja
+        out += b"".join(color(c) for c in PAL[p])
+    for i, t in enumerate(tiles):
+        out += bytes([2, i + 1]) + bytes(gfx.planos(t))
+    out.append(0xFF)
+    for p, pj in PAL_JUEGO.items():
+        for k, c in enumerate(PAL[p]):
+            out += bytes([entrada(pj, k + 1)]) + color(c)
+    out += bytes([entrada(PAL_TEXTO, 3)]) + color(TEXTO)
+    out.append(0xFF)
+    open(ruta, "wb").write(bytes(out))
+    print("CARGA.CHR: %d B, %d tiles" % (len(out), len(tiles)))
+
+
 def main(carpeta):
     os.makedirs(carpeta, exist_ok=True)
     gfx.png(os.path.join(carpeta, "carga.png"), pantalla(7), 3)
@@ -171,4 +226,7 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1] == "chr":
+        chr_juego(sys.argv[2])
+    else:
+        main(sys.argv[1])

@@ -9,6 +9,8 @@ partidas .SAV). Formato:
     n x 17   nombre (12 bytes, relleno con 0), desplazamiento desde el
              principio del .DAT (3 bytes) y tamaño (2 bytes)
     los datos, uno tras otro
+CARGA.CHR (la pantalla de carga) va el primero: tiene que llegar entero en el
+primer trozo de 4 KB que carga.s copia a la PSRAM.
 carga.s busca el nombre en ese directorio (por el puerto de la PSRAM) y copia
 el archivo a la RAM: la SD sólo se lee una vez.
 """
@@ -17,12 +19,15 @@ import sys
 
 FUERA = {"OBSIDIAN.BIN", "OBSIDIAN.DAT"}
 ENTRADA = 17
+PRIMERO = "CARGA.CHR"
+TROZO = 4096
 
 
 def main(carpeta):
     nombres = sorted(n for n in os.listdir(carpeta)
                      if n.upper() not in FUERA and not n.upper().endswith(".SAV")
                      and os.path.isfile(os.path.join(carpeta, n)))
+    nombres.sort(key=lambda n: n.upper() != PRIMERO)      # (sort es estable)
     assert len(nombres) <= 255, len(nombres)
     datos = [open(os.path.join(carpeta, n), "rb").read() for n in nombres]
     pos = 1 + ENTRADA * len(nombres)
@@ -35,6 +40,8 @@ def main(carpeta):
         cab += (pos + len(cuerpo)).to_bytes(3, "little") + len(d).to_bytes(2, "little")
         cuerpo += d
     todo = bytes(cab + cuerpo)
+    if nombres and nombres[0].upper() == PRIMERO:
+        assert len(cab) + len(datos[0]) <= TROZO, "CARGA.CHR no llega en el primer trozo"
     ruta = os.path.join(carpeta, "OBSIDIAN.DAT")
     viejo = open(ruta, "rb").read() if os.path.exists(ruta) else None
     if viejo != todo:                           # (no tocarlo si no cambia)
