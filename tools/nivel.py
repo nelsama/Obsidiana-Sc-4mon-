@@ -45,8 +45,8 @@ pórtico): el decorado de la selva queda vacío, del N_MT al 71 también (el
 grupo «detrás» y los troncos del río) y lo del templo va del 72 en adelante.
 
 Formato del nivel (bloque .LVL, igual en la SD y en el binario):
-    'L', versión (2; 3 con dos tiles animados tras el nivel, en CARGA + $C00
-    y + $D00: las llamas del 1-1; 4, igual pero con el río), ancho (20-182 columnas), nº de metatiles,
+    'L', versión (2; 3 con tiles animados, en WmLn.AN1 y .AN2: las llamas del
+    1-1; 4, igual pero con el río), ancho (20-182 columnas), nº de metatiles,
     columna y fila de inicio,
     6 tablas de n bytes: tile arriba-izq, arriba-der, abajo-izq, abajo-der,
     paletas (2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6) y propiedades,
@@ -59,7 +59,6 @@ Propiedades: bit 0 sólido, 1 sólo por arriba, 2 mortal, 3 se trepa,
 import os
 import re
 import sys
-import memoria  # noqa: E402  (direcciones de src/hardware.s)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -68,7 +67,6 @@ ALDEA = "build/aldea.json"                 # la aldea del 1-1 (tools/aldea.py)
 PROPIOS = {"W1L1": ALDEA,                  # niveles con metatiles propios en sus
            "W1L2": "build/final2.json",    # (el 1-2, sólo los de su final)
            "W1L5": "build/campamento.json"}  # primeras columnas (y tiles animados)
-ANIM_OFS = (0xC00, 0xD00)                  # sus llamas animadas, en el búfer CARGA
 RIO = "build/rio.json"                     # el río del 1-4 (tools/rio.py)
 FINALES = {"w1l1": "SENDERO", "w1l2": "SENDERO"}              # el final de cada nivel (letra E): metatiles NOMBRE_rc
 PROPS = {"S": 1, "A": 2, "M": 4, "L": 8, "J": 16, "F": 32, "X": 64, "E": 128, "-": 0}
@@ -283,48 +281,6 @@ def construye_w2(ruta, idx):
     return ancho, ini, m, enemigos
 
 
-def empaqueta_anim(blob, anim, nombre):
-    """Las cabeceras de los tiles animados van fijas en CARGA + $C00 y + $D00
-    (main.s); los datos de cada fase (direcciones absolutas: tiles_anim.py),
-    en cualquier hueco del búfer: tras el nivel, tras cada cabecera o al
-    final (las llamas de la aldea apuran el 1-1 casi entero)."""
-    import tiles_anim
-    mem = list(blob) + [0] * (4096 - len(blob))
-    cabs = []
-    for ofs, g in zip(ANIM_OFS, anim):
-        fases = g["fases"]
-        n = len(fases[0])
-        assert len(fases) & (len(fases) - 1) == 0, "fases: potencia de 2"
-        assert (g["tile"] * 8) % 256 + n <= 256, "cruza una página de la VRAM"
-        datos, refs = [], []
-        for f in fases:
-            d = bytes(tiles_anim.planos(f))
-            if d not in datos:
-                datos.append(d)
-            refs.append(datos.index(d))
-        cabs.append((ofs, g, n, datos, refs))
-    huecos = [[len(blob), ANIM_OFS[0]]]
-    for k, (ofs, g, n, datos, refs) in enumerate(cabs):
-        fin = ANIM_OFS[k + 1] if k + 1 < len(ANIM_OFS) else 4096
-        huecos.append([ofs + 4 + 2 * len(refs), fin])
-    usado = len(blob)
-    for ofs, g, n, datos, refs in cabs:
-        dirs = []
-        for d in datos:                         # el primer hueco donde quepa
-            h = next((h for h in huecos if h[1] - h[0] >= len(d)), None)
-            assert h, ("no caben los tiles animados de", nombre)
-            mem[h[0]:h[0] + len(d)] = d
-            dirs.append(memoria.CARGA + h[0])
-            usado = max(usado, h[0] + len(d))
-            h[0] += len(d)
-        cab = [g["tile"], n, len(refs), g.get("frames", 8)]
-        for r in refs:
-            cab += [dirs[r] & 255, dirs[r] >> 8]
-        mem[ofs:ofs + len(cab)] = cab
-        usado = max(usado, ofs + len(cab))
-    return mem[:usado]
-
-
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
@@ -395,14 +351,17 @@ def main(argv):
         for e in enemigos:
             blob += list(e)
         if anim:
-            # tiles animados (las llamas de la aldea, el agua y los troncos
-            # del río): tras el nivel, en CARGA + $C00 y + $D00 (main.s los
-            # arranca si la versión es 3 o más)
-            assert len(blob) <= ANIM_OFS[0], ("el nivel pisa sus tiles animados", len(blob))
             blob[1] = version
-            blob = empaqueta_anim(blob, anim, nombre)
-        assert len(blob) <= 4096, ("nivel de más de 4 KB (búfer CARGA)", nombre, len(blob))
         os.makedirs("output/sd", exist_ok=True)
+        for k in (1, 2):                 # tiles animados: WmLn.AN1 y .AN2
+            ruta_an = "output/sd/%s.AN%d" % (nombre, k)
+            if anim and k <= len(anim):
+                import tiles_anim
+                g = anim[k - 1]
+                with open(ruta_an, "wb") as f:
+                    f.write(tiles_anim.binario(g["tile"], g["fases"], g.get("frames", 8)))
+            elif os.path.exists(ruta_an):
+                os.remove(ruta_an)
         with open("output/sd/%s.LVL" % nombre, "wb") as f:
             f.write(bytes(blob))
         macros.append(".macro NIVEL_%s\n" % nombre + "".join(

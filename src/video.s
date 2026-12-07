@@ -4,7 +4,7 @@
 .include "hardware.s"
 .include "gfx.inc"
 .import col_t, col_p, snd_frame
-.export vid_gfx, vid_anim, anim_liana
+.export vid_gfx, vid_anim
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat, vid_spat_ps
 .export x5, spr_so, spr_x8, vid_colores
@@ -15,10 +15,8 @@ sc_x:    .res 2             ; scroll X de la banda de juego (0-511)
 tarde:   .res 1             ; frames con el vídeo fuera del VBLANK
 l_t:     .res 1             ; (anima: frames y fase del hueco que se copia)
 l_fase:  .res 1
-an_p:    .res 2             ; su estructura
-an_d:    .res 2             ; datos de la fase (plano 0)
-an_e:    .res 2             ; y plano 1
-an_n:    .res 1
+an_p:    .res 3             ; su archivo en la PSRAM
+an_n:    .res 1             ; filas
 an_lo:   .res 1
 an_hi:   .res 1
 v_lo:    .res 1
@@ -47,8 +45,9 @@ N_ANIM = 3                  ; huecos de tiles animados (0: liana o agua; 1-2: ll
 s_on:   .res N_ANIM         ; 1 = en marcha
 s_t:    .res N_ANIM         ; frames hasta su siguiente fase
 s_fase: .res N_ANIM
-s_plo:  .res N_ANIM         ; su estructura
-s_phi:  .res N_ANIM
+s_b0:   .res N_ANIM         ; su archivo en la PSRAM (22 bits)
+s_b1:   .res N_ANIM
+s_b2:   .res N_ANIM
 spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
 .code
 ; Escribe A en la celda v_lo/v_hi ahora mismo (arranque, no en el frame).
@@ -120,17 +119,14 @@ spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
     jmp sprites
 .endproc
 
-; Patrones y paletas desde la RAM (A/X = W1.CHR leído de la SD): entradas de
-; tipo (0 fondo, 1 sprite, 2 fondo del banco 1), índice y 16 bytes hasta $FF; después, paletas
-; (entrada, bajo, alto) hasta $FF. Fuera del juego: la pantalla de carga no
-; usa estos patrones.
+; Patrones y paletas desde la PSRAM (el puerto ya apunta a un .CHR; fase PSRAM
+; P4): entradas de tipo (0 fondo, 1 sprite, 2 fondo del banco 1), índice y 16
+; bytes hasta $FF; después, paletas (entrada, bajo, alto) hasta $FF. Fuera del
+; juego: la pantalla de carga no usa estos patrones.
 .proc vid_gfx
-    sta ptr
-    stx ptr+1
 @pat:
-    ldy #0
-    lda (ptr),y             ; 0 fondo, 1 sprite, $FF fin
-    bmi @oam
+    lda PS_DATA             ; 0 fondo, 1 sprite, 2 banco 1, $FF fin
+    bmi @pal
     beq @fondo
     lsr                     ; 1: C = 1 (sprite); 2: C = 0 (banco 1)
     lda #AREA_SPAT0-AREA_PAT0
@@ -139,8 +135,7 @@ spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
 @fondo:
     ora #AREA_PAT0          ; $80 fondo, $C8 sprite
     sta t0
-    iny
-    lda (ptr),y
+    lda PS_DATA             ; índice
     pha
     asl
     asl
@@ -154,42 +149,42 @@ spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
     lsr
     ora t0
     sta v_hi
-    ldx #8
-@fila:
-    iny                     ; plano 0: bytes 2..9
-    lda (ptr),y
+    ldy #0                  ; los 16 bytes: plano 0 y plano 1
+@l: lda PS_DATA
+    sta spat_buf,y
+    iny
+    cpy #16
+    bne @l
+    ldy #0
+@fila:                      ; cada fila, sus dos planos seguidos
+    lda spat_buf,y
     jsr vid_celda
     lda v_hi
     ora #$20
     sta v_hi
-    tya
-    clc
-    adc #8                  ; plano 1: bytes 10..17
-    tay
-    lda (ptr),y
+    lda spat_buf+8,y
     jsr vid_celda
-    tya
-    sec
-    sbc #8
-    tay
     lda v_hi
     and #$DF
     sta v_hi
     inc v_lo
-    dex
+    iny
+    cpy #8
     bne @fila
-    lda ptr
-    clc
-    adc #18
-    sta ptr
-    bcc @pat
-    inc ptr+1
-    bne @pat
-@oam:
-    inc ptr                 ; tras el $FF, las paletas
-    bne paletas
-    inc ptr+1
-.endproc                    ; (sigue)
+    beq @pat
+@pal:
+    lda PS_DATA             ; entrada, bajo, alto; $FF = fin
+    cmp #$FF
+    beq @fin
+    sta VID_PAL_PTR
+    lda PS_DATA
+    sta VID_PAL_LO
+    lda PS_DATA
+    sta VID_PAL_HI
+    jmp @pal
+@fin:
+    rts
+.endproc
 
 ; Paletas desde ptr: entrada, bajo, alto; $FF = fin.
 .proc paletas
@@ -436,15 +431,19 @@ x5: .repeat NSPR, i
     rts
 .endproc
 
-; Tiles animados (lianas, el agua del mapa, las llamas de la aldea): A/X =
-; su estructura (tools/tiles_anim.py): tile, bytes por plano, fases
-; (potencia de 2), frames por fase y una palabra por fase con sus datos;
-; Y = hueco (0-2). vid_init los apaga (fuera de su pantalla esos tiles son
-; otros). Los huecos empiezan desfasados para no copiar en el mismo VBLANK.
+; Tiles animados (lianas, el agua del mapa, las llamas): Y = hueco (0-2) y el
+; puerto de la PSRAM apuntando a su archivo (tools/tiles_anim.py): tile, filas,
+; fases (potencia de 2), frames por fase, una palabra por fase (desplazamiento
+; desde el principio) y las fases. vid_init los apaga (fuera de su pantalla
+; esos tiles son otros). Los huecos empiezan desfasados para no copiar en el
+; mismo VBLANK.
 .proc vid_anim
-    sta s_plo,y
-    txa
-    sta s_phi,y
+    lda PS_PTR0
+    sta s_b0,y
+    lda PS_PTR1
+    sta s_b1,y
+    lda PS_PTR2
+    sta s_b2,y
     lda #1
     sta s_on,y
     tya
@@ -458,10 +457,12 @@ x5: .repeat NSPR, i
 
 ; La fase siguiente del hueco X (desde el volcado).
 .proc anima_x
-    lda s_plo,x
+    lda s_b0,x
     sta an_p
-    lda s_phi,x
+    lda s_b1,x
     sta an_p+1
+    lda s_b2,x
+    sta an_p+2
     lda s_fase,x
     sta l_fase
     txa
@@ -477,38 +478,11 @@ x5: .repeat NSPR, i
 .endproc
 
 ; La fase siguiente, en los patrones (se ven: sólo dentro del VBLANK).
-; ~40 ciclos por byte: 16 de la liana ~190 µs, 24 del agua ~290 µs.
+; Los datos vienen del puerto: ~45 ciclos por fila de tile.
 .proc anima
-    ldy #3                  ; frames hasta la siguiente
-    lda (an_p),y
-    sta l_t
-    dey                     ; fase siguiente (fases - 1 es la máscara)
-    inc l_fase
-    lda (an_p),y
-    sec
-    sbc #1
-    and l_fase
-    sta l_fase
-    asl                     ; su puntero: 4 + 2 * fase
-    clc
-    adc #4
-    tay
-    lda (an_p),y
-    sta an_d
-    iny
-    lda (an_p),y
-    sta an_d+1
-    ldy #1                  ; n: plano 1 en an_d + n
-    lda (an_p),y
-    sta an_n
-    clc
-    adc an_d
-    sta an_e
-    lda an_d+1
-    adc #0
-    sta an_e+1
-    dey                     ; dirección: tile * 8
-    lda (an_p),y
+    lda #0
+    jsr an_pon              ; cabecera
+    lda PS_DATA             ; tile
     pha
     asl
     asl
@@ -522,18 +496,47 @@ x5: .repeat NSPR, i
     lsr
     ora #AREA_PAT0
     sta an_hi
+    lda PS_DATA             ; filas
+    sta an_n
+    lda PS_DATA             ; fase siguiente (fases - 1 es la máscara)
+    sec
+    sbc #1
+    inc l_fase
+    and l_fase
+    sta l_fase
+    lda PS_DATA             ; frames hasta la siguiente
+    sta l_t
+    lda l_fase              ; su desplazamiento: 4 + 2 * fase
+    asl
+    clc
+    adc #4
+    jsr an_pon
+    ldx PS_DATA
+    lda PS_DATA
+    tay                     ; Y:X = desplazamiento de la fase
+    txa
+    clc
+    adc an_p
+    sta PS_PTR0
+    tya
+    adc an_p+1
+    sta PS_PTR1
+    lda an_p+2
+    adc #0
+    sta PS_PTR2
+    ldy #0
 @f: tya
     clc
     adc an_lo
     sta VID_ADDR_LO
     lda an_hi
     sta VID_ADDR_HI
-    lda (an_d),y
+    lda PS_DATA             ; plano 0
     sta VID_DATA
     lda an_hi
     ora #$20                ; plano 1
     sta VID_ADDR_HI
-    lda (an_e),y
+    lda PS_DATA
     sta VID_DATA
     iny
     cpy an_n
@@ -541,9 +544,19 @@ x5: .repeat NSPR, i
     rts
 .endproc
 
-.rodata
-.include "liana.inc"        ; anim_liana
-.code
+; Puerto = an_p + A.
+.proc an_pon
+    clc
+    adc an_p
+    sta PS_PTR0
+    lda an_p+1
+    adc #0
+    sta PS_PTR1
+    lda an_p+2
+    adc #0
+    sta PS_PTR2
+    rts
+.endproc
 
 
 ; Escribe ya col_t/col_p en la columna A (0-63) del tilemap, filas 3-28.

@@ -4,10 +4,10 @@ Lee los bloques T_LIANA (cuerpo) y T_LIANA_FIN (punta) de gfx/tiles.txt y
 los balancea de lado a lado: en cada fase el cuerpo entero se corre
 round(sen) px (-1..1) y la punta, más suelta, hasta 2 px en su última fila.
 (Una onda que bajara por la liana se veía girar: el usuario quería un
-vaivén suave, como con un poco de viento.) Escribe, por fase, el plano 0 de
-las 16 filas (cuerpo y punta) y luego el plano 1.
+vaivén suave, como con un poco de viento.) Cada fase son las 16 filas (cuerpo
+y punta); el archivo, en el formato de tools/tiles_anim.py.
 
-Uso: python tools/liana.py gfx/tiles.txt build/liana.inc
+Uso: python tools/liana.py gfx/tiles.txt output/sd/LIANA.ANM
 """
 import math
 import sys
@@ -39,9 +39,8 @@ def main(entrada, salida):
         s = math.sin(2 * math.pi * fase / N_FASES)
         fases.append([mueve(f, round(s * (1 if y < 8 else 1 + (y - 8) / 4))).replace(".", "0")
                       for y, f in enumerate(filas)])
-    out = ["; Generado por tools/liana.py (formato en tools/tiles_anim.py)"]
-    out += tiles_anim.estructura("anim_liana", int(t), fases, FRAMES)
-    open(salida, "w").write("\n".join(out) + "\n")
+    os.makedirs(os.path.dirname(salida) or ".", exist_ok=True)
+    open(salida, "wb").write(tiles_anim.binario(int(t), fases, FRAMES))
 
 
 if __name__ == "__main__":

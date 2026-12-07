@@ -130,7 +130,7 @@ NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.tx
 $(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json tools/nivel.py tools/tiles_anim.py tools/templo.py
 	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
-$(G)/liana.inc: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
+output/sd/LIANA.ANM: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
 	python tools/liana.py gfx/tiles.txt $@
 
 $(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
@@ -154,7 +154,7 @@ $(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memor
 
 $(B)/player.o $(B)/carga.o: $(G)/muerte.inc
 
-$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/liana.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
+$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
 	@mkdir -p $(B) $(O)
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 
@@ -163,7 +163,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 output/sd/CARGA.CHR: tools/pantalla_carga.py
 	python tools/pantalla_carga.py chr $@
 
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

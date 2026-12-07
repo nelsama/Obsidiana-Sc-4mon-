@@ -7,9 +7,9 @@
 .include "nivel.inc"
 .include "menu.inc"
 .import vid_fundido, vid_negro
-.import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara, vid_anim
+.import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara
 .import x5
-.import carga_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
+.import carga_menu, carga_anim_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
 .export titulo, mapa, historia
 .exportzp progreso, p_visto, N_NIV_W1   ; (N_NIV_W1: la música del jefe, main.s)
@@ -132,7 +132,8 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     ldx m_sel
     dex
     bpl @n
-    jsr anim_carga          ; el río fluye (la animación viene tras MAPA.PAN)
+    lda #0
+    jsr carga_anim_menu     ; el río fluye (MAPA.AN1)
     ldx #0                  ; los tramos del camino ya vistos
 @t: cpx p_visto
     bcs @nuevos
@@ -212,9 +213,10 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     ldy m_sel
     jsr pantalla
     ldx m_sel
-    lda hist_anim-1,x       ; sus tiles animados (las llamas): tras la pantalla
+    lda hist_anim-1,x       ; sus tiles animados (las llamas): Hn.AN1
     beq @yara
-    jsr anim_carga
+    txa
+    jsr carga_anim_menu
 @yara:
     ldx m_sel
     lda hist_yara_x-1,x     ; y Yara, si sale
@@ -235,14 +237,6 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     cmp #N_PAGINAS + 1
     bcc @pag
     rts
-.endproc
-
-; Los tiles animados que vienen tras la pantalla cargada (CARGA + 1500).
-.proc anim_carga
-    lda #<(CARGA + 1500)
-    ldx #>(CARGA + 1500)
-    ldy #0
-    jmp vid_anim
 .endproc
 
 ; m_sel = A, pero no más allá del último nivel del mundo.
@@ -318,20 +312,39 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     pla
     ldy m_chr
     jsr carga_menu
-    lda #<CARGA             ; tiles en CARGA, paletas en CARGA + 1200
-    sta m_p
-    lda #>CARGA
-    sta m_p+1
-    lda #<(CARGA + 1200)
-    sta m_q
-    lda #>(CARGA + 1200)
-    sta m_q+1
+    jsr @fila0              ; la pantalla viene en orden por el puerto:
+@celda:                     ; primero las 1200 celdas...
+    jsr @dir
+    lda PS_DATA
+    jsr vid_celda
+    jsr @sig
+    bne @celda
+    jsr @fila0
+@atr:                       ; ...y después sus paletas (1 byte cada 4 celdas)
+    jsr @dir
+    lda m_c
+    and #3
+    bne @pal
+    lda PS_DATA
+    sta m_pb
+@pal:
+    lda v_hi
+    ora #AREA_ATTR
+    sta v_hi
+    lda m_pb
+    and #3
+    jsr vid_celda
+    lsr m_pb
+    lsr m_pb
+    jsr @sig
+    bne @atr
+    rts
+@fila0:
     lda #0
     sta m_f
-@fila:
-    lda #0
     sta m_c
-@celda:
+    rts
+@dir:
     lda m_f                 ; v = fila * 64 + columna
     and #3
     lsr
@@ -343,38 +356,18 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     lsr
     lsr
     sta v_hi
-    ldy #0
-    lda (m_p),y
-    jsr vid_celda
-    lda m_c                 ; cada 4 celdas, otro byte de paletas
-    and #3
-    bne @pal
-    lda (m_q),y
-    sta m_pb
-    inc m_q
-    bne @pal
-    inc m_q+1
-@pal:
-    lda v_hi
-    ora #AREA_ATTR
-    sta v_hi
-    lda m_pb
-    and #3
-    jsr vid_celda
-    lsr m_pb
-    lsr m_pb
-    inc m_p
-    bne @sig
-    inc m_p+1
-@sig:
+    rts
+@sig:                       ; la celda siguiente; Z = 1: no quedan
     inc m_c
     lda m_c
     cmp #40
-    bne @celda
+    bne @quedan
+    lda #0
+    sta m_c
     inc m_f
     lda m_f
     cmp #30
-    bne @fila
+@quedan:
     rts
 .endproc
 

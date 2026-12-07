@@ -10,10 +10,12 @@
 ;                tablas -> YANI y MANI (los patrones se quedan en la PSRAM,
 ;                en yara_ps y muerte_ps; fase PSRAM P3) y MUSICA.SND (las
 ;                canciones) -> MUS, para todo el juego.
-;   carga_menu   MENU.CHR -> CARGA -> VRAM, y TITULO.PAN o MAPA.PAN -> CARGA.
+;   carga_menu   MENU.CHR o Hn.CHR -> VRAM; deja el puerto en la pantalla.
 ;   carga_juego  Wm.CHR (patrones de fondo y sprite y paletas del mundo) ->
-;                CARGA ($3E00-$4DFF, 4 KB) -> VRAM, y el nivel niv_num.
-;   carga_nivel  WmLn.LVL -> CARGA; niv_carga lo copia a NIVEL y las tablas.
+;                VRAM, y el nivel niv_num.
+;   carga_nivel  guarda en niv_ps dónde está WmLn.LVL (niv_carga lo lee de ahí).
+;   carga_anim_* / carga_liana: los tiles animados, que se leen de la PSRAM.
+; Desde la fase PSRAM P4 no hay búfer: todo se lee en orden por el puerto.
 ; (m = mundo, n = niv_num.)
 ;
 ; Al entrar en un nivel se ve «SELVA 1-n» (o «TEMPLO 2-n») y «CARGANDO». Si falta un archivo (o no cabe)
@@ -23,9 +25,10 @@
 .include "nivel.inc"
 .include "menu.inc"
 .include "muerte.inc"
-.import vid_gfx, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
+.import vid_gfx, vid_anim, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
 .importzp c_fila, c_col, c_pal, joy
-.export yara_ps, muerte_ps, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
+.export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
+.export carga_anim_menu, carga_anim_nivel, carga_liana
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -40,21 +43,19 @@ PS_LOAD = $BFA0             ; ps_load_t en A/X (monitor v3.7)
 SAV_TAM = 32
 SAV_VER = 1
 FILA_TXT = 14
-; La pantalla de carga (tools/pantalla_carga.py, CARGA.CHR en CARGA):
+; La pantalla de carga (tools/pantalla_carga.py, CARGA.CHR; su mapa y sus
+; colores del destello se copian a YANI, que aún está libre):
 TROZO_PAG = $10             ; trozos de 4 KB
 L_COLS  = 30                ; la Lanza: 30 columnas x 3 filas de tiles del banco 1
 L_COL0  = 5                 ; en la pantalla
 L_FILA0 = 13
 L_HOJA  = 22                ; primera columna de la hoja
 L_DEST  = 90                ; en CARGA.CHR: los 3 colores del destello (x3)
-L_TABLA = L_DEST + 18       ; y la tabla de vid_gfx
+L_CAB   = L_DEST + 18       ; y después la tabla de vid_gfx
 L_ENT_HOJA = 32 + (6 - 4) * 4 + 1   ; entrada de la paleta 6 (hoja encendida), color 1
 
 .assert YARA_ANI_TAM - N_YPAT * 16 <= YANI_MAX, error, "las tablas de YARA.ANI no caben en YANI"
 .assert MUERTE_ANI_TAM - MUERTE_NP * 16 <= MANI_MAX, error, "las tablas de MUERTE.ANI no caben en MANI"
-.assert W1_CHR_TAM <= CARGA_MAX, error, "W1.CHR no cabe en CARGA"
-.assert W1S_CHR_TAM <= CARGA_MAX, error, "W1S.CHR no cabe en CARGA"
-.assert MENU_CHR_TAM <= CARGA_MAX, error, "MENU.CHR no cabe en CARGA"
 
 .zeropage
 c_dst: .res 2               ; destino de lee
@@ -80,6 +81,8 @@ l_x:   .res 1
 l_i:   .res 1
 yara_ps:   .res 3           ; dirección en la PSRAM de los patrones de Yara
 muerte_ps: .res 3           ; y de los de su muerte (registros: p * 16 desde aquí)
+niv_ps:    .res 3           ; y del nivel en curso
+niv_ver:   .res 1           ; su versión
 sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
                             ; jade (BCD), 0..., suma de los 31 primeros
 .code
@@ -250,16 +253,16 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldx #<txt_cargando
     ldy #>txt_cargando
     jsr texto_pal
-    lda #<(CARGA + L_DEST)
-    ldx #>(CARGA + L_DEST)
+    lda #<(YANI + L_DEST)
+    ldx #>(YANI + L_DEST)
     ldy #6
     jsr colores
-    lda #<(CARGA + L_DEST + 6)
-    ldx #>(CARGA + L_DEST + 6)
+    lda #<(YANI + L_DEST + 6)
+    ldx #>(YANI + L_DEST + 6)
     ldy #8
     jsr colores
-    lda #<(CARGA + L_DEST + 12)
-    ldx #>(CARGA + L_DEST + 12)
+    lda #<(YANI + L_DEST + 12)
+    ldx #>(YANI + L_DEST + 12)
     ldy #30
     jsr colores
     jsr vid_negro
@@ -308,22 +311,19 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     rts
 .endproc
 
-; Tras el primer trozo: CARGA.CHR -> CARGA, sus tiles y paletas a la VRAM (aún
-; a oscuras), la Lanza apagada y fundido para verla.
+; Tras el primer trozo: el mapa de la Lanza y sus colores a YANI, sus tiles y
+; paletas a la VRAM (aún a oscuras), la Lanza apagada y fundido para verla.
 .proc lanza_ini
-    lda #<CARGA
-    ldx #>CARGA
-    jsr destino
-    lda #<CARGA_MAX
-    sta c_max
-    lda #>CARGA_MAX
-    sta c_max+1
     lda #<n_cchr
     ldx #>n_cchr
-    jsr lee
-    lda #<(CARGA + L_TABLA)
-    ldx #>(CARGA + L_TABLA)
-    jsr vid_gfx
+    jsr abre
+    ldy #0
+@m: lda PS_DATA
+    sta YANI,y
+    iny
+    cpy #L_CAB
+    bne @m
+    jsr vid_gfx             ; (el puerto sigue en la tabla)
     ldx #0
 @c: lda #0
     jsr lanza_col
@@ -381,7 +381,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     txa
 @f: sta l_i                 ; l_i = índice en el mapa de CARGA.CHR
     tay
-    lda CARGA,y
+    lda YANI,y
     beq @sig
     jsr pon_celda
 @sig:
@@ -408,13 +408,12 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 .endproc
 
 ; Título, mapa o historia: los tiles a la VRAM (Y = 0: MENU.CHR; Y = n:
-; Hn.CHR, la página n de la historia) y la pantalla A/X en CARGA (menu.s la
-; dibuja).
+; Hn.CHR, la página n de la historia) y el puerto en la pantalla A/X (menu.s
+; la dibuja leyéndola en orden).
 .proc carga_menu
     pha
     txa
     pha
-    jsr a_carga
     tya
     beq @menu
     ora #'0'                ; (el programa está en RAM: se cambia el dígito)
@@ -426,19 +425,84 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda #<n_menu
     ldx #>n_menu
 @lee:
-    jsr lee
-    lda #<CARGA
-    ldx #>CARGA
-    jsr vid_gfx
-    jsr a_carga
+    jsr chr_a_vram
     pla
     tax
     pla
-    jmp lee
+    jmp abre
+.endproc
+
+; Los tiles animados de la pantalla (A = 0: el mapa; A = n: la historia), en
+; el hueco 0.
+.proc carga_anim_menu
+    tax
+    beq @mapa
+    ora #'0'
+    sta n_han+1
+    lda #<n_han
+    ldx #>n_han
+    bne @pon
+@mapa:
+    lda #<n_man
+    ldx #>n_man
+@pon:
+    ldy #0
+    jmp carga_anim
+.endproc
+
+; La liana de la selva, en el hueco 0.
+.proc carga_liana
+    lda #<n_liana
+    ldx #>n_liana
+    ldy #0
+    ; (sigue)
+.endproc
+
+; El archivo A/X, si está, animando en el hueco Y.
+.proc carga_anim
+    sta c_nom
+    stx c_nom+1
+    tya
+    pha
+    jsr busca
+    pla
+    tay
+    bcs @no
+    jmp vid_anim
+@no:rts
+.endproc
+
+; Los del nivel (WmLn.AN1 y .AN2: las llamas, el río), en los huecos 1 y 2.
+.proc carga_anim_nivel
+    jsr nombre_nivel
+    ldx #0
+@p: inx                     ; tras el punto, "AN1" y "AN2"
+    lda n_lvl-1,x
+    cmp #'.'
+    bne @p
+    lda #'A'
+    sta n_lvl,x
+    lda #'N'
+    sta n_lvl+1,x
+    lda #'1'
+    sta n_lvl+2,x
+    txa
+    pha
+    lda #<n_lvl
+    ldx #>n_lvl
+    ldy #1
+    jsr carga_anim
+    pla
+    tax
+    inc n_lvl+2,x
+    lda #<n_lvl
+    ldx #>n_lvl
+    ldy #2
+    jmp carga_anim
 .endproc
 
 ; Entrar en el nivel niv_num del mundo: «SELVA 1-n / CARGANDO», Wm.CHR a la
-; VRAM y el nivel en CARGA.
+; VRAM y el nivel.
 .proc carga_juego
     ldx #<txt_carga         ; «SELVA 1-n» (o «TEMPLO 2-n») y «CARGANDO»
     ldy #>txt_carga
@@ -474,29 +538,39 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ; (sigue)
 .endproc
 
-; Lee el nivel niv_num en CARGA (W1Ln.LVL).
+; El nivel niv_num (W1Ln.LVL): niv_ps = dónde está.
 .proc carga_nivel
-    jsr a_carga
     jsr nombre_nivel
     lda #<n_lvl
     ldx #>n_lvl
-    jmp lee
+    jsr abre
+    lda PS_PTR0
+    sta niv_ps
+    lda PS_PTR1
+    sta niv_ps+1
+    lda PS_PTR2
+    sta niv_ps+2
+    lda PS_DATA             ; 'L'
+    lda PS_DATA             ; versión (4: con río)
+    sta niv_ver
+    rts
 .endproc
 
 ; (No va entre carga_juego y carga_nivel: carga_juego sigue en carga_nivel.)
-; Lee el archivo A/X (formato de W1.CHR) en CARGA y lo vuelca a la VRAM.
+; El archivo A/X (formato de W1.CHR) a la VRAM.
 .proc chr_a_vram
-    pha
-    txa
-    pha
-    jsr a_carga
-    pla
-    tax
-    pla
-    jsr lee
-    lda #<CARGA
-    ldx #>CARGA
+    jsr abre
     jmp vid_gfx
+.endproc
+
+; El puerto en el archivo A/X del almacén; si no está, pantalla de aviso.
+.proc abre
+    sta c_nom
+    stx c_nom+1
+    jsr busca
+    bcs @no
+    rts
+@no:jmp falta
 .endproc
 
 ; n_lvl = "W1Ln.LVL" (o el nivel fijo de las variantes de prueba).
@@ -534,12 +608,6 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     sta c_nom+1
     jsr busca
     bcs @no                 ; no tiene: sólo los del mundo
-    jsr a_carga
-    lda #<n_lvl
-    ldx #>n_lvl
-    jsr lee
-    lda #<CARGA
-    ldx #>CARGA
     jmp vid_gfx
 @no:
 .endif
@@ -661,19 +729,6 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 @s: adc sav,x
     dex
     bpl @s
-    rts
-.endproc
-
-; Destino: el búfer CARGA.
-.proc a_carga
-    lda #<CARGA
-    sta c_dst
-    lda #>CARGA
-    sta c_dst+1
-    lda #<CARGA_MAX
-    sta c_max
-    lda #>CARGA_MAX
-    sta c_max+1
     rts
 .endproc
 
@@ -884,6 +939,9 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 pal_asta: .byte 1, 4, 7
 pal_hoja: .byte 5, 6, 7
 n_cchr: .byte "CARGA.CHR", 0
+n_liana: .byte "LIANA.ANM", 0
+n_man:  .byte "MAPA.AN1", 0
+n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0
 n_mus: .byte "MUSICA.SND", 0

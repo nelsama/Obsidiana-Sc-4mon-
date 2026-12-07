@@ -16,6 +16,7 @@
 ; tanto más abajo; al dejarlo vuelve a flotar.
 .include "hardware.s"
 .include "nivel.inc"
+.import niv_ver
 .import niv_mt, niv_pon, vq_put, snd_play, sal_inicia
 .importzp y_wx, y_wy, y_est, y_izq, y_vida, y_vidas, y_resp_c, y_resp_r, cam_mt, v_lo, v_hi
 .importzp y_suelo, y_prio, y_hunde
@@ -59,7 +60,7 @@ P_DOOR  = P_SOLIDO | P_JADE | P_FRUTA
     sta o_rio
     lda #MT_TRONCO_I
     sta t_mt
-    lda CARGA+1             ; versión 4: con río
+    lda niv_ver             ; 4: con río
     cmp #4
     bne @r
     inc o_rio

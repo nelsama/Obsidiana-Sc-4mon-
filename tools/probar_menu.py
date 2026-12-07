@@ -57,6 +57,17 @@ def espera(cond, seg=6):
     return False
 
 
+def anima_de(nombre):
+    """¿El hueco 0 anima ese archivo del almacén (en la PSRAM)?"""
+    d = open("output/sd/OBSIDIAN.DAT", "rb").read()
+    for i in range(d[0]):
+        e = d[1 + 17 * i:18 + 17 * i]
+        if e[:12].rstrip(b"\0") == nombre.encode():
+            ps = 0x10000 + int.from_bytes(e[12:15], "little")
+            return Y.v("s_on") == 1 and Y.v("s_b0") + 256 * Y.v("s_b1") + 65536 * Y.v("s_b2") == ps
+    return False
+
+
 def nodos():
     t = emu.vram()["tilemap"]
     inv = {v: k for k, v in TM.items()}
@@ -94,8 +105,7 @@ dice("ARRIBA: vuelve", fila(15)[12] == ">")
 pulsa("fire")
 dice("NUEVA PARTIDA: la historia, página 1", espera(lambda: "Llegaron por el r" in fila(16)),
      fila(16).strip("."))
-dice("con las llamas animadas (tras su pantalla, en CARGA + 1500)",
-     Y.v("s_on") == 1 and Y.v("s_plo") + 256 * Y.v("s_phi") == memoria.CARGA + 1500)
+dice("con las llamas animadas (H1.AN1, desde la PSRAM)", anima_de("H1.AN1"))
 pulsa("fire")
 dice("página 2", espera(lambda: "Se llevaron la Lanza" in fila(16)), fila(16).strip("."))
 pulsa("fire")
@@ -111,7 +121,7 @@ dice("su nombre abajo", "1-1  LA SELVA" in fila(27), fila(27).strip("."))
 a = emu.http("/screen.png?scale=1", timeout=30)
 time.sleep(0.4)
 dice("el río fluye (tiles animados del agua, no los de la liana)",
-     Y.v("s_on") == 1 and Y.v("s_plo") + 256 * Y.v("s_phi") == memoria.CARGA + 1500 and
+     anima_de("MAPA.AN1") and
      a != emu.http("/screen.png?scale=1", timeout=30))
 dice("sin niveles superados no hay camino", tramo(0) == [False] * len(TRAMO0))
 spr = [s for s in emu.vram()["sprites"] if s["n"] < 8]
@@ -121,7 +131,7 @@ dice("no pasa a un nivel cerrado", "1-1  LA SELVA" in fila(27), fila(27).strip("
 pulsa("fire")
 dice("FIRE: entra en el 1-1", espera(lambda: "VIDAS" in fila(1)) and fila(2)[1:10] == "SELVA 1-1",
      fila(2).strip("."))
-dice("y allí se mueven las lianas", Y.v("s_on") == 1 and Y.v("s_plo") + 256 * Y.v("s_phi") == Y.DBG["anim_liana"])
+dice("y allí se mueven las lianas", anima_de("LIANA.ANM"))
 # ------------------------------------------------------------- al monitor
 Y.carga(DIR)
 pulsa("down")

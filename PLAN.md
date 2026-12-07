@@ -244,8 +244,7 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 |---|---|---|
 | `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
 | `$0200-$07FF` | monitor y su pila: no tocar | |
-| `$0800-$4EBF` | código y constantes (hasta `$42BF` el 2026-12-05; `$44BF` y, con la fase PSRAM P3, `$4EBF` el 2026-12-07) | 17,7 KB |
-| `$4EC0-$5DBF` | `CARGA`: búfer de la SD; `Wm.CHR` y después el nivel (con sus tiles animados y los datos de sus fases en los huecos) | 3,75 KB |
+| `$0800-$5DBF` | código y constantes (hasta `$42BF` el 2026-12-05; `$44BF`, `$4EBF` con la fase PSRAM P3 y `$5DBF` con la P4 el 2026-12-07) | 21,4 KB |
 | `$5DC0-$66FF` | mapa del nivel (182 columnas como mucho; las del mundo 1, 180) | 2,4 KB |
 | `$6700-$6CFF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
 | `$6D00-$6D7F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
@@ -359,7 +358,7 @@ Nombres 8.3 en mayúsculas.
 | `OBSIDIAN.BIN` | el programa (desde la fase 6a, sólo código: ~8,5 KB) |
 | `YARA.ANI` | caché de patrones de Yara (se queda en la PSRAM) + tabla de frames (11 B por frame; a `YANI`) |
 | `W1.CHR` … `W3.CHR` | patrones de fondo **y de sprite** (enemigos) y paletas del mundo: entradas tipo, índice, 16 B hasta `$FF`; paletas entrada, bajo, alto hasta `$FF` |
-| `W1L1.LVL` … | mapa, tablas de metatiles y actores de cada nivel (formato en `tools/nivel.py`; máx. 3 KB, más los tiles animados en las versiones 3 y 4) |
+| `W1L1.LVL` … | mapa, tablas de metatiles y actores de cada nivel (formato en `tools/nivel.py`); sus tiles animados, en `W1Ln.AN1/.AN2` (desde la fase PSRAM P4) |
 | `W1L1.CHR`, `W1L4.CHR` | tiles propios del nivel (la aldea; el río, con la paleta f3 azul), encima de `W1.CHR` |
 | `PRUEBA.LVL` | el nivel de prueba (sólo para las variantes de prueba) |
 | `MUSICA.SND` | todas las canciones (`tools/musica.py`), se carga al arrancar en `MUS` |
@@ -880,6 +879,19 @@ Nombres 8.3 en mayúsculas.
          medido comparando con `798bcba` y con lo leído de la PSRAM. (La
          medida de P1, «8 patrones en 969 µs», tenía el mismo fallo: sólo
          midió el tiempo.)
+       - **P4 hecha (2026-12-07):** desaparece el búfer `CARGA` (3,75 KB). Los
+         `.CHR` (`vid_gfx`), las pantallas (`menu.s`: primero las 1200 celdas
+         y después las paletas) y el nivel (`niv_carga`, desde `niv_ps`) se
+         leen en orden por el puerto. Los tiles animados son archivos aparte
+         del almacén (`LIANA.ANM`, `MAPA.AN1`, `Hn.AN1`, `WmLn.AN1/.AN2`;
+         formato en `tools/tiles_anim.py`, con los dos planos intercalados) y
+         `anima` los lee de la PSRAM en el VBLANK; fuera los huecos que
+         `nivel.py` rellenaba dentro del búfer. El código llega a `$5DBF`:
+         FANTASMA tiene unos 5,9 KB libres. Comparado con `88a8f3b`: tilemap,
+         atributos y píxeles iguales en título, historia, mapa (las 8 fases
+         del agua) y 1-1; `probar_carga`, `probar_menu`, `probar_niveles`,
+         `probar_rio`, `probar_yara` y `probar_enemigos` bien (peor frame
+         46 %, igual que antes). Falta probarlo en la placa.
        - **Pantalla de carga aprobada (2026-12-07,
          `tools/pantalla_carga.py` → `graficos/propuesta_carga/`):** la
          Lanza de Obsidiana (30 x 3 tiles, 52 distintos) se enciende de la

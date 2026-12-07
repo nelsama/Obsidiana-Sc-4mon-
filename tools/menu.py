@@ -20,7 +20,6 @@ import sys
 
 sys.path.insert(0, "tools")
 import gfx  # noqa: E402
-import memoria  # noqa: E402  (direcciones de src/hardware.s)
 
 # Paletas (RGB444): cuatro de 3 colores; el 3 de la paleta 3 es el fondo.
 FONDO = 0x011
@@ -374,9 +373,9 @@ def escribe(inc):
     open("output/sd/TITULO.PAN", "wb").write(pan(t, idx))
     import tiles_anim
     assert [idx[n] for n in ("AGUA0", "AGUA1", "BRILLO")] == [idx["AGUA0"] + k for k in range(3)]
-    # el camino lo pone menu.s; el agua animada va tras la pantalla (CARGA + 1500)
-    open("output/sd/MAPA.PAN", "wb").write(
-        pan(BASE, idx) + tiles_anim.binario(idx["AGUA0"], agua(), 6, memoria.CARGA + 1500))
+    # el camino lo pone menu.s; el agua animada, en MAPA.AN1
+    open("output/sd/MAPA.PAN", "wb").write(pan(BASE, idx))
+    open("output/sd/MAPA.AN1", "wb").write(tiles_anim.binario(idx["AGUA0"], agua(), 6))
     anim = ["; Generado por tools/menu.py: los tramos del camino del mapa"]
     ini, celdas = [], []
     for tr in TRAMOS:

@@ -11,7 +11,6 @@ for _l in open(_RUTA, encoding="utf-8"):
     if _m:
         _D[_m[1]] = int(_m[2], 16)
 
-CARGA = _D["CARGA"]
 NIVEL = _D["NIVEL"]
 YANI = _D["YANI"]
 YANI_MAX = _D["YANI_MAX"]

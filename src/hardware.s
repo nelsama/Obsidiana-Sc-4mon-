@@ -141,8 +141,8 @@ PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
 ; 2026-12-07 (fase PSRAM P3): los patrones de Yara y de su muerte viven en la
 ; PSRAM; en la RAM sólo quedan sus tablas (YANI, MANI). Todo lo de CARGA a
 ; ACT_LISTA sube $A00 y el código llega hasta $4EBF.
-CARGA    = $4EC0            ; búfer: Wm.CHR y luego el nivel (copiados del almacén)
-CARGA_MAX = $0F00           ; hasta $5DBF (W1S.CHR, 3.656 B, y W1L1.LVL, 3.788 B, son lo mayor)
+; 2026-12-07 (fase PSRAM P4): ya no hay búfer CARGA (gráficos, pantallas, nivel
+; y tiles animados se leen de la PSRAM): el código llega hasta $5DBF.
 NIVEL    = $5DC0            ; columnas de metatiles, 13 bytes cada una (182: hasta $66FF)
 MTT_TL   = $6700            ; tablas de metatiles, 256 entradas cada una
 MTT_TR   = $6800

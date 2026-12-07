@@ -1,10 +1,11 @@
 ; Nivel en RAM: mapa de metatiles por columnas y tablas de metatiles.
-; Formato del bloque en tools/nivel.py. carga.s lee el .LVL de la SD en CARGA,
-; donde se queda: niv_carga lo copia otra vez al recargar el nivel.
+; Formato del bloque en tools/nivel.py. El .LVL se queda en la PSRAM (niv_ps,
+; carga.s) y niv_carga lo lee en orden por el puerto, también al recargar.
 .include "hardware.s"
 .include "nivel.inc"
 .export niv_carga, niv_columna, niv_mt, niv_pon
 .export col_t, col_p
+.import niv_ps
 .exportzp niv_ancho, niv_px, niv_ini_c, niv_ini_r
 .zeropage
 niv_ancho: .res 1           ; columnas de metatiles (0 = 256)
@@ -12,7 +13,6 @@ niv_px:    .res 2           ; ancho en píxeles
 niv_ini_c: .res 1
 niv_ini_r: .res 1
 n_mt:      .res 1
-p_org:     .res 2
 p_dst:     .res 2
 p_col:     .res 2
 t_mt:      .res 1
@@ -21,23 +21,23 @@ t_h:       .res 1
 col_t: .res 26              ; una columna de tiles (filas 3-28)
 col_p: .res 26              ; y sus paletas
 .code
-; Copia el nivel de CARGA a NIVEL y las tablas a las de 256 entradas.
+; Copia el nivel a NIVEL y las tablas a las de 256 entradas.
 .proc niv_carga
-    lda #<CARGA             ; el .LVL leído de la SD (carga.s)
-    sta p_org
-    lda #>CARGA
-    sta p_org+1
-    ldy #2
-    lda (p_org),y
+    lda niv_ps
+    sta PS_PTR0
+    lda niv_ps+1
+    sta PS_PTR1
+    lda niv_ps+2
+    sta PS_PTR2
+    lda PS_DATA             ; 'L' y la versión
+    lda PS_DATA
+    lda PS_DATA
     sta niv_ancho
-    iny
-    lda (p_org),y
+    lda PS_DATA
     sta n_mt
-    iny
-    lda (p_org),y
+    lda PS_DATA
     sta niv_ini_c
-    iny
-    lda (p_org),y
+    lda PS_DATA
     sta niv_ini_r
     lda #0                  ; niv_px = ancho * 16 (0 = 256 -> 4096)
     sta niv_px+1
@@ -57,31 +57,19 @@ col_p: .res 26              ; y sus paletas
     rol niv_px+1
 @w0:
     sta niv_px
-    lda p_org               ; origen = tablas (cabecera de 6 bytes)
-    clc
-    adc #6
-    sta p_org
-    bcc @t
-    inc p_org+1
-@t: lda #>MTT_TL             ; 6 tablas de n_mt bytes -> 6 páginas
+    lda #>MTT_TL            ; 6 tablas de n_mt bytes -> 6 páginas
     sta p_dst+1
     lda #0
     sta p_dst
     ldx #6
 @tabla:
     ldy #0
-@b: lda (p_org),y
+@b: lda PS_DATA
     sta (p_dst),y
     iny
     cpy n_mt
     bne @b
-    tya                     ; p_org += n_mt
-    clc
-    adc p_org
-    sta p_org
-    bcc @n
-    inc p_org+1
-@n: inc p_dst+1
+    inc p_dst+1
     dex
     bne @tabla
     ; columnas: niv_ancho * 13 bytes a NIVEL
@@ -91,18 +79,13 @@ col_p: .res 26              ; y sus paletas
     sta p_dst+1
     ldx niv_ancho           ; 0 = 256 columnas
 @col:
-    ldy #FILAS_MT-1
-@c: lda (p_org),y
+    ldy #0
+@c: lda PS_DATA
     sta (p_dst),y
-    dey
-    bpl @c
-    lda p_org
-    clc
-    adc #FILAS_MT
-    sta p_org
-    bcc @o
-    inc p_org+1
-@o: lda p_dst
+    iny
+    cpy #FILAS_MT
+    bne @c
+    lda p_dst
     clc
     adc #FILAS_MT
     sta p_dst
@@ -110,15 +93,15 @@ col_p: .res 26              ; y sus paletas
     inc p_dst+1
 @d: dex
     bne @col
-    ldy #0                  ; enemigos: n y n x 3 bytes
-    lda (p_org),y
+    lda PS_DATA             ; enemigos: n y n x 3 bytes
     sta ACT_LISTA
     asl
     adc ACT_LISTA           ; n * 3
     tax
     beq @fin                ; sin enemigos
+    ldy #0
 @e: iny
-    lda (p_org),y
+    lda PS_DATA
     sta ACT_LISTA,y
     dex
     bne @e

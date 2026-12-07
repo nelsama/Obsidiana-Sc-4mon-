@@ -16,11 +16,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gfx  # noqa: E402
 import menu  # noqa: E402
-import memoria  # noqa: E402  (direcciones de src/hardware.s)
 
 FONDO = 0x011
 COL_TXT, FILA_TXT = 3, 16
-CARGA = memoria.CARGA                           # (hardware.s)
 
 PAGINAS = [
     ["Llegaron por el río, de noche, con",
@@ -391,8 +389,7 @@ def todas():
 
 def escribe(inc):
     """H1.CHR/H1.PAN... en output/sd y, en inc, lo que necesita src/menu.s:
-    N_PAGINAS, si la página trae animación (va tras su pantalla, en CARGA +
-    1500) y dónde va Yara (o 0)."""
+    N_PAGINAS, si la página trae animación (Hn.AN1) y dónde va Yara (o 0)."""
     import tiles_anim
     os.makedirs("output/sd", exist_ok=True)
     out = ["; Generado por tools/historia.py", "N_PAGINAS = %d" % len(PAGINAS)]
@@ -400,10 +397,10 @@ def escribe(inc):
     for k, (pg, yara) in enumerate(todas()):
         open("output/sd/H%d.CHR" % (k + 1), "wb").write(pg.chr_())
         pan = pg.pan()
-        if pg.anim:                              # la animación, tras la pantalla:
-            primero, fases, frames = pg.anim     # en CARGA + 1500 (video.s)
-            pan += tiles_anim.binario(pg.indices()[primero], fases, frames, CARGA + 1500)
-        assert len(pan) <= 4096
+        if pg.anim:
+            primero, fases, frames = pg.anim
+            open("output/sd/H%d.AN1" % (k + 1), "wb").write(
+                tiles_anim.binario(pg.indices()[primero], fases, frames))
         open("output/sd/H%d.PAN" % (k + 1), "wb").write(pan)
         anims.append("1" if pg.anim else "0")
         ys.append(yara or (0, 0))

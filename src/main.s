@@ -3,12 +3,12 @@
 .include "hardware.s"
 .include "gfx.inc"
 .import vid_fade_ini, vid_fade, vid_negro
-.import vid_init, vid_frame, vid_flush, spr_prepara, vid_celda, vid_anim, anim_liana
+.import vid_init, vid_frame, vid_flush, spr_prepara, vid_celda
 .import input_init, input_read
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
-.import carga_yara, carga_juego, titulo, mapa, historia, sav_guarda, sav, mundo
+.import carga_yara, carga_juego, carga_liana, carga_anim_nivel, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
@@ -141,23 +141,9 @@ con_ram:
     lda mundo               ; las lianas se mecen (sólo en la selva: en los
     cmp #1                  ; otros mundos esos tiles son otra cosa)
     bne @sin_liana
-    lda #<anim_liana
-    ldx #>anim_liana
-    ldy #0
-    jsr vid_anim
+    jsr carga_liana
 @sin_liana:
-    lda CARGA+1             ; versión 3 o 4: con dos tiles animados tras el
-    cmp #3                  ; nivel en CARGA (las llamas de la aldea del 1-1;
-    bcc @sin_llamas         ; el agua y los troncos del río del 1-4)
-    lda #<(CARGA + $C00)
-    ldx #>(CARGA + $C00)
-    ldy #1
-    jsr vid_anim
-    lda #<(CARGA + $D00)
-    ldx #>(CARGA + $D00)
-    ldy #2
-    jsr vid_anim
-@sin_llamas:
+    jsr carga_anim_nivel    ; las llamas del 1-1, el agua del río... si tiene
     lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
     ldx mundo               ; (el mundo 2, de momento, la del camino)
     cpx #1
