@@ -11,6 +11,7 @@
 .import vq_put, snd_pista
 .importzp sc_x, v_lo, v_hi, y_est, l_est, y_oculta, niv_num
 .export sal_init, sal_inicia, sal_frame
+.import mundo
 .exportzp n_fin
 
 N_FIN    = 255              ; frames de la secuencia (~4,3 s)
@@ -46,7 +47,13 @@ s_h:    .res 1
     sta l_est
     lda #PISTA_VICTORIA
     jsr snd_pista
-    ldy niv_num             ; la frase de este nivel (niv_num = 1..5)
+    lda niv_num             ; la frase de este nivel (niv_num = 1..5; las del
+    ldx mundo               ; mundo 2 van tras las 5 del 1)
+    cpx #2
+    bne @m1
+    clc
+    adc #5
+@m1:tay
     dey
     lda t_ini+1,y
     sta s_fin
@@ -122,5 +129,6 @@ txt:
     .byte "TRAS LA PUERTA, EL RUMOR DEL RIO"
     .byte "HUMO RIO ARRIBA: EL CAMPAMENTO"
     .byte "LA OBSIDIANA VUELVE A SUS MANOS"
+    .byte "CADENAS EN EL BARRO: SIGUEN CERCA"
 t_ini:
-    .byte 0, 35, 61, 93, 123, 154
+    .byte 0, 35, 61, 93, 123, 154, 187

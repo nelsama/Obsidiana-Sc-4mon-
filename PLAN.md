@@ -89,6 +89,25 @@ hundidos, hasta la fortaleza del volcán.
 - **Interludio 2 → 3** y **mundo 3, Volcán:** las cautivas trabajan en la
   fortaleza; el General de la máscara las tiene. Final: Yara lo vence y las
   libera; con la Lanza vuelven a la selva.
+  - Arte del interludio 2 → 3 aprobado el 2026-12-06
+    (`tools/propuesta_interludio2.py` → `graficos/propuesta_interludio2/`):
+    1 la señal: a la salida del templo, la luna y las tres trenzas del pueblo
+    pintadas con jade en una estela y un cordón con cuentas en un nicho (una
+    cautiva la dejó; el jade late: un color), 2 Yara de espaldas a contraluz
+    mira el volcán: lava que late (un color), la fortaleza negra a contraluz y
+    una fila de antorchas que sube (tiles por fases), 3 el General de la
+    máscara en la muralla, iluminado desde abajo: corona de rayos, frente en
+    sombra, brasas por ojos, colmillos, hombreras con púas; la luz de la lava
+    parpadea (un color) y suben chispas (fases). Tiles: 106+1, 121+3, 125+3.
+  - Arte del final aprobado el 2026-12-06 (`tools/propuesta_final.py` →
+    `graficos/propuesta_final/`): 1 la máscara del General partida en dos
+    sobre el basalto, con la Lanza clavada (lava en las grietas: un color),
+    2 las cautivas salen de la fortaleza al amanecer y Yara las mira pasar;
+    cadenas rotas en primer plano (el sol sube: un color), 3 las canoas bajan
+    el río al alba, Yara de pie en la primera con la Lanza en alto (agua y
+    remos por fases: 125 tiles de fases), 4 FIN: la Lanza clavada ante la
+    aldea que renace (filo y fuegos: un color; humo por fases). Tiles:
+    123+4, 117+1, 127+1, 102+2.
 - Entre mundos hay **interludios ilustrados** (2-3 páginas como la historia
   del comienzo, con animación) que cuentan el paso de un mundo al siguiente.
 
@@ -225,12 +244,12 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 |---|---|---|
 | `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
 | `$0200-$07FF` | monitor y su pila: no tocar | |
-| `$0800-$42BF` | código y constantes (hasta `$41C0` el 2026-12-05) | 14,5 KB |
-| `$42C0-$51BF` | `CARGA`: búfer de la SD; `W1.CHR` y después el nivel (con sus tiles animados y los datos de sus fases en los huecos) | 3,75 KB |
-| `$51C0-$5AFF` | mapa del nivel (182 columnas como mucho; las del mundo 1, 180) | 2,4 KB |
-| `$5B00-$60FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
-| `$6100-$617F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
-| `$6180-$75DF` | Yara: caché de patrones, tabla de frames, baldosas de pelo y 9.º bit de los índices (`YARA.ANI`, 4.867 B el 2026-12-05: 240 patrones de 512 y 79 frames; quedan unos 350 B) | 5 KB |
+| `$0800-$44BF` | código y constantes (hasta `$42BF` el 2026-12-05; `$44BF` el 2026-12-07) | 15 KB |
+| `$44C0-$53BF` | `CARGA`: búfer de la SD; `Wm.CHR` y después el nivel (con sus tiles animados y los datos de sus fases en los huecos) | 3,75 KB |
+| `$53C0-$5CFF` | mapa del nivel (182 columnas como mucho; las del mundo 1, 180) | 2,4 KB |
+| `$5D00-$62FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
+| `$6300-$637F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
+| `$6380-$75DF` | Yara: caché de patrones, tabla de frames, baldosas de pelo y 9.º bit de los índices (`YARA.ANI`, 4.668 B el 2026-12-07; quedan 36 B) | 4,6 KB |
 | `$75E0-$7C3F` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
 | `$7C40-$7FFF` | variables, actores, colas de vídeo (BSS, 795 B; quedan unos 165 B) | 0,95 KB |
 
@@ -238,7 +257,11 @@ El 2026-11-30 el código llegó a `$37FF` (las variantes de prueba, con menús
 y medidor, ya no cabían): la lista de enemigos tenía 2 KB y usaba menos de
 100 B, así que todo lo de debajo subió `$600` y el código ganó 1,5 KB. Las
 herramientas y las pruebas leen las direcciones de `src/hardware.s`
-(`tools/memoria.py`).
+(`tools/memoria.py`). El 2026-12-07, para el mundo 2 (el nombre del mundo y
+las frases de salida pasaban la variante de prueba 30 B del límite), todo lo
+de `CARGA` a `ANI` subió `$200` más con el hueco que dejaba `YARA.ANI`.
+Los enemigos de los mundos 2 y 3 no cabrán así: harán falta módulos de código
+por mundo cargados de la SD (por decidir).
 
 Zero page: la ROM API usa `$02-$27` y `$F0-$F7`. Desde el monitor v2.9.0 su pila
 está en `$0660-$07FF` (antes en `$3E00`), así que `$3E00-$3FFF` es del juego.
@@ -761,6 +784,53 @@ Nombres 8.3 en mayúsculas.
          música en `$74E0` y la caché de Yara llega a `$74DF`.
    - `probar_jefe` y `probar_pozo` fallan a veces por sus bots.
 8. **Acabado:** música, efectos, equilibrado y los 3 mundos completos.
+   - **2-1, Templo hundido (en curso, 2026-12-07).** Plan aprobado en 5
+     pasos: 1 motor de varios mundos (hecho: `mundo`, `TEMPLO=1`, textos);
+     2 tiles del mundo 2 (aprobados); 3 leyenda del templo en `nivel.py` y
+     mapa `niveles/w2l1.txt`; 4 parallax y agua en `video.s`; 5 prueba en el
+     emulador. Sin enemigos ni trampas (fase siguiente).
+     - Arte aprobado (`tools/templo.py vista` → `graficos/templo_juego/`):
+       cielo de atardecer a cam/4 (banco 1, paletas 4-7, 128 tiles; nubes a
+       cam/6 con deriva), el volcán, la montaña de la Serpiente con las
+       antorchas de la columna, la puerta del templo y la ciudad ahogada.
+       **El sol es un sprite** (2, al doble: medio disco de 32x16, paleta s6)
+       a cam/16: más lento que la montaña, que pasa por delante gracias a
+       celdas PRIO en las filas 9-10 de la franja (la falda en terrazas y
+       una pirámide de gradas de 8 px, para que el corte siga su borde).
+       Un solo mar: el aire del juego es el color de fondo (el mar) y el
+       agua cercana son crestas de ola que avanzan hacia la izquierda (la
+       superficie lenta, la honda al doble); la piedra bajo la superficie
+       se pinta hundida (azules de f3, con las olas encima) y junto a cada
+       muro hay espuma, burbujas y arcos (4 pasos; a la derecha con
+       FLIP_X). Todo se anima reescribiendo ~17 patrones en el VBLANK cada
+       4 frames (~270 B); las líneas 224-239 tiemblan con la tabla X.
+     - Mapa aprobado (`templo.py mapa`): 150 columnas; sólo se ven las
+       filas 6-12. Saltos medidos con la física de Yara: hueco máximo de 4
+       columnas, subida máxima de 2 metatiles. La puerta de salida es
+       provisional.
+     - Datos (paso 3, hecho): `templo.py datos` → `build/templo.json` (tiles
+       del juego con su índice, metatiles y los 16 pasos de los animados);
+       `nivel.py` tiene la leyenda del mundo 2 (`construye_w2`, el nombre de
+       cada celda lo da `templo.nombre_celda`, el mismo que dibuja el mapa)
+       y escribe `W2L1.LVL` (2.491 B). La tabla del mundo 2 guarda los
+       índices que nombra el código (VACIO, jade, fruta, altar, sellos,
+       puertas; el pórtico es la puerta del templo); el decorado de la selva
+       y del 46 al 71 (grupo «detrás» y troncos del río) quedan vacíos, y lo
+       del templo va del 72 en adelante. Los 44 tiles del juego van en los
+       huecos del decorado de la selva (128-149, 154-163, 178-233): los del
+       HUD, los objetos y los sellos se quedan donde están. Los W1L*.LVL
+       salen idénticos.
+     - Para el paso 4: 16 tiles animados (agua, orilla, piedra hundida) con
+       hasta 8 pasos distintos (~100 patrones, ~1,6 KB): no caben con el
+       nivel en `CARGA`; el agua y las crestas se pueden girar en el código
+       (rotar los bytes de cada fila). La orilla derecha lleva sus propios
+       tiles (el formato de metatile no tiene FLIP_X). El tile 0 es el aire
+       (transparente): el HUD opaco necesita otro tile oscuro. Jade, fruta y
+       altar usan aún los tiles y paletas de la selva.
+     - **Llegada (decidido el 2026-12-07):** tras el fundido Yara entra
+       caminando sola desde el borde izquierdo hasta la columna 3 y entonces
+       el jugador toma el control (sigue a «bajó hacia el agua» del
+       interludio). Sirve para los demás niveles.
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 
@@ -786,6 +856,35 @@ Cada fase termina con una prueba en el emulador y la luz verde del usuario.
   (cielo, agua).
   Lo ideal sería una segunda capa de fondo en la placa, pero su BSRAM ya está
   llena (ver la documentación de `fpga-6502-16k`).
+  **Prueba técnica del mundo 2 (2026-12-06, `pruebas/parallax.s`, `make
+  parallax`, `tools/probar_parallax.py`):** franjas de parallax con la IRQ de
+  línea (monitor v3.6+, vector en `$077E`) y agua que ondula con la tabla de
+  scroll **Y** por línea, sin tocar la X. HUD en la banda superior; lejos
+  (líneas 24-87) a 1/4 con `$D804`; la IRQ de la línea 87 pone el medio (1/2)
+  y la de la 135, el juego (1/1); el agua es la banda inferior (192-239, X =
+  cámara) y la segunda IRQ escribe sus 48 entradas Y (onda de 0-3 px), que aún
+  no se han dibujado. Medido en el emulador: VBLANK 27 µs (sólo 3 registros);
+  la onda, 288 µs dentro de la IRQ (acaba mucho antes de la línea 192); las
+  franjas se corren 10/21/42 px (1/4, 1/2, 1). Escribir las 48 líneas en el
+  VBLANK costaba 402 µs: por eso va en la IRQ.
+  - La línea de la IRQ (la 87 y la 135) sale ya con el valor nuevo (en la
+    placa, según el manual, cambia a mitad de línea): esa línea del dibujo
+    tiene que ser lisa (un color o vacía) para que no se vea el corte.
+  - La IRQ no puede usar el timer si el programa lo está leyendo (el latch es
+    uno): en el juego, el medidor `DEPURA` y la IRQ no deben medir a la vez.
+  - Falta probarlo en la placa (`PARALLAX.BIN`: A o B vuelve al monitor).
+  - **Segunda versión (2026-12-07), aprobada:** el agua con rayas que
+    subían y bajaban (tabla Y) no parecía agua. Ahora todo va con la tabla de
+    scroll **X** por línea (`LS_CTRL = 1`) y sin IRQ: tras el VBLANK se
+    escriben las líneas 24-239 de arriba abajo (lejos cam/4, medio cam/2,
+    juego cam, desenrollado; agua cam + onda de -2..+2 px por línea, que
+    tiembla de lado). Los cortes caen en la línea exacta, sin línea lisa.
+    El agua tiene dibujo propio: una fila de superficie con cresta clara y
+    tres tiles hondos alternados (olas y destellos) en la paleta del agua.
+    Medido en el emulador: 879 µs por frame (cabe en el VBLANK de 1.430 µs,
+    aunque no hace falta: va por delante del haz); franjas 10/20/40 px.
+    En el juego, ese coste sale del frame: si aprieta, el agua puede
+    escribirse cada 2 frames o con menos líneas distintas.
 - **Versión normal sin medidor:** el medidor de tiempos (VBL y CPU en el HUD)
   y su medición sólo existen en las variantes de prueba (`DEPURA`); las
   pruebas las cargan. Libera ~110 bytes.

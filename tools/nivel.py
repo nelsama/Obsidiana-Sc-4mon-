@@ -26,6 +26,24 @@ Cada nivel es una rejilla de 13 filas de metatiles (16x16). Leyenda:
        río el muro lejano acaba una fila antes (pie en la 8, nada en la 9).
        Sus tiles y metatiles: tools/rio.py (W1L4.CHR, tras los del mundo).
 
+Leyenda del mundo 2, Templo hundido (niveles w2lN.txt; los metatiles salen de
+build/templo.json, que escribe tools/templo.py datos). Sólo se ven las filas
+6-12 (encima va el cielo): las 0-5 han de ser aire.
+    .  aire (el color de fondo: el mar del atardecer)
+    S  sillar: con borde arriba si no hay piedra encima, a veces agrietado;
+       en las filas 11-12 (bajo el agua) se pinta hundido
+    C  columna: capitel arriba, basa abajo, fuste en medio (sólida); bajo el
+       agua sigue como S
+    r  tocón de una columna ahogada (adorno, no se pisa)
+    M  musgo (adorno sobre un sillar), L losa (sólo por arriba)
+    ~  agua (filas 11 y 12; mata): la superficie lleva espuma junto a un muro
+    P  inicio (Yara entra caminando desde ahí), j f x jade, fruta, altar
+    E  la puerta del templo (3x3, salida; provisional)
+La tabla de metatiles del mundo 2 guarda los índices que el código nombra
+(MT_VACIO, el jade, la fruta, el altar, los sellos y las puertas, el
+pórtico): el decorado de la selva queda vacío, del N_MT al 71 también (el
+grupo «detrás» y los troncos del río) y lo del templo va del 72 en adelante.
+
 Formato del nivel (bloque .LVL, igual en la SD y en el binario):
     'L', versión (2; 3 con dos tiles animados tras el nivel, en CARGA + $C00
     y + $D00: las llamas del 1-1; 4, igual pero con el río), ancho (20-182 columnas), nº de metatiles,
@@ -196,6 +214,75 @@ def construye(ruta, idx):
     return ancho, ini, m, enemigos
 
 
+TEMPLO = "build/templo.json"                # el mundo 2 (tools/templo.py datos)
+BASE_W2 = 72                               # sus metatiles propios, tras los troncos del río
+COMUNES = ("JADE", "FRUTA", "ALTAR", "ALTAR_ON", "SELLO_", "PUERTA_")
+
+
+def tabla_w2(mts):
+    """La tabla de metatiles del mundo 2 y su índice por nombre."""
+    import json
+    import templo
+    t = json.load(open(TEMPLO))["metatiles"]
+    def de_templo(n):
+        tiles, pals, props = t[n]
+        return (n, tiles, sum(int(c) << (2 * k) for k, c in enumerate(pals)),
+                sum(PROPS[c] for c in props))
+    vacio = ("VACIO", [0, 0, 0, 0], 0, 0)
+    tabla, idx = [], {}
+    for n, tiles, pal, prop in mts:
+        if n.startswith(COMUNES):
+            tabla.append((n, tiles, pal, prop))
+        elif n.startswith("PORTAL_"):          # la puerta del templo
+            tabla.append(de_templo(templo.puerta("PUERTA_" + n[-2:])))
+            idx["PUERTA_" + n[-2:]] = len(tabla) - 1
+        else:
+            tabla.append(vacio)
+        idx.setdefault(n, len(tabla) - 1)
+    while len(tabla) < BASE_W2:
+        tabla.append(vacio)
+    for n in templo.PROPS2:
+        idx[n] = len(tabla)
+        tabla.append(de_templo(n))
+    return tabla, idx
+
+
+def construye_w2(ruta, idx):
+    import templo
+    filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
+             if l.strip() and not l.startswith(";")]
+    assert len(filas) == FILAS, (ruta, len(filas))
+    ancho = max(len(f) for f in filas)
+    assert 20 <= ancho <= 182, ancho
+    g = [list(f.ljust(ancho, ".")) for f in filas]
+    m = [[0] * ancho for _ in range(FILAS)]
+    ini, enemigos = (0, 9), []
+    for r in range(FILAS):
+        for c in range(ancho):
+            ch = g[r][c]
+            if ch != ".":
+                assert r >= 6, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            if ch == "P":
+                ini = (c, r)
+                continue
+            if ch in ENEMIGOS:
+                enemigos.append((ENEMIGOS[ch], c, r))
+                continue
+            if ch in OBJETOS:
+                m[r][c] = idx[OBJETOS[ch]]
+                continue
+            if ch == "~":
+                assert r in (11, 12), "%s: agua fuera de las filas 11-12 (col %d)" % (ruta, c)
+            n = templo.nombre_celda(g, r, c)
+            if n is None:
+                assert ch == ".", "%s: carácter %r en fila %d col %d" % (ruta, ch, r, c)
+                continue
+            m[r][c] = idx[n]
+    assert len(enemigos) <= 32, len(enemigos)
+    enemigos.sort(key=lambda e: e[1])
+    return ancho, ini, m, enemigos
+
+
 def empaqueta_anim(blob, anim, nombre):
     """Las cabeceras de los tiles animados van fijas en CARGA + $C00 y + $D00
     (main.s); los datos de cada fase (direcciones absolutas: tiles_anim.py),
@@ -258,6 +345,11 @@ def main(argv):
     w1 = [r for r in argv[4:] if re.match(r"w1l\d\.txt$", os.path.basename(r).lower())]
     assert [os.path.basename(r).lower() for r in w1] == ["w1l%d.txt" % (k + 1) for k in range(len(w1))], w1
     out.append("N_NIV_W1 = %d" % len(w1))   # niveles del mundo 1 (W1L1..W1Ln)
+    w2 = [r for r in argv[4:] if re.match(r"w2l\d\.txt$", os.path.basename(r).lower())]
+    out.append("N_NIV_W2 = %d" % len(w2))
+    if w2:
+        tabla2, idx2 = tabla_w2(mts)
+        out.append("BASE_W2 = %d" % BASE_W2)
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()
@@ -269,10 +361,14 @@ def main(argv):
             idx_n = dict(idx_rio)
             for k, (nn, _t) in enumerate(nombrados):
                 idx_n[nn] = len(mts) + len(al0.get("metatiles", [])) + k
-        ancho, (ci, ri), m, enemigos = construye(ruta, idx_n)
-        mts_n = mts
         anim = None
-        if any(v >= len(mts) for f in m for v in f):
+        if ruta in w2:
+            ancho, (ci, ri), m, enemigos = construye_w2(ruta, idx2)
+            mts_n = tabla2
+        else:
+            ancho, (ci, ri), m, enemigos = construye(ruta, idx_n)
+            mts_n = mts
+        if ruta not in w2 and any(v >= len(mts) for f in m for v in f):
             mts_n = mts + mts_rio
             anim, version = rio["anim"], 4
         if nombre in PROPIOS and os.path.exists(PROPIOS[nombre]):

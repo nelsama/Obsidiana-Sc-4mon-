@@ -5,11 +5,12 @@
 ;                frames) -> ANI, y MUSICA.SND (las canciones) -> MUS, para
 ;                todo el juego.
 ;   carga_menu   MENU.CHR -> CARGA -> VRAM, y TITULO.PAN o MAPA.PAN -> CARGA.
-;   carga_juego  W1.CHR (patrones de fondo y sprite y paletas del mundo) ->
+;   carga_juego  Wm.CHR (patrones de fondo y sprite y paletas del mundo) ->
 ;                CARGA ($3E00-$4DFF, 4 KB) -> VRAM, y el nivel niv_num.
-;   carga_nivel  W1Ln.LVL -> CARGA; niv_carga lo copia a NIVEL y las tablas.
+;   carga_nivel  WmLn.LVL -> CARGA; niv_carga lo copia a NIVEL y las tablas.
+; (m = mundo, n = niv_num.)
 ;
-; Al entrar en un nivel se ve «SELVA 1-n / CARGANDO». Si falta un archivo (o no cabe)
+; Al entrar en un nivel se ve «SELVA 1-n» (o «TEMPLO 2-n») y «CARGANDO». Si falta un archivo (o no cabe)
 ; sale «FALTA nombre» y el pulsador B vuelve al monitor.
 .include "hardware.s"
 .include "gfx.inc"
@@ -18,7 +19,7 @@
 .import vid_gfx, pon_celda, input_read
 .importzp c_fila, c_col, c_pal, joy
 .export carga_ani, carga_muerte, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
-.export sav
+.export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
 
@@ -45,7 +46,8 @@ c_txt: .res 2               ; textos
 c_y:   .res 1
 niv_num: .res 1             ; nivel del mundo (1..N_NIV_W1)
 .bss
-n_lvl: .res 12              ; "W1Ln.LVL" (o "PRUEBA.LVL", "PUERTAS.LVL")
+mundo: .res 1               ; mundo en curso (1-3; se pone en main al arrancar)
+n_lvl: .res 12              ; "WmLn.LVL" (o "PRUEBA.LVL", "PUERTAS.LVL")
 sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
                             ; jade (BCD), 0..., suma de los 31 primeros
 .code
@@ -128,19 +130,30 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     jmp lee
 .endproc
 
-; Entrar en el nivel niv_num: «SELVA 1-n / CARGANDO», W1.CHR a la VRAM y el
-; nivel en CARGA.
+; Entrar en el nivel niv_num del mundo: «SELVA 1-n / CARGANDO», Wm.CHR a la
+; VRAM y el nivel en CARGA.
 .proc carga_juego
-    ldx #<txt_carga         ; «SELVA 1-n» y «CARGANDO»
+    ldx #<txt_carga         ; «SELVA 1-n» (o «TEMPLO 2-n») y «CARGANDO»
     ldy #>txt_carga
-    jsr texto
+    lda mundo
+    cmp #2
+    bne @t
+    ldx #<txt_carga2
+    ldy #>txt_carga2
+@t: jsr texto
     lda #FILA_TXT
     sta c_fila
-    lda #23
+    lda #22                 ; el dígito tras el nombre: 23 (SELVA), 24 (TEMPLO)
+    clc
+    adc mundo
     sta c_col
     lda niv_num
     ora #'0'
     jsr pon_celda
+    lda mundo               ; "Wm.CHR", "WmS.CHR" (el programa está en RAM)
+    ora #'0'
+    sta n_chr+1
+    sta n_spr+1
     lda #<n_chr
     ldx #>n_chr
     jsr chr_a_vram          ; tiles del fondo y paletas
@@ -190,6 +203,9 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda niv_num
     ora #'0'
     sta n_lvl+3
+    lda mundo
+    ora #'0'
+    sta n_lvl+1
 .endif
     rts
 .endproc
@@ -466,6 +482,9 @@ t_lvl: .byte "W1L?.LVL", 0, 0, 0, 0
 .endif
 txt_carga:
     .byte FILA_TXT, 15, "SELVA 1-", 0
+    .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
+txt_carga2:
+    .byte FILA_TXT, 15, "TEMPLO 2-", 0
 txt_cargando:
     .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
 txt_borra:

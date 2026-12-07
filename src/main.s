@@ -8,7 +8,7 @@
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
-.import carga_yara, carga_juego, titulo, mapa, historia, sav_guarda, sav
+.import carga_yara, carga_juego, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
@@ -70,11 +70,16 @@ con_ram:
     lda #0
     sta frames
     sta frames+1
+    lda #1                  ; el mundo 1 (TEMPLO=1: el 2)
+.ifdef TEMPLO
+    lda #2
+.endif
+    sta mundo
 .ifdef DEPURA
     jsr borra_max
 .endif
-.ifdef NIVEL_FIJO
-    ; Variantes de prueba: directas al nivel. Superado, otra vez con las
+.if .defined(NIVEL_FIJO) .or .defined(TEMPLO)
+    ; Variantes de prueba (TEMPLO=1: directa al 2-1, con sus archivos): directas al nivel. Superado, otra vez con las
     ; mismas vidas y jade; fin de partida, partida nueva.
     lda #1
     sta niv_num
@@ -132,11 +137,15 @@ con_ram:
 ; por el pórtico o C = 0 si se acaba la partida.
 .proc jugar
     jsr vid_init
-    jsr carga_juego         ; «SELVA 1-n / CARGANDO», W1.CHR y el nivel
-    lda #<anim_liana        ; las lianas se mecen
+    jsr carga_juego         ; «SELVA 1-n / CARGANDO», Wm.CHR y el nivel
+    lda mundo               ; las lianas se mecen (sólo en la selva: en los
+    cmp #1                  ; otros mundos esos tiles son otra cosa)
+    bne @sin_liana
+    lda #<anim_liana
     ldx #>anim_liana
     ldy #0
     jsr vid_anim
+@sin_liana:
     lda CARGA+1             ; versión 3 o 4: con dos tiles animados tras el
     cmp #3                  ; nivel en CARGA (las llamas de la aldea del 1-1;
     bcc @sin_llamas         ; el agua y los troncos del río del 1-4)
@@ -150,6 +159,9 @@ con_ram:
     jsr vid_anim
 @sin_llamas:
     lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
+    ldx mundo               ; (el mundo 2, de momento, la del camino)
+    cpx #1
+    bne @musica
     ldx niv_num
     cpx #1
     bne @no_aldea

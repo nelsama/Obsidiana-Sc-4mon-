@@ -5,6 +5,7 @@
 .import vq_put, vid_celda, act_jefe
 .importzp v_lo, v_hi
 .importzp us_cpu_max, us_vbl_max, y_vida, y_vidas, o_jade, niv_num, o_sellos
+.import mundo
 .export hud_init, hud_frame, pon_celda
 .exportzp c_fila, c_col, c_pal
 .zeropage
@@ -62,9 +63,22 @@ N_BARRA   = 8               ; segmentos (la vida del Cazador)
     lda #0                  ; sin jefe, la barra no se dibuja
     sta h_jefe
     lda #<txt_hud
+    ldx #>txt_hud
+    jsr bloques
+    lda #<txt_m1            ; el nombre del mundo: «SELVA 1-1», «TEMPLO 2-1»
+    ldx #>txt_m1
+    ldy mundo
+    cpy #2
+    bne bloques
+    lda #<txt_m2
+    ldx #>txt_m2
+    ; (sigue)
+.endproc
+
+; Escribe ya los bloques de A/X: fila, col, paleta, texto, 0; $FF = fin.
+.proc bloques
     sta h_p
-    lda #>txt_hud
-    sta h_p+1
+    stx h_p+1
 @bloque:
     ldy #0
     lda (h_p),y             ; fila, col, paleta, texto, 0. $FF = fin
@@ -140,13 +154,15 @@ N_BARRA   = 8               ; segmentos (la vida del Cazador)
     ora #'0'
     jsr vq_put
 @medidas:
-    lda niv_num             ; «SELVA 1-n»: el dígito en la columna 9
-    cmp h_niv
+    lda niv_num             ; «SELVA 1-n»: el dígito en la columna 9 (10 en
+    cmp h_niv               ; «TEMPLO 2-n»: 8 + mundo)
     beq @jade
     sta h_niv
     lda #0
     sta v_hi
-    lda #64*F_HUD2+9
+    lda #64*F_HUD2+8
+    clc
+    adc mundo
     sta v_lo
     lda h_niv
     ora #'0'
@@ -267,7 +283,6 @@ txt_hud:
 .ifdef DEPURA
     .byte F_HUD1, 32, PAL_TEXTO, "VBL 000", 0
 .endif
-    .byte F_HUD2, 1,  PAL_TEXTO, "SELVA 1-1", 0
     .byte F_HUD2, 14, PAL_TEXTO, T_LANZA, 0
     .byte F_HUD2, 17, PAL_TEXTO, T_SELLO_HUD, 0    ; huecos de los sellos, con
     .byte F_HUD2, 18, PAL_SUELO, T_SELLO_HUD, 0    ; la paleta de cada uno
@@ -277,3 +292,7 @@ txt_hud:
     .byte F_HUD2, 31, PAL_TEXTO, "CPU 0000", 0
 .endif
     .byte $FF
+txt_m1:
+    .byte F_HUD2, 1,  PAL_TEXTO, "SELVA 1-1", 0, $FF
+txt_m2:
+    .byte F_HUD2, 1,  PAL_TEXTO, "TEMPLO 2-1", 0, $FF

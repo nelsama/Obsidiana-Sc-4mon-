@@ -9,6 +9,7 @@ LD65 = $(CC65_HOME)/bin/ld65.exe
 #   REAL=1          con otra variante: el juego de verdad, con título y mapa
 #                   (probar_menu.py, probar_rio.py; o para probarlo a mano)
 #   PUERTAS=1       nivel corto de sellos y puertas (tools/probar_puertas.py)
+#   TEMPLO=1        directo al 2-1 (mundo 2), sin título ni mapa
 # Todas las variantes usan niveles/prueba.txt (posiciones fijas que conocen
 # tools/probar_*.py); el juego normal, niveles/w1l1.txt.
 V =
@@ -20,6 +21,10 @@ endif
 ifeq ($(PUERTAS),1)
 V := $(V)puertas
 DEF += -D PUERTAS=1
+endif
+ifeq ($(TEMPLO),1)
+V := $(V)templo
+DEF += -D TEMPLO=1
 endif
 ifeq ($(PRUEBA),1)
 V := $(V)prueba
@@ -113,8 +118,12 @@ $(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tool
 output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
 	python tools/chr_nivel.py output/sd/W1.CHR $(G)/campamento.json $@
 
-NIVELES = $(sort $(wildcard niveles/w1l*.txt)) niveles/prueba.txt niveles/puertas.txt
-$(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json tools/nivel.py tools/tiles_anim.py
+# El mundo 2 (templo hundido): tiles, metatiles y animaciones del juego.
+$(G)/templo.json: tools/templo.py
+	python tools/templo.py datos $@
+
+NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) niveles/prueba.txt niveles/puertas.txt
+$(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json tools/nivel.py tools/tiles_anim.py tools/templo.py
 	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
 $(G)/liana.inc: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
@@ -178,3 +187,11 @@ galeria: $(G)/yara.txt $(G)/enemigos.txt
 clean:
 	rm -rf $(B) $(O)
 .PHONY: all clean prueba galeria
+
+# Prueba técnica del mundo 2: parallax por franjas y agua (pruebas/parallax.s).
+parallax: output/pruebas/parallax.bin
+output/pruebas/parallax.bin: pruebas/parallax.s src/hardware.s config/obsidiana.cfg
+	@mkdir -p build/pruebas output/pruebas
+	$(CA65) -I src -g -o build/pruebas/parallax.o pruebas/parallax.s
+	$(LD65) -C config/obsidiana.cfg -m output/pruebas/parallax.map --dbgfile output/pruebas/parallax.dbg -o $@ build/pruebas/parallax.o
+	@ls -l $@

@@ -136,23 +136,25 @@ PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
 ; pasa a 192 columnas como mucho (los niveles del mundo 1 miden 180) y NIVEL, y con
 ; él CARGA, suben $140. Y $80 más (hasta $42BF, para los fundidos): el mapa, a 182
 ; columnas como mucho.
-CARGA    = $42C0            ; búfer de la SD: W1.CHR y luego el nivel
-CARGA_MAX = $0F00           ; hasta $51BF (el código acaba en $42BF; W1S.CHR, 3.656 B, y W1L1.LVL, 3.788 B, son lo mayor)
-NIVEL    = $51C0            ; columnas de metatiles, 13 bytes cada una (182: hasta $5AFF)
-MTT_TL   = $5B00            ; tablas de metatiles, 256 entradas cada una
-MTT_TR   = $5C00
-MTT_BL   = $5D00
-MTT_BR   = $5E00
-MTT_PAL  = $5F00            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
-MTT_PROP = $6000            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
-ACT_LISTA = $6100           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
-                            ; 32 (97 B): hasta $617F
+; 2026-12-07 (mundo 2): todo lo de CARGA a ANI sube $200 y el código llega hasta
+; $44BF; lo paga el hueco que YARA.ANI (4.668 B) dejaba antes de MUS (quedan 36 B).
+CARGA    = $44C0            ; búfer de la SD: Wm.CHR y luego el nivel
+CARGA_MAX = $0F00           ; hasta $53BF (el código acaba en $44BF; W1S.CHR, 3.656 B, y W1L1.LVL, 3.788 B, son lo mayor)
+NIVEL    = $53C0            ; columnas de metatiles, 13 bytes cada una (182: hasta $5CFF)
+MTT_TL   = $5D00            ; tablas de metatiles, 256 entradas cada una
+MTT_TR   = $5E00
+MTT_BL   = $5F00
+MTT_BR   = $6000
+MTT_PAL  = $6100            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
+MTT_PROP = $6200            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
+ACT_LISTA = $6300           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
+                            ; 32 (97 B): hasta $637F
 ; (2026-11-30: con los 4 frames de trepar, YARA.ANI no cabía; ANI baja a
 ; $6200 y la música sube hasta las variables. 2026-12-01: con agacharse,
 ; ANI baja a $6180 y la música, 32 bytes más arriba. 2026-12-05: el índice de
 ; patrón pasa a 9 bits (hasta 512 patrones) y la tabla de frames gana 1 B por
 ; frame: la música y las variables suben $100 (las variables sobraban: 421 B)
-ANI      = $6180            ; caché de animación de Yara (16 B por patrón) + frames
+ANI      = $6380            ; caché de animación de Yara (16 B por patrón) + frames
 MUS      = $75E0            ; MUSICA.SND, las canciones (tras YARA.ANI)
 MUS_MAX  = $0660
 ANI_FIN  = $7C40            ; (ahí empiezan las variables)
