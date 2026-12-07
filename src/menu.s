@@ -607,7 +607,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 .endproc
 
 SPR_PAL_PELO = $09          ; (como en player.s: la paleta de sprite 5)
-pelo_tabla = ANI + N_YPAT * 16 + N_FRAMES * 11
+pelo_tabla = YANI + N_FRAMES * 11
 .rodata
 n_titulo: .byte "TITULO.PAN", 0
 txt_cont: .byte "CONTINUAR", 0

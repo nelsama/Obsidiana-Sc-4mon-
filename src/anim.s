@@ -1,13 +1,14 @@
 ; Animación de Yara con doble búfer de patrones de sprite.
 ;
-; Los patrones de todos sus frames viven en una caché en RAM (ANI, 16 B cada
-; uno). En la VRAM sólo hay dos búferes de 8 patrones: 0-7 y 8-15. Al cambiar
+; Los patrones de todos sus frames viven en la PSRAM (YARA.ANI en el almacén,
+; 16 B cada uno; desde la fase PSRAM P3) y sus tablas en la RAM (YANI). En la
+; VRAM sólo hay dos búferes de 8 patrones: 0-7 y 8-15. Al cambiar
 ; de frame se copian sus 8 patrones al búfer que NO se ve (sin esperar al
 ; VBLANK) y se pasa a usar ese; los sprites cambian su TILE en el VBLANK
 ; siguiente, con el OAM.
 .include "hardware.s"
 .include "gfx.inc"
-.import vid_spat
+.import vid_spat_ps, yara_ps
 .importzp vp
 .export anim_init, anim_pon, anim_dir, anim_res
 .exportzp anim_base, fr_p, anim_act
@@ -21,12 +22,13 @@ a_p:       .res 2
 .bss
 anim_res:  .res 1           ; 1 = es un frame residente (sus patrones están en la VRAM)
 .code
-; La caché y la tabla de frames vienen de YARA.ANI (carga.s), en ANI.
-frame_tabla = ANI + N_YPAT * 16
-; Tras la tabla (11 B por frame) van 1 B por frame de baldosas de pelo
-; (pelo_tabla) y otro con el 9.º bit de los 8 índices de patrón (bit k =
-; el patrón del sprite k es el 256 o más): la caché admite 512 patrones.
-alto_tabla = ANI + N_YPAT * 16 + N_FRAMES * 12
+; Las tablas de YARA.ANI (carga.s las copia a YANI al arrancar; los patrones
+; se quedan en la PSRAM, en yara_ps): la de frames (11 B por frame), 1 B por
+; frame de baldosas de pelo (pelo_tabla) y otro con el 9.º bit de los 8
+; índices de patrón (bit k = el patrón del sprite k es el 256 o más): la
+; caché admite 512 patrones.
+frame_tabla = YANI
+alto_tabla = YANI + N_FRAMES * 12
 .proc anim_init
     lda #$FF
     sta anim_act
@@ -95,7 +97,7 @@ alto_tabla = ANI + N_YPAT * 16 + N_FRAMES * 12
     sta a_m
 @pat:
     ldy a_i
-    lda (fr_p),y            ; patrón de la caché -> vp = ANI + p * 16
+    lda (fr_p),y            ; patrón de la caché -> PSRAM yara_ps + p * 16
     sta vp
     lsr a_m                 ; 9.º bit del índice
     lda #0
@@ -108,18 +110,21 @@ alto_tabla = ANI + N_YPAT * 16 + N_FRAMES * 12
     rol
     asl vp
     rol
-    pha                     ; (ANI no empieza en una página)
+    sta vp+1
     lda vp
     clc
-    adc #<ANI
-    sta vp
-    pla
-    adc #>ANI
-    sta vp+1
+    adc yara_ps
+    sta PS_PTR0
+    lda vp+1
+    adc yara_ps+1
+    sta PS_PTR1
+    lda yara_ps+2
+    adc #0
+    sta PS_PTR2
     lda anim_base
     clc
     adc a_i
-    jsr vid_spat
+    jsr vid_spat_ps
     inc a_i
     lda a_i
     cmp #8

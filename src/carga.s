@@ -1,9 +1,14 @@
-; Carga de los datos desde la SD (fase 6a), con la ROM API del monitor v3
-; (FAT, carpeta actual: los archivos van junto a OBSIDIAN.BIN).
+; Carga de los datos (fase 6a; desde la PSRAM, fase PSRAM P2).
 ;
-;   carga_yara   al arrancar: YARA.ANI (caché de patrones de Yara y tabla de
-;                frames) -> ANI, y MUSICA.SND (las canciones) -> MUS, para
-;                todo el juego.
+; Al arrancar se copia OBSIDIAN.DAT (todos los datos: tools/almacen.py) de la
+; SD a la PSRAM, en $010000, con la ROM API ps_load (monitor v3.7). Después
+; cada «archivo» se busca por su nombre en el directorio del .DAT y se copia
+; por el puerto de la PSRAM: la SD sólo se lee al arrancar (y la partida).
+;
+;   carga_yara   al arrancar: el almacén; de YARA.ANI y MUERTE.ANI sólo las
+;                tablas -> YANI y MANI (los patrones se quedan en la PSRAM,
+;                en yara_ps y muerte_ps; fase PSRAM P3) y MUSICA.SND (las
+;                canciones) -> MUS, para todo el juego.
 ;   carga_menu   MENU.CHR -> CARGA -> VRAM, y TITULO.PAN o MAPA.PAN -> CARGA.
 ;   carga_juego  Wm.CHR (patrones de fondo y sprite y paletas del mundo) ->
 ;                CARGA ($3E00-$4DFF, 4 KB) -> VRAM, y el nivel niv_num.
@@ -16,9 +21,10 @@
 .include "gfx.inc"
 .include "nivel.inc"
 .include "menu.inc"
+.include "muerte.inc"
 .import vid_gfx, pon_celda, input_read
 .importzp c_fila, c_col, c_pal, joy
-.export carga_ani, carga_muerte, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
+.export yara_ps, muerte_ps, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -29,11 +35,13 @@ R_CLOSE = $BF0C
 R_SIZE  = $BF0F             ; A/X = tamaño del archivo abierto
 R_CREATE = $BF3C            ; nombre en $F4, tamaño en $F6 (lo deja abierto)
 R_WRITE = $BF3F             ; búfer en $F4, largo en $F6
+PS_LOAD = $BFA0             ; ps_load_t en A/X (monitor v3.7)
 SAV_TAM = 32
 SAV_VER = 1
 FILA_TXT = 14
 
-.assert ANI + YARA_ANI_TAM <= MUS, error, "YARA.ANI no cabe en ANI (hasta MUS)"
+.assert YARA_ANI_TAM - N_YPAT * 16 <= YANI_MAX, error, "las tablas de YARA.ANI no caben en YANI"
+.assert MUERTE_ANI_TAM - MUERTE_NP * 16 <= MANI_MAX, error, "las tablas de MUERTE.ANI no caben en MANI"
 .assert W1_CHR_TAM <= CARGA_MAX, error, "W1.CHR no cabe en CARGA"
 .assert W1S_CHR_TAM <= CARGA_MAX, error, "W1S.CHR no cabe en CARGA"
 .assert MENU_CHR_TAM <= CARGA_MAX, error, "MENU.CHR no cabe en CARGA"
@@ -48,6 +56,12 @@ niv_num: .res 1             ; nivel del mundo (1..N_NIV_W1)
 .bss
 mundo: .res 1               ; mundo en curso (1-3; se pone en main al arrancar)
 n_lvl: .res 12              ; "WmLn.LVL" (o "PRUEBA.LVL", "PUERTAS.LVL")
+a_ofs: .res 3               ; el archivo hallado por busca: desplazamiento
+a_tam: .res 2               ; y tamaño
+a_lon: .res 1               ; largo del nombre buscado, con su 0
+a_sal: .res 2               ; tablas: los bytes de patrones que se saltan
+yara_ps:   .res 3           ; dirección en la PSRAM de los patrones de Yara
+muerte_ps: .res 3           ; y de los de su muerte (registros: p * 16 desde aquí)
 sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
                             ; jade (BCD), 0..., suma de los 31 primeros
 .code
@@ -56,7 +70,53 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldx #<txt_cargando
     ldy #>txt_cargando
     jsr texto
-    jsr carga_ani
+    lda #<blq_dat           ; OBSIDIAN.DAT -> PSRAM $010000 (todo de una vez)
+    ldx #>blq_dat
+    jsr PS_LOAD
+    tax
+    beq @hay
+    lda #<n_dat
+    sta c_nom
+    lda #>n_dat
+    sta c_nom+1
+    jmp falta
+@hay:
+    lda #<n_ani             ; YARA.ANI: patrones en la PSRAM, tablas -> YANI
+    ldx #>n_ani
+    jsr nombre
+    lda #<YANI
+    ldx #>YANI
+    jsr destino
+    lda #<YANI_MAX
+    sta c_max
+    lda #>YANI_MAX
+    sta c_max+1
+    lda #<(N_YPAT * 16)
+    ldx #>(N_YPAT * 16)
+    jsr tablas
+    ldx #2
+@y: lda a_ofs,x
+    sta yara_ps,x
+    dex
+    bpl @y
+    lda #<n_muerte          ; MUERTE.ANI: igual, tablas -> MANI
+    ldx #>n_muerte
+    jsr nombre
+    lda #<MANI
+    ldx #>MANI
+    jsr destino
+    lda #<MANI_MAX
+    sta c_max
+    lda #>MANI_MAX
+    sta c_max+1
+    lda #<(MUERTE_NP * 16)
+    ldx #>(MUERTE_NP * 16)
+    jsr tablas
+    ldx #2
+@m: lda a_ofs,x
+    sta muerte_ps,x
+    dex
+    bpl @m
     lda #<MUS
     sta c_dst
     lda #>MUS
@@ -70,34 +130,16 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     jmp lee
 .endproc
 
-; YARA.ANI -> ANI (al arrancar y al reaparecer tras la muerte).
-.proc carga_ani
-    lda #<n_ani
-    ldx #>n_ani
-    ; (sigue)
+.proc nombre                ; c_nom = A/X
+    sta c_nom
+    stx c_nom+1
+    rts
 .endproc
 
-; Archivo A/X -> ANI.
-.proc ani_lee
-    pha
-    lda #<ANI
+.proc destino               ; c_dst = A/X
     sta c_dst
-    lda #>ANI
-    sta c_dst+1
-    lda #<(MUS - ANI)
-    sta c_max
-    lda #>(MUS - ANI)
-    sta c_max+1
-    pla
-    jmp lee
-.endproc
-
-; Al morir Yara: MUERTE.ANI -> ANI, encima de su caché de patrones (que no hace
-; falta mientras muere); al reaparecer se vuelve a leer YARA.ANI (carga_ani).
-.proc carga_muerte
-    lda #<n_muerte
-    ldx #>n_muerte
-    jmp ani_lee
+    stx c_dst+1
+    rts
 .endproc
 
 ; Título, mapa o historia: los tiles a la VRAM (Y = 0: MENU.CHR; Y = n:
@@ -222,13 +264,11 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda #'R'
     sta n_lvl+7
     lda #<n_lvl
-    sta $F4
+    sta c_nom
     lda #>n_lvl
-    sta $F5
-    jsr R_OPEN
-    cmp #0
-    bne @no                 ; no tiene: sólo los del mundo
-    jsr R_CLOSE
+    sta c_nom+1
+    jsr busca
+    bcs @no                 ; no tiene: sólo los del mundo
     jsr a_carga
     lda #<n_lvl
     ldx #>n_lvl
@@ -372,33 +412,132 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     rts
 .endproc
 
-; Lee el archivo A/X (nombre terminado en 0) en c_dst: como mucho c_max
-; bytes. Si no está o no cabe, no vuelve (pantalla de aviso).
+; Copia el archivo A/X (nombre terminado en 0) del almacén a c_dst: como
+; mucho c_max bytes. Si no está o no cabe, no vuelve (pantalla de aviso).
 .proc lee
-    sta $F4
     sta c_nom
-    stx $F5
     stx c_nom+1
-    jsr R_OPEN
-    cmp #0
-    bne falta
-    jsr R_SIZE              ; ¿cabe?
-    sta $F2
-    stx $F3
-    lda c_max
-    cmp $F2
+    jsr busca
+    bcc copia
+    jmp falta
+.endproc
+
+; El archivo c_nom deja en la PSRAM sus primeros A/X bytes (los patrones) y
+; copia el resto (las tablas) a c_dst, como mucho c_max bytes. Deja en a_ofs
+; la dirección de su principio en la PSRAM (con ALM_HI).
+.proc tablas
+    sta a_sal
+    stx a_sal+1
+    jsr busca
+    bcs @no
+    lda a_ofs+2
+    clc
+    adc #ALM_HI
+    sta a_ofs+2
+    lda a_tam               ; lo que se copia
+    sec
+    sbc a_sal
+    sta a_tam
+    lda a_tam+1
+    sbc a_sal+1
+    sta a_tam+1
+    bcc @no
+    lda a_ofs               ; desde detrás de los patrones
+    clc
+    adc a_sal
+    sta PS_PTR0
+    lda a_ofs+1
+    adc a_sal+1
+    sta PS_PTR1
+    lda a_ofs+2
+    adc #0
+    sta PS_PTR2
+    jmp copia
+@no:jmp falta
+.endproc
+
+; Copia a_tam bytes del puerto a c_dst si caben en c_max.
+.proc copia
+    lda c_max               ; ¿cabe?
+    cmp a_tam
     lda c_max+1
-    sbc $F3
-    bcc @grande
-    lda c_dst
-    sta $F0
-    lda c_dst+1
-    sta $F1
-    jsr R_READ
-    jmp R_CLOSE
-@grande:
-    jsr R_CLOSE
-    ; (sigue)
+    sbc a_tam+1
+    bcs @si
+@no:jmp falta
+@si:ldy #0
+    ldx a_tam+1             ; las páginas enteras
+    beq @resto
+@pag:
+    lda PS_DATA
+    sta (c_dst),y
+    iny
+    bne @pag
+    inc c_dst+1
+    dex
+    bne @pag
+@resto:
+    ldx a_tam               ; y lo que queda
+    beq @fin
+@r: lda PS_DATA
+    sta (c_dst),y
+    iny
+    dex
+    bne @r
+@fin:
+    rts
+.endproc
+
+; Busca el nombre (c_nom) en el directorio del almacén. C = 0: hallado, con
+; su tamaño en a_tam y el puerto apuntando a sus datos; C = 1: no está.
+.proc busca
+    ldy #0                  ; largo del nombre, con su 0
+@l: lda (c_nom),y
+    beq @l0
+    iny
+    bne @l
+@l0:iny
+    sty a_lon
+    lda #0
+    sta PS_PTR0
+    sta PS_PTR1
+    lda #ALM_HI
+    sta PS_PTR2
+    lda PS_DATA             ; cuántos archivos
+    sta c_y
+@ent:
+    ldy #0
+    ldx #0                  ; X = diferencias
+@k: lda PS_DATA             ; (los 12 bytes del nombre, siempre)
+    cpy a_lon
+    bcs @s
+    cmp (c_nom),y
+    beq @s
+    inx
+@s: iny
+    cpy #12
+    bne @k
+    ldy #0
+@d: lda PS_DATA             ; desplazamiento (3) y tamaño (2)
+    sta a_ofs,y
+    iny
+    cpy #5
+    bne @d
+    txa
+    beq @hallado
+    dec c_y
+    bne @ent
+    sec
+    rts
+@hallado:
+    lda a_ofs
+    sta PS_PTR0
+    lda a_ofs+1
+    sta PS_PTR1
+    lda a_ofs+2
+    clc
+    adc #ALM_HI
+    sta PS_PTR2
+    rts                     ; (C = 0)
 .endproc
 
 ; «FALTA nombre» y, con B, vuelta al monitor.
@@ -465,6 +604,10 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 .endproc
 
 .rodata
+; ps_load_t de OBSIDIAN.DAT (está en RAM: ps_load escribe en él lo copiado)
+blq_dat: .word n_dat
+         .dword 0, 0, ALM_HI * $10000, 0
+n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0
 n_mus: .byte "MUSICA.SND", 0
 n_muerte: .byte "MUERTE.ANI", 0

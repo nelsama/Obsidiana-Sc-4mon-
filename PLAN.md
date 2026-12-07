@@ -244,12 +244,13 @@ El scroll vertical choca con la envoltura de 32 filas y el HUD: ver §8.
 |---|---|---|
 | `$0028-$00EF` | zero page del juego (desde la fase 5) | 200 B |
 | `$0200-$07FF` | monitor y su pila: no tocar | |
-| `$0800-$44BF` | código y constantes (hasta `$42BF` el 2026-12-05; `$44BF` el 2026-12-07) | 15 KB |
-| `$44C0-$53BF` | `CARGA`: búfer de la SD; `Wm.CHR` y después el nivel (con sus tiles animados y los datos de sus fases en los huecos) | 3,75 KB |
-| `$53C0-$5CFF` | mapa del nivel (182 columnas como mucho; las del mundo 1, 180) | 2,4 KB |
-| `$5D00-$62FF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
-| `$6300-$637F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
-| `$6380-$75DF` | Yara: caché de patrones, tabla de frames, baldosas de pelo y 9.º bit de los índices (`YARA.ANI`, 4.668 B el 2026-12-07; quedan 36 B) | 4,6 KB |
+| `$0800-$4EBF` | código y constantes (hasta `$42BF` el 2026-12-05; `$44BF` y, con la fase PSRAM P3, `$4EBF` el 2026-12-07) | 17,7 KB |
+| `$4EC0-$5DBF` | `CARGA`: búfer de la SD; `Wm.CHR` y después el nivel (con sus tiles animados y los datos de sus fases en los huecos) | 3,75 KB |
+| `$5DC0-$66FF` | mapa del nivel (182 columnas como mucho; las del mundo 1, 180) | 2,4 KB |
+| `$6700-$6CFF` | metatiles: tiles, propiedades, paletas | 1,5 KB |
+| `$6D00-$6D7F` | lista de enemigos del nivel (32 como mucho: 97 B) | 128 B |
+| `$6D80-$727F` | `YANI`: las tablas de `YARA.ANI` (frames, baldosas de pelo, 9.º bit; 988 B el 2026-12-07); sus patrones, en la PSRAM | 1,25 KB |
+| `$7280-$75DF` | `MANI`: las tablas de `MUERTE.ANI` (764 B); sus patrones, en la PSRAM | 864 B |
 | `$75E0-$7C3F` | `MUS`: las canciones (`MUSICA.SND`, 1.627 B el 2026-11-30) | 1,6 KB |
 | `$7C40-$7FFF` | variables, actores, colas de vídeo (BSS, 795 B; quedan unos 165 B) | 0,95 KB |
 
@@ -268,8 +269,8 @@ está en `$0660-$07FF` (antes en `$3E00`), así que `$3E00-$3FFF` es del juego.
 
 **Caché de Yara sin tope de 256 (2026-12-05):** cada frame guarda 8 índices de 1 byte
 y, aparte, 1 byte por frame con su 9.º bit (`alto_tabla` en `anim.s`, tras `pelo_tabla`):
-hasta 512 patrones. El techo ahora es la RAM de `ANI`; el siguiente paso, si hace falta,
-es partir `YARA.ANI` en un núcleo y paquetes por nivel (trepar, rodar, morir, lanza).
+hasta 512 patrones. Desde la fase PSRAM P3 los patrones están en la PSRAM: el techo
+es `YANI_MAX` para las tablas (12 B por frame).
 
 **Salto por esqueleto (2026-12-05):** 7 fases (`SJ1`-`SJ7`, generadas en `tools/piernas.py`
 como caminar y correr): agacharse para el impulso (2 frames antes de despegar,
@@ -356,7 +357,7 @@ Nombres 8.3 en mayúsculas.
 | Archivo | Contenido |
 |---|---|
 | `OBSIDIAN.BIN` | el programa (desde la fase 6a, sólo código: ~8,5 KB) |
-| `YARA.ANI` | caché de patrones de Yara + tabla de frames (11 B por frame) |
+| `YARA.ANI` | caché de patrones de Yara (se queda en la PSRAM) + tabla de frames (11 B por frame; a `YANI`) |
 | `W1.CHR` … `W3.CHR` | patrones de fondo **y de sprite** (enemigos) y paletas del mundo: entradas tipo, índice, 16 B hasta `$FF`; paletas entrada, bajo, alto hasta `$FF` |
 | `W1L1.LVL` … | mapa, tablas de metatiles y actores de cada nivel (formato en `tools/nivel.py`; máx. 3 KB, más los tiles animados en las versiones 3 y 4) |
 | `W1L1.CHR`, `W1L4.CHR` | tiles propios del nivel (la aldea; el río, con la paleta f3 azul), encima de `W1.CHR` |
@@ -365,6 +366,7 @@ Nombres 8.3 en mayúsculas.
 | `MENU.CHR` | tiles y paletas del título y del mapa del mundo |
 | `TITULO.PAN`, `MAPA.PAN` | las dos pantallas (40×30: tile y paleta de cada celda) |
 | `OBSIDIAN.SAV` | partida guardada (32 B, ver la fase 7b): se crea una vez y se reescribe en su sitio |
+| `OBSIDIAN.DAT` | **desde la fase PSRAM P2:** todos los anteriores (salvo el programa y la partida) en uno (`tools/almacen.py`): directorio de 17 B por archivo y los datos. Al arrancar va entero a la PSRAM (`$010000`); en la SD sólo hacen falta `OBSIDIAN.BIN` y `OBSIDIAN.DAT` |
 
 ## 6. Herramientas
 
@@ -827,6 +829,56 @@ Nombres 8.3 en mayúsculas.
        tiles (el formato de metatile no tiene FLIP_X). El tile 0 es el aire
        (transparente): el HUD opaco necesita otro tile oscuro. Jade, fruta y
        altar usan aún los tiles y paletas de la selva.
+     - **Antes del paso 4: fase PSRAM (aprobada el 2026-12-07).** La placa
+       tiene 4 MB de PSRAM (manual de vídeo §2.8: ventana de 4 KB en
+       `$E000` con `BK_WIN` `$C060-$C061`, puerto `PS_PTR` `$C063-$C065` /
+       `PS_DATA` `$C066`; ROM API `ps_load` `$BFA0`, monitor v3.7). Pasos:
+       P1 prueba técnica; P2 todos los archivos a la PSRAM al arrancar y las
+       cargas desde ella; P3 la caché de Yara en la PSRAM (libera `ANI`,
+       4,6 KB); P4 niveles y tiles animados sin el búfer (libera `CARGA`,
+       3,75 KB); P5 overlay de enemigos por mundo en `$E000` (`W1.OVL`,
+       `W2.OVL`; libera 3-4 KB de código). Durante el juego la ventana queda
+       en el overlay y el resto se lee por el puerto.
+       - **P1 hecha** (`pruebas/psram.s`, `make psram`,
+         `tools/probar_psram.py`), en el emulador: `ps_load` copia
+         YARA.ANI y W1L1.LVL enteros (17 KB/s: 262 y 218 ms); lo leído por
+         el puerto y por la ventana es igual a `R_READ`; escribir por el
+         puerto y leer por la ventana, bien. Copiar 4.668 B al bucle simple
+         del puerto: 47 ms (34 ciclos/B, mejorable); 8 patrones de sprite
+         de la PSRAM a la VRAM: 969 µs (~3.300 ciclos, como hoy desde la
+         RAM). Los ~60 KB del juego tardarían ~3,5 s en cargarse al
+         arrancar. Falta probarlo en la placa.
+       - **P2 hecha:** `OBSIDIAN.DAT` (`tools/almacen.py`, lo rehace `make`:
+         26 archivos, 59.873 B) se copia a la PSRAM al arrancar con
+         `ps_load` (~2,8 s en el emulador, medido con el timer; en la placa
+         a 23 KB/s, ~2,6 s); `lee` busca el nombre en su directorio por el
+         puerto y copia a la RAM (sin la SD: la carga del 1-1 baja a
+         ~250 ms). Si falta el `.DAT`, «FALTA OBSIDIAN.DAT». El código
+         creció 154 B (FANTASMA, 323 B libres). `ps_load` no toca la RAM
+         del programa (comprobado llenando `$1000-$7FFF`). Pruebas:
+         `probar_carga` (ahora la del arranque y la del `.DAT` que falta),
+         `probar_yara` y `probar_enemigos` (morir y reaparecer), bien.
+       - **P3 hecha:** los patrones de `YARA.ANI` (230) y de `MUERTE.ANI`
+         (119) se quedan en la PSRAM; al arrancar `carga_yara` sólo copia
+         sus tablas a `YANI` (988 B) y `MANI` (764 B) y guarda dónde están
+         (`yara_ps`, `muerte_ps`). `anim_pon` y `muerte_dibuja` apuntan el
+         puerto al patrón y `vid_spat_ps` (`video.s`) lo pasa a la VRAM. La
+         muerte ya no lee de la SD ni hay que releer la caché al reaparecer
+         (fuera `carga_ani`/`carga_muerte`). `ANI` desaparece; todo lo de
+         `CARGA` a la lista de enemigos sube `$A00` y el código llega a
+         `$4EBF`: FANTASMA tiene 2.663 B libres (antes 323). Pruebas:
+         `probar_carga`, `probar_yara` (34 OK), `probar_enemigos`,
+         `probar_menu` y `probar_psram`, bien; la muerte (variante C) se ve
+         bien en una captura.
+       - **Pantalla de carga aprobada (2026-12-07,
+         `tools/pantalla_carga.py` → `graficos/propuesta_carga/`):** la
+         Lanza de Obsidiana (30 x 3 tiles, 52 distintos) se enciende de la
+         contera a la punta: el `.DAT` se carga en 15 trozos de 4 KB y tras
+         cada uno cambia la paleta de dos columnas (apagada → encendida; las
+         dos del frente, oro). Al acabar la hoja destella y «CARGANDO» se
+         dora. 6 paletas de fondo. Sus tiles van en `CARGA.CHR` (~1 KB), que
+         se lee antes que el `.DAT`. Se programa tras P3 (hace falta el
+         código que libera).
      - **Llegada (decidido el 2026-12-07):** tras el fundido Yara entra
        caminando sola desde el borde izquierdo hasta la columna 3 y entonces
        el jugador toma el control (sigue a «bajó hacia el agua» del
@@ -1038,7 +1090,8 @@ frames) y `build/muerte.inc`.
   desplazamiento, patrón y paleta (cuerpo, pelo o lanza), no la rejilla de 2x4:
   los tumbados miden 36 px de ancho. Los enemigos empiezan ahora en el sprite 13
   (`SLOT0`).
-- Al empezar la muerte (pasados los 20 frames de herida) `MUERTE.ANI` se lee de la
+- (Hasta la fase PSRAM P3; desde entonces sus patrones están en la PSRAM y sus tablas
+  en `MANI`.) Al empezar la muerte (pasados los 20 frames de herida) `MUERTE.ANI` se lee de la
   SD en ANI, encima de la caché de Yara, que no hace falta mientras muere; al
   reaparecer o acabar la partida (`pierde_vida`) se vuelve a leer `YARA.ANI`. (Se probó
   en CARGA, al empezar el nivel, sin pausas, pero los datos de las fases de las llamas

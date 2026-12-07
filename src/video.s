@@ -6,7 +6,7 @@
 .import col_t, col_p, snd_frame
 .export vid_gfx, vid_anim, anim_liana
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
-.export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat
+.export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat, vid_spat_ps
 .export x5, spr_so, spr_x8
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
 .zeropage
@@ -596,5 +596,50 @@ x5: .repeat NSPR, i
     tay
     cpy #8
     bne @f
+    rts
+.endproc
+
+; Como vid_spat, pero los 16 bytes vienen del puerto de la PSRAM (PS_DATA, ya
+; apuntando al patrón: 8 filas del plano 0 y 8 del 1). Para la caché de Yara y
+; su muerte (fase PSRAM P3). Destruye X e Y.
+.proc vid_spat_ps
+    tax
+    asl
+    asl
+    asl
+    sta v_lo                ; patrón * 8 (bits 7:0)
+    txa
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    ora #AREA_SPAT0
+    sta v_hi                ; bit 8 de la dirección y el área (plano 0)
+    ldy #0
+@f0:tya
+    ora v_lo
+    sta VID_ADDR_LO
+    lda v_hi
+    sta VID_ADDR_HI
+    lda PS_DATA
+    sta VID_DATA
+    iny
+    cpy #8
+    bne @f0
+    ldy #0
+    lda v_hi
+    ora #$20                ; plano 1
+    sta v_hi
+@f1:tya
+    ora v_lo
+    sta VID_ADDR_LO
+    lda v_hi
+    sta VID_ADDR_HI
+    lda PS_DATA
+    sta VID_DATA
+    iny
+    cpy #8
+    bne @f1
     rts
 .endproc

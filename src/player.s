@@ -13,8 +13,7 @@
 .include "gfx.inc"
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, anim_res, snd_play
-.import vid_spat, x5, spr_so, spr_x8, anim_init, carga_ani, carga_muerte
-.importzp vp
+.import vid_spat_ps, x5, spr_so, spr_x8, anim_init, muerte_ps
 .ifdef DEPURA
 .importzp no_cuenta
 .endif
@@ -264,9 +263,9 @@ m_py:     .res 1
 .endproc
 
 ; ---------------------------------------------------------------------------
-; La muerte (2026-12-05): tras el dibujo de herida se ve MUERTE.ANI (tools/muerte.py,
-; leído en ANI al empezar la muerte, encima de la caché de Yara, que se vuelve a
-; leer al reaparecer: carga_muerte, muerte_fin). Cada frame son hasta 13
+; La muerte (2026-12-05): tras el dibujo de herida se ve MUERTE.ANI (tools/muerte.py;
+; desde la fase PSRAM P3 sus patrones están en la PSRAM, en muerte_ps, y sus
+; tablas en MANI, copiadas al arrancar). Cada frame son hasta 13
 ; sprites sueltos (0-12; los enemigos empiezan en el 13). Dos secuencias, al
 ; azar: A cae hacia delante; C se apoya en la lanza y se arrodilla.
 ; Los patrones se copian al búfer que no se ve (patrones 0-12 o 232-244) y el
@@ -281,11 +280,6 @@ m_py:     .res 1
 .proc muerte_dibuja
     lda y_mpack
     bne @cargado
-    jsr carga_muerte        ; (una pausa corta: lee unos 2,7 KB de la SD)
-.ifdef DEPURA
-    lda #1
-    sta no_cuenta           ; la lectura de la SD no cuenta para el máximo de CPU
-.endif
     lda #1
     sta y_mpack
     lda #$FF
@@ -346,15 +340,21 @@ m_py:     .res 1
     adc m_i                 ; (5 bytes por sprite; C = 0 hasta 51 sprites)
     adc #3                  ; dirección del patrón: tras dx, dy
     tay
-    lda (fr_p),y
-    sta vp
+    lda (fr_p),y            ; muerte_ps + desplazamiento -> puerto
+    clc
+    adc muerte_ps
+    sta PS_PTR0
     iny
     lda (fr_p),y
-    sta vp+1
+    adc muerte_ps+1
+    sta PS_PTR1
+    lda muerte_ps+2
+    adc #0
+    sta PS_PTR2
     lda m_base
     clc
     adc m_i
-    jsr vid_spat
+    jsr vid_spat_ps
     inc m_i
     jmp @pat
 @pos:                       ; posición de la caja de 16x32: px, m_py
@@ -449,17 +449,12 @@ m_py:     .res 1
     jmp @s
 .endproc
 
-; Al reaparecer (o acabar la partida) tras morir: la caché de Yara otra vez.
+; Al reaparecer (o acabar la partida) tras morir: los patrones de Yara otra vez.
 .proc muerte_fin
     lda y_mpack
     beq @f
     lda #0
     sta y_mpack
-    jsr carga_ani
-.ifdef DEPURA
-    lda #1
-    sta no_cuenta
-.endif
     jsr anim_init           ; (anim_act = $FF: el primer frame recopia sus patrones)
     lda #SPR_OFF            ; los sprites 11 y 12 sólo los usa la muerte: apagados
     sta OAM_Y + 5 * 11
@@ -2123,10 +2118,10 @@ alturas: .byte 2, 16, 30, 18, 24, 30
 
 .rodata
 ; Pelirroja (2026-12-01): en las baldosas de pelo (bit k de pelo_tabla, tras
-; la tabla de frames en YARA.ANI) el sprite k usa la paleta del pelo, s5 (rojo,
+; la tabla de frames de YARA.ANI, en YANI) el sprite k usa la paleta del pelo, s5 (rojo,
 ; caoba y piel con luz). FLAGS de la paleta 5: bits 1:0 = 1 y bit 3.
 SPR_PAL_PELO = $09
-pelo_tabla = ANI + N_YPAT * 16 + N_FRAMES * 11
+pelo_tabla = YANI + N_FRAMES * 11
 bit_spr: .byte 1, 2, 4, 8, 16, 32, 64, 128
 ; La lanza horizontal en la mano: frame, x del sprite de la punta (a la
 ; derecha; a la izquierda, x - esto) e y del sprite (el asta en su fila 3).

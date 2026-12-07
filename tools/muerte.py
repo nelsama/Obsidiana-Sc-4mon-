@@ -3,13 +3,15 @@ tools/morir.py (esqueleto completo).
 
 Uso: python tools/muerte.py MUERTE.ANI muerte.inc [vista.png]
 
-Al empezar la muerte de Yara, el juego lee este archivo en ANI (encima de su caché de
-patrones, que no hace falta mientras muere; al reaparecer vuelve a leer YARA.ANI) y
+Desde la fase PSRAM P3 (2026-12-07) los patrones se quedan en la PSRAM (en el
+almacén) y sólo las tablas se copian a la RAM, en MANI, al arrancar. El juego
 dibuja cada frame con hasta 13 sprites sueltos (los 0-12: los de Yara, su lanza y los
-dos primeros de los enemigos), no con la rejilla fija de 2x4. Las direcciones son absolutas (ANI):
-    patrones  NP x 16 B (los mismos 2 planos que YARA.ANI)
-    M_TAB     NF palabras: direcciÃ³n del registro de cada frame
-    registros n, y n x (dx, dy, direcciÃ³n del patrÃ³n (2 B), FLAGS)   (dx, dy con
+dos primeros de los enemigos), no con la rejilla fija de 2x4. Formato:
+    patrones  NP x 16 B (los mismos 2 planos que YARA.ANI): en la PSRAM
+    -- desde aquí, en MANI (direcciones absolutas) --
+    M_TAB     NF palabras: dirección del registro de cada frame
+    registros n, y n x (dx, dy, desplazamiento del patrón en la PSRAM desde el
+              primero (p x 16, 2 B), FLAGS)   (dx, dy con
               signo, desde la esquina de la caja de 16x32 de Yara; mirando a la
               izquierda dx pasa a 8 - dx)
     M_SEQ0/1  secuencias A y C: pares (fin, frame) con fin en frames desde el
@@ -124,18 +126,19 @@ def main(salida, inc, vista=None):
         seqs[var] = seq
     NP, NF = len(lista), len(frames)
     assert NP <= 256, NP
-    C = memoria.ANI
-    out = bytearray()
+    C = memoria.MANI
+    pats = bytearray()
     for t in lista:
-        out += bytes(gfx.planos(t))
-    m_tab = len(out)
+        pats += bytes(gfx.planos(t))
+    out = bytearray()                       # las tablas (en MANI)
+    m_tab = 0
     base = m_tab + 2 * NF
     reg, pos = bytearray(), base
     tabla = bytearray()
     for spr in frames:
         tabla += bytes([(C + pos) & 255, (C + pos) >> 8])
         r = bytes([len(spr)]) + b"".join(
-            bytes([dx & 255, dy & 255, (C + p * 16) & 255, (C + p * 16) >> 8, f]) for dx, dy, p, f in spr)
+            bytes([dx & 255, dy & 255, (p * 16) & 255, (p * 16) >> 8, f]) for dx, dy, p, f in spr)
         reg += r
         pos += len(r)
     out += tabla + reg
@@ -145,14 +148,14 @@ def main(salida, inc, vista=None):
         for fin, fr in seqs[var]:
             out += bytes([fin, fr])
         out += bytes([255, 0])
-    assert len(out) <= memoria.MUS - memoria.ANI, ("MUERTE.ANI no cabe en ANI", len(out))
-    open(salida, "wb").write(bytes(out))
+    assert len(out) <= memoria.MANI_MAX, ("las tablas de MUERTE.ANI no caben en MANI", len(out))
+    open(salida, "wb").write(bytes(pats + out))
     with open(inc, "w") as f:
-        f.write("; Generado por tools/muerte.py (direcciones absolutas, con el paquete en ANI)\n"
-                "MUERTE_ANI_TAM = %d\nM_TAB = %d\nM_SEQ0 = %d\nM_SEQ1 = %d\n"
-                % (len(out), C + m_tab, C + m_seq["A"], C + m_seq["C"]))
-    print("MUERTE.ANI: %d B, %d patrones, %d frames, hasta %d sprites"
-          % (len(out), NP, NF, max(len(s) for s in frames)))
+        f.write("; Generado por tools/muerte.py (patrones en la PSRAM; tablas en MANI)\n"
+                "MUERTE_ANI_TAM = %d\nMUERTE_NP = %d\nM_TAB = %d\nM_SEQ0 = %d\nM_SEQ1 = %d\n"
+                % (len(pats + out), NP, C + m_tab, C + m_seq["A"], C + m_seq["C"]))
+    print("MUERTE.ANI: %d B (%d de tablas), %d patrones, %d frames, hasta %d sprites"
+          % (len(pats + out), len(out), NP, NF, max(len(s) for s in frames)))
     if vista:
         gfx.png(vista, M.hoja(imgs), 3)
 

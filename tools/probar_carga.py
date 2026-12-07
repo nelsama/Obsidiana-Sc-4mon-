@@ -1,11 +1,13 @@
-"""Fase 6a: los datos se cargan de la SD (carga.s).
+"""Fase 6a: los datos se cargan de la SD (carga.s); desde la fase PSRAM P2,
+todos de una vez (OBSIDIAN.DAT -> PSRAM al arrancar) y después de la PSRAM.
 
 Uso: python tools/probar_carga.py output
 
-- Arranca en el título y mide cuánto tarda (ciclos del emulador); FIRE lleva
-  al mapa y FIRE al 1-1 (140 columnas), y mide esa carga hasta ver el HUD.
-- Si falta W1.CHR, la pantalla de carga («SELVA 1-1 / CARGANDO») se queda
-  con «FALTA W1.CHR» y el pulsador B vuelve al monitor.
+- Arranca en el título y mide cuánto tarda (ciclos del emulador: el almacén
+  entero, ~60 KB); FIRE lleva al mapa y FIRE al 1-1, y mide esa carga hasta
+  ver el HUD (ya sin la SD).
+- Si falta OBSIDIAN.DAT, la pantalla de arranque se queda con «FALTA
+  OBSIDIAN.DAT» y el pulsador B vuelve al monitor.
 """
 import re
 import sys
@@ -59,7 +61,10 @@ c0 = emu.ciclos()
 ok = espera_texto(15, "NUEVA PARTIDA")
 ms = (emu.ciclos() - c0) * 1000 // HZ
 dice("arranca en el título", ok, fila(15).strip("."))
-dice("en menos de 1 s", ms < 1000, "%d ms" % ms)
+# (el arranque se cuenta desde que se ve el programa en la RAM; si la
+# primera vez que se ve ya pasó ps_load, que corre en la ROM, sale de menos:
+# medido aparte con el timer, el almacén tarda ~2,8 s en el emulador)
+dice("en menos de 4 s (con el almacén: ~60 KB a la PSRAM)", ms < 4000, "%d ms" % ms)
 for _ in range(4):                      # la historia (3 páginas) y el mapa
     Y.vista(10)                         # (cada cambio de pantalla lleva su fundido)
     emu.joy(["fire"], 100)
@@ -84,23 +89,15 @@ W11 = len([l for l in open("niveles/w1l1.txt", encoding="utf-8")
 dice("el 1-1 de la SD (%d columnas, con la aldea)" % W11, Y.v("niv_ancho") == W11, Y.v("niv_ancho"))
 dice("Yara en su inicio", Y.estado()["x"] == Y.v("niv_ini_c") * 16, Y.estado()["x"])
 
-# --- falta un archivo (W1.CHR: se pide al entrar en el nivel)
-emu.http("/sdcard/delete?name=W1.CHR", timeout=10)
-emu._subidos.pop("W1.CHR", None)        # que el próximo post_run lo vuelva a subir
+# --- falta el almacén (OBSIDIAN.DAT: se pide al arrancar)
+emu.http("/sdcard/delete?name=OBSIDIAN.DAT", timeout=10)
+emu._subidos.pop("OBSIDIAN.DAT", None)  # que el próximo post_run lo vuelva a subir
 emu.http("/run?name=%s&addr=0800" % emu.SD_NAME, timeout=20)
 emu.espera_programa()
-espera_texto(15, "NUEVA PARTIDA")
-for _ in range(4):
-    Y.vista(10)
-    emu.joy(["fire"], 100)
-    if espera_texto(1, "MUNDO 1", 2.5):
-        break
-Y.vista(10)
-emu.joy(["fire"], 100)
 ok = espera_texto(18, "FALTA")
 txt = fila(18)
-dice("sin W1.CHR avisa", ok and "W1.CHR" in txt, txt.strip("."))
-dice("en la pantalla de carga", "CARGANDO" in fila(16) and "SELVA 1-1" in fila(14))
+dice("sin OBSIDIAN.DAT avisa", ok and "OBSIDIAN.DAT" in txt, txt.strip("."))
+dice("en la pantalla de arranque", "CARGANDO" in fila(16))
 emu.http("/btn?press=b&hold=300", timeout=5)
 fin = time.time() + 5
 while time.time() < fin and pc() < 0x8000:

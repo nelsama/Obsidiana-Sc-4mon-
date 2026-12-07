@@ -47,8 +47,12 @@ BIN  = $(O)/obsidian.bin
 
 # output/sd: lo que va a la carpeta del juego en la SD de la placa (el juego
 # normal; las variantes de prueba no se copian ahí).
+# OBSIDIAN.DAT (tools/almacen.py): todos los datos de output/sd en un archivo,
+# que el juego copia a la PSRAM al arrancar (se rehace siempre: es barato y
+# sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
+	@python tools/almacen.py output/sd
 	@ls -l $(BIN)
 
 # Yara: piernas por esqueleto -> frames compuestos -> caché de patrones.
@@ -148,7 +152,7 @@ $(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memor
 	@mkdir -p $(G) output/sd
 	python tools/muerte.py output/sd/MUERTE.ANI $(G)/muerte.inc output/muerte_vista.png
 
-$(B)/player.o: $(G)/muerte.inc
+$(B)/player.o $(B)/carga.o: $(G)/muerte.inc
 
 $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/liana.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
 	@mkdir -p $(B) $(O)
@@ -187,6 +191,14 @@ galeria: $(G)/yara.txt $(G)/enemigos.txt
 clean:
 	rm -rf $(B) $(O)
 .PHONY: all clean prueba galeria
+
+# Prueba técnica P1 de la PSRAM (pruebas/psram.s, tools/probar_psram.py).
+psram: output/pruebas/psram.bin
+output/pruebas/psram.bin: pruebas/psram.s src/hardware.s config/obsidiana.cfg
+	@mkdir -p build/pruebas output/pruebas
+	$(CA65) -I src -g -o build/pruebas/psram.o pruebas/psram.s
+	$(LD65) -C config/obsidiana.cfg -m output/pruebas/psram.map --dbgfile output/pruebas/psram.dbg -o $@ build/pruebas/psram.o
+	@ls -l $@
 
 # Prueba técnica del mundo 2: parallax por franjas y agua (pruebas/parallax.s).
 parallax: output/pruebas/parallax.bin

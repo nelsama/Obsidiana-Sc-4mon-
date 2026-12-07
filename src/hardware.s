@@ -138,24 +138,30 @@ PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
 ; columnas como mucho.
 ; 2026-12-07 (mundo 2): todo lo de CARGA a ANI sube $200 y el código llega hasta
 ; $44BF; lo paga el hueco que YARA.ANI (4.668 B) dejaba antes de MUS (quedan 36 B).
-CARGA    = $44C0            ; búfer de la SD: Wm.CHR y luego el nivel
-CARGA_MAX = $0F00           ; hasta $53BF (el código acaba en $44BF; W1S.CHR, 3.656 B, y W1L1.LVL, 3.788 B, son lo mayor)
-NIVEL    = $53C0            ; columnas de metatiles, 13 bytes cada una (182: hasta $5CFF)
-MTT_TL   = $5D00            ; tablas de metatiles, 256 entradas cada una
-MTT_TR   = $5E00
-MTT_BL   = $5F00
-MTT_BR   = $6000
-MTT_PAL  = $6100            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
-MTT_PROP = $6200            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
-ACT_LISTA = $6300           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
-                            ; 32 (97 B): hasta $637F
+; 2026-12-07 (fase PSRAM P3): los patrones de Yara y de su muerte viven en la
+; PSRAM; en la RAM sólo quedan sus tablas (YANI, MANI). Todo lo de CARGA a
+; ACT_LISTA sube $A00 y el código llega hasta $4EBF.
+CARGA    = $4EC0            ; búfer: Wm.CHR y luego el nivel (copiados del almacén)
+CARGA_MAX = $0F00           ; hasta $5DBF (W1S.CHR, 3.656 B, y W1L1.LVL, 3.788 B, son lo mayor)
+NIVEL    = $5DC0            ; columnas de metatiles, 13 bytes cada una (182: hasta $66FF)
+MTT_TL   = $6700            ; tablas de metatiles, 256 entradas cada una
+MTT_TR   = $6800
+MTT_BL   = $6900
+MTT_BR   = $6A00
+MTT_PAL  = $6B00            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
+MTT_PROP = $6C00            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
+ACT_LISTA = $6D00           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
+                            ; 32 (97 B): hasta $6D7F
 ; (2026-11-30: con los 4 frames de trepar, YARA.ANI no cabía; ANI baja a
 ; $6200 y la música sube hasta las variables. 2026-12-01: con agacharse,
 ; ANI baja a $6180 y la música, 32 bytes más arriba. 2026-12-05: el índice de
 ; patrón pasa a 9 bits (hasta 512 patrones) y la tabla de frames gana 1 B por
 ; frame: la música y las variables suben $100 (las variables sobraban: 421 B)
-ANI      = $6380            ; caché de animación de Yara (16 B por patrón) + frames
-MUS      = $75E0            ; MUSICA.SND, las canciones (tras YARA.ANI)
+YANI     = $6D80            ; las tablas de YARA.ANI (frames 11 B, pelo y 9.º bit:
+YANI_MAX = $0500            ; 13 B por frame); sus patrones, en la PSRAM
+MANI     = $7280            ; las tablas de MUERTE.ANI (M_TAB, registros,
+MANI_MAX = $0360            ; secuencias); sus patrones, en la PSRAM
+MUS      = $75E0            ; MUSICA.SND, las canciones
 MUS_MAX  = $0660
 ANI_FIN  = $7C40            ; (ahí empiezan las variables)
 P_SOLIDO = $01
@@ -166,6 +172,15 @@ P_JADE   = $10
 P_FRUTA  = $20
 P_ALTAR  = $40
 P_SALIDA = $80              ; hueco del pórtico: termina el nivel
+
+; --- PSRAM (4 MB, manual de vídeo §2.8; monitor v3.7) ---
+BK_WIN_LO = $C060           ; banco de la ventana $E000-$EFFF
+BK_WIN_HI = $C061
+PS_PTR0  = $C063            ; puntero del puerto (22 bits)
+PS_PTR1  = $C064
+PS_PTR2  = $C065
+PS_DATA  = $C066            ; byte del puntero, y el puntero + 1
+ALM_HI   = $01              ; el almacén (OBSIDIAN.DAT) en la PSRAM: $010000
 
 ; --- Colas de vídeo ---
 VQ_MAX  = 64                ; celdas por frame
