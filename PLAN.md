@@ -925,6 +925,30 @@ Nombres 8.3 en mayúsculas.
        caminando sola desde el borde izquierdo hasta la columna 3 y entonces
        el jugador toma el control (sigue a «bajó hacia el agua» del
        interludio). Sirve para los demás niveles.
+     - **Pasos 4 y 5 hechos (2026-12-07, sólo en el emulador; sin commit).**
+       `templo.py chr` escribe `W2.CHR` (tiles, HUD opaco, 128 tiles de cielo
+       en el banco 1), `W2S.CHR` (copia de `W1S.CHR` por ahora), `W2.SKY` (la
+       franja) y `W2.SOL` (196 recortes del medio sol). `carga_fondo`
+       (`carga.s`) los pone; `lineas` (`video.s`) escribe la tabla de scroll
+       X (nubes cam/8 + deriva, cielo cam/4, juego cam, ondas en las líneas
+       224-239) y `vid_sol` mueve el sol (sprites 30 y 31).
+       - **El sol no usa celdas PRIO** (taparían a Yara al saltar): se
+         recorta de antemano contra la montaña y se suben sus 2 patrones
+         cuando cambia el recorte.
+       - Cambios sobre el arte aprobado: el color 1 de f0-f2 pasa a `$123`
+         (el HUD opaco lo necesita) y las nubes van a cam/8 (era cam/6).
+       - La llegada caminando es sólo del 2-1; al morir antes del primer
+         altar reaparece en la columna 3.
+       - Medido (`REAL=1 TEMPLO=1 FANTASMA=1`, nivel entero): peor frame
+         ~38 %, ningún VBLANK tarde. Pruebas del mundo 1 afectadas, bien,
+         salvo el arranque de `probar_carga`: 6,9 s (límite 6 s), porque el
+         `.DAT` creció a 80 KB con el mundo 2.
+       - Al caer al agua Yara se hunde por detrás, como en el 1-4: el color
+         0 de los tiles de agua pasa al 3 de f3 (el mismo azul del mar, pero
+         tapa a los sprites con PRIO) y `rio` (`objetos.s`) corre también en
+         el mundo 2.
+       - Pendiente: jade, fruta y altar con el arte de la selva; puerta de salida provisional; enemigos y trampas
+         (el sol ocupa los sprites 30-31: ajustar `SLOT_FIN`); la placa.
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 

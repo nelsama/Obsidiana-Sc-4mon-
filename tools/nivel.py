@@ -281,6 +281,18 @@ def construye_w2(ruta, idx):
     return ancho, ini, m, enemigos
 
 
+def anim_w2():
+    """El agua del templo: los 16 tiles animados (seguidos) en dos grupos de
+    8, cada uno con sus 16 pasos."""
+    import json
+    a = json.load(open(TEMPLO))["anim"]
+    t0 = min(int(n) for n in a)
+    assert sorted(int(n) for n in a) == list(range(t0, t0 + 16)), sorted(a)
+    return [{"tile": g, "frames": 4,
+             "fases": [sum((a[str(g + j)][k] for j in range(8)), []) for k in range(16)]}
+            for g in (t0, t0 + 8)]
+
+
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
@@ -321,6 +333,7 @@ def main(argv):
         if ruta in w2:
             ancho, (ci, ri), m, enemigos = construye_w2(ruta, idx2)
             mts_n = tabla2
+            anim, version = anim_w2(), 3        # el agua (W2Ln.AN1 y .AN2)
         else:
             ancho, (ci, ri), m, enemigos = construye(ruta, idx_n)
             mts_n = mts

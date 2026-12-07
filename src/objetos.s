@@ -19,6 +19,7 @@
 .import niv_ver
 .import niv_mt, niv_pon, vq_put, snd_play, sal_inicia
 .importzp y_wx, y_wy, y_est, y_izq, y_vida, y_vidas, y_resp_c, y_resp_r, cam_mt, v_lo, v_hi
+.import mundo
 .importzp y_suelo, y_prio, y_hunde
 .export obj_init, obj_nivel, obj_frame
 .exportzp o_jade, o_sellos
@@ -60,9 +61,13 @@ P_DOOR  = P_SOLIDO | P_JADE | P_FRUTA
     sta o_rio
     lda #MT_TRONCO_I
     sta t_mt
+    lda mundo               ; mundo 2: el mar (Yara se hunde por detrás)
+    cmp #2
+    beq @agua
     lda niv_ver             ; 4: con río
     cmp #4
     bne @r
+@agua:
     inc o_rio
 @r: rts
 .endproc

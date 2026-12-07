@@ -17,10 +17,6 @@
 
 .include "../src/hardware.s"
 
-LS_CTRL   = $D819
-LS_LINE   = $D81A
-LS_LO     = $D81B
-LS_HI     = $D81C
 
 .zeropage
 cam:     .res 2

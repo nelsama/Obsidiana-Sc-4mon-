@@ -25,10 +25,10 @@
 .include "nivel.inc"
 .include "menu.inc"
 .include "muerte.inc"
-.import vid_gfx, vid_anim, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
+.import vid_w2, vid_gfx, vid_anim, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
 .importzp c_fila, c_col, c_pal, joy
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
-.export carga_anim_menu, carga_anim_nivel, carga_liana
+.export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -83,6 +83,7 @@ yara_ps:   .res 3           ; dirección en la PSRAM de los patrones de Yara
 muerte_ps: .res 3           ; y de los de su muerte (registros: p * 16 desde aquí)
 niv_ps:    .res 3           ; y del nivel en curso
 niv_ver:   .res 1           ; su versión
+sol_ps:    .res 3           ; mundo 2: los recortes del sol (W2.SOL)
 sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
                             ; jade (BCD), 0..., suma de los 31 primeros
 .code
@@ -470,6 +471,24 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     bcs @no
     jmp vid_anim
 @no:rts
+.endproc
+
+; Mundo 2: el cielo (W2.SKY) a la pantalla y dónde están los recortes del sol.
+.proc carga_fondo
+    lda #<n_sky
+    ldx #>n_sky
+    jsr abre
+    jsr vid_w2
+    lda #<n_sol
+    ldx #>n_sol
+    jsr abre
+    lda PS_PTR0
+    sta sol_ps
+    lda PS_PTR1
+    sta sol_ps+1
+    lda PS_PTR2
+    sta sol_ps+2
+    rts
 .endproc
 
 ; Los del nivel (WmLn.AN1 y .AN2: las llamas, el río), en los huecos 1 y 2.
@@ -941,6 +960,8 @@ pal_hoja: .byte 5, 6, 7
 n_cchr: .byte "CARGA.CHR", 0
 n_liana: .byte "LIANA.ANM", 0
 n_man:  .byte "MAPA.AN1", 0
+n_sky:  .byte "W2.SKY", 0
+n_sol:  .byte "W2.SOL", 0
 n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0

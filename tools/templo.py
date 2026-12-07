@@ -2,6 +2,9 @@
 
 Uso: python tools/templo.py vista CARPETA     hoja de tiles y pantalla de muestra
                                                (PNG y GIF con el parallax y el agua)
+     python tools/templo.py datos SALIDA.json  tiles y metatiles para nivel.py
+     python tools/templo.py chr JSON INC       output/sd/W2.CHR, W2S.CHR, W2.SKY
+                                               y W2.SOL, y las constantes (INC)
 
 Pantalla del templo (tercera versión, a partir de la propuesta aprobada del
 2026-12-06: atardecer detrás del juego):
@@ -63,7 +66,7 @@ def tramado(x, y, n):
     return b[(y & 3) * 4 + (x & 3)] < n
 
 
-def cielo():
+def cielo(mascara=None):
     """El fondo lejano, 512 x 96 en RGB444, todo a contraluz (213):
       - cielo en degradado tramado: violeta, naranja, el resplandor;
       - la montaña de la Serpiente (derecha), con la entrada del templo en su
@@ -88,6 +91,8 @@ def cielo():
     def pon(x, y, c):
         if 0 <= y < h:
             g[y][x % w] = c
+            if mascara is not None and y >= 72:     # tapa al sol
+                mascara.add((x % w, y))
     def luz(y):                                 # el color del filo con luz
         return 0x435 if y < 24 else 0xC75 if y < 40 else 0xFA7 if y < 56 else GLOW
     for cx, cy, ancho in ((40, 5, 40), (300, 3, 28), (440, 9, 34)):   # nubes
@@ -153,6 +158,8 @@ def cielo():
             if any(g[y][x] == 0x213 for y, x in celda):
                 for y, x in celda:
                     g[y][x] = 0x213
+                    if mascara is not None:
+                        mascara.add((x, y))
     # la entrada del templo en la falda, con dos fuegos, y las antorchas de
     # la columna de cautivas que suben por un camino en zigzag
     tx, ty = 372, 62
@@ -609,6 +616,11 @@ def lee_mapa(ruta):
 
 
 SUELO_AGUA = 11                                  # la superficie (fila del nivel)
+T_ANIM, N_TANIM = 192, 16                        # los tiles animados del agua
+HUD_TILES = [150, 151, 152, 153, 250, 251, 252, 253]   # (gfx/tiles.txt)
+T_SOL = 245                                      # patrones de sprite del sol (4: doble búfer)
+N_SOL = 196                                      # recortes del sol, cada 2 px
+OSCURO = 0x123                                   # fondo del HUD
 
 
 def metatiles2(k, mts):
@@ -630,7 +642,17 @@ def metatiles2(k, mts):
         "PUERTA_JAMBA": mts["FUSTE"][0],
         "PUERTA_HUECO": [hueco] * 4,
     })
+    for n in ANIMADOS:
+        d[n] = [opaco(t) for t in d[n]]
     return d
+
+
+def opaco(t):
+    """El color 0 de un tile de f3 pasa al 3, que es el mismo color del mar:
+    se ve igual, pero tapa a los sprites con PRIO (Yara al hundirse)."""
+    pat, pal = t
+    assert pal == 3
+    return (tuple(f.replace("0", "3") for f in pat), pal)
 
 
 # propiedades de cada metatile del mundo 2 (como en gfx/metatiles.txt)
@@ -705,13 +727,15 @@ def datos(salida):
     tiles de cada paso (16 pasos)."""
     import json
     _, mts, _, _ = catalogo()
-    libres = iter(list(range(128, 150)) + list(range(154, 164)) + list(range(178, 234)))
+    libres = iter(list(range(128, 150)) + list(range(154, 164)) + list(range(178, T_ANIM))
+                  + list(range(T_ANIM + N_TANIM, 234)))
+    de_anim = iter(range(T_ANIM, T_ANIM + N_TANIM))
     indice, tiles = {}, {}
     def tile(t, clave, animado=False):
         if not animado and all(f == "0" * 8 for f in t[0]):
             return 0                                # transparente: el tile 0
         if clave not in indice:
-            indice[clave] = next(libres)
+            indice[clave] = next(de_anim if animado else libres)
             tiles[indice[clave]] = list(t[0])
         return indice[clave]
     m0 = metatiles2(0, mts)
@@ -737,6 +761,80 @@ def datos(salida):
               open(salida, "w"), indent=0)
     print("%s: %d tiles del juego (%d animados), %d metatiles"
           % (salida, len(tiles), len(anim), len(meta)))
+
+
+def chr_mundo(ruta_json, ruta_inc):
+    """Los archivos del mundo 2 para el juego:
+    W2.CHR   los patrones del mundo 1 con los del templo en los huecos del
+             decorado, el HUD y la fuente con el fondo pintado (color 1), el
+             cielo en el banco 1 y las paletas.
+    W2S.CHR  los sprites (los del mundo 1).
+    W2.SKY   el cielo: 12 filas x 64 columnas de tile y otras tantas de
+             atributo (banco 1 y paletas 4-7).
+    W2.SOL   N_SOL recortes del medio sol contra la montaña (2 patrones de 16
+             B cada uno): el recorte k es para el sol en la columna del cielo
+             SOL_X + 2k."""
+    import json
+    d = json.load(open(ruta_json))
+    base = open("output/sd/W1.CHR", "rb").read()
+    pats, pal, i = {}, {}, 0
+    while base[i] != 255:
+        pats[base[i + 1]] = list(base[i + 2:i + 18])
+        i += 18
+    i += 1
+    while base[i] != 255:
+        pal[base[i]] = base[i + 1] | base[i + 2] << 8
+        i += 3
+    for n, filas in d["tiles"].items():
+        pats[int(n)] = gfx.planos(filas)
+    for n in HUD_TILES:                          # transparente -> color 1
+        p0, p1 = pats[n][:8], pats[n][8:]
+        pats[n] = [a | (~(a | b) & 255) for a, b in zip(p0, p1)] + p1
+    for k in range(32, 96):                      # la fuente: trazo 3, fondo 1
+        pats[k] = gfx.planos(["".join("3" if c == "3" else "1" for c in f)
+                              for f in menu.letra(chr(k))])
+    cielo_t, mapa_t, mapa_a = [], bytearray(), bytearray()
+    for fila in cielo_tiles():
+        for pat, p in fila:
+            if pat not in cielo_t:
+                cielo_t.append(pat)
+            mapa_t.append(cielo_t.index(pat))
+            mapa_a.append(0x08 | p)
+    assert len(cielo_t) <= 256, len(cielo_t)
+    for p in range(4):                           # f0-f3 del templo
+        for k, c in enumerate(PAL[p]):
+            pal[p * 4 + 1 + k] = c
+    for p in (0, 1, 2):                          # (color 1: el fondo del HUD)
+        pal[p * 4 + 1] = OSCURO
+    pal[15] = FONDO
+    for p in range(4, 8):
+        for k, c in enumerate(PAL[p]):
+            pal[32 + (p - 4) * 4 + 1 + k] = c
+    for k, c in enumerate(SOL_PAL):              # s6
+        pal[57 + k] = c
+    out = b"".join(bytes([0, n] + pats[n]) for n in sorted(pats))
+    out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(cielo_t))
+    out += bytes([255])
+    out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
+    open("output/sd/W2.CHR", "wb").write(out)
+    open("output/sd/W2S.CHR", "wb").write(open("output/sd/W1S.CHR", "rb").read())
+    open("output/sd/W2.SKY", "wb").write(bytes(mapa_t + mapa_a))
+    masc = set()
+    cielo(masc)
+    disco, recortes = sol(), bytearray()
+    for k in range(N_SOL):
+        x0 = SOL_X + 2 * k
+        g = [[disco[y][x] if not ((x0 + 2 * x) % P_LEJOS, 73 + 2 * y) in masc else 0
+              for x in range(16)] for y in range(8)]
+        for mitad in (0, 8):
+            recortes += bytes(gfx.planos(["".join(str(v) for v in f[mitad:mitad + 8]) for f in g]))
+    open("output/sd/W2.SOL", "wb").write(bytes(recortes))
+    m = d["metatiles"]["HONDA"][0]
+    with open(ruta_inc, "w") as f:
+        f.write("; Generado por tools/templo.py chr\n"
+                "T_HONDA0 = %d\nT_HONDA1 = %d\nSOL_X = %d\nT_SOL = %d\nN_SOL = %d\n"
+                % (m[0], m[1], SOL_X, T_SOL, N_SOL))
+    print("W2.CHR: %d B (%d tiles de cielo), W2.SOL: %d B" % (len(out), len(cielo_t), len(recortes)))
 
 
 def mapa(ruta, salida):
@@ -784,6 +882,8 @@ def mapa(ruta, salida):
 if __name__ == "__main__":
     if sys.argv[1] == "vista":
         vista(sys.argv[2])
+    elif sys.argv[1] == "chr":
+        chr_mundo(sys.argv[2], sys.argv[3])
     elif sys.argv[1] == "datos":           # python tools/templo.py datos build/templo.json
         datos(sys.argv[2])
     elif sys.argv[1] == "mapa":            # python tools/templo.py mapa niveles/w2l1.txt X.png

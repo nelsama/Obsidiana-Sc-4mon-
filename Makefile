@@ -126,6 +126,10 @@ output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
 $(G)/templo.json: tools/templo.py
 	python tools/templo.py datos $@
 
+# Los archivos del mundo 2: W2.CHR, W2S.CHR, W2.SKY y W2.SOL.
+$(G)/templo.inc output/sd/W2.CHR: tools/templo.py $(G)/templo.json $(G)/gfx.inc
+	python tools/templo.py chr $(G)/templo.json $(G)/templo.inc
+
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) niveles/prueba.txt niveles/puertas.txt
 $(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json tools/nivel.py tools/tiles_anim.py tools/templo.py
 	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
@@ -154,7 +158,7 @@ $(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memor
 
 $(B)/player.o $(B)/carga.o: $(G)/muerte.inc
 
-$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc
+$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc $(G)/templo.inc
 	@mkdir -p $(B) $(O)
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 

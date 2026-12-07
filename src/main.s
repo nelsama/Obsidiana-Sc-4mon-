@@ -2,21 +2,22 @@
 ; Las variantes de prueba (NIVEL_FIJO) van directas a su nivel.
 .include "hardware.s"
 .include "gfx.inc"
-.import vid_fade_ini, vid_fade, vid_negro
+.import vid_fade_ini, vid_fade, vid_negro, vid_sol
 .import vid_init, vid_frame, vid_flush, spr_prepara, vid_celda
 .import input_init, input_read
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
-.import carga_yara, carga_juego, carga_liana, carga_anim_nivel, titulo, mapa, historia, sav_guarda, sav, mundo
+.import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
 .import niv_carga, cam_init, cam_sigue
 .importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
-.importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1
+.importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1, y_resp_c
 .exportzp us_cpu_max, us_vbl_max, frames, no_cuenta
 .zeropage
+llegando:  .res 1           ; 1 = Yara llega caminando (2-1)
 frames:     .res 2
 us_ini:     .res 2          ; µs al empezar el VBLANK
 us_cpu:     .res 2          ; µs usados en el último frame (VBLANK + lógica)
@@ -143,6 +144,11 @@ con_ram:
     bne @sin_liana
     jsr carga_liana
 @sin_liana:
+    lda mundo
+    cmp #2
+    bne @sin_fondo
+    jsr carga_fondo         ; el templo: cielo, tabla de scroll y sol
+@sin_fondo:
     jsr carga_anim_nivel    ; las llamas del 1-1, el agua del río... si tiene
     lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
     ldx mundo               ; (el mundo 2, de momento, la del camino)
@@ -171,6 +177,17 @@ con_ram:
     ldx y_wx+1
     jsr cam_init
     jsr jug_dibuja
+    jsr vid_sol
+    ldx #0                  ; la llegada al templo (2-1): Yara entra caminando
+    lda mundo
+    cmp #2
+    bne @llega
+    lda niv_num
+    cmp #1
+    bne @llega
+    inx
+@llega:
+    stx llegando
     jsr spr_prepara
     lda #0                  ; el nivel sale del negro
     ldx #2
@@ -209,6 +226,23 @@ bucle:
     sta SYSFLAGS
     jmp (RESET_VEC)
 @sigue:
+    lda llegando            ; entra sola hasta la columna 3
+    beq @manda
+    lda #J_RIGHT
+    sta joy
+    lda #0
+    sta joy_new
+    lda y_wx+1
+    bne @fin_llega
+    lda y_wx
+    cmp #3*16
+    bcc @manda
+@fin_llega:
+    lda #3                  ; al morir reaparece ahí, no en el borde
+    sta y_resp_c
+    lda #0
+    sta llegando
+@manda:
     lda n_fin               ; fin del nivel en curso: todo quieto
     bne @fin_nivel
     jsr jug_frame
@@ -241,6 +275,7 @@ bucle:
     jsr cam_sigue
     jsr jug_dibuja
     jsr act_dibuja
+    jsr vid_sol             ; (mundo 2)
     jsr hud_frame
     jsr spr_prepara
 .ifdef DEPURA

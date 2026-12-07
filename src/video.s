@@ -3,8 +3,11 @@
 ; del VBLANK: ahí sólo se copia, no se decide nada.
 .include "hardware.s"
 .include "gfx.inc"
+.include "templo.inc"
 .import col_t, col_p, snd_frame
-.export vid_gfx, vid_anim
+.export vid_gfx, vid_anim, vid_w2, vid_sol
+.import sol_ps
+.importzp cam_x
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat, vid_spat_ps
 .export x5, spr_so, spr_x8, vid_colores
@@ -26,6 +29,7 @@ vq_n:    .res 1             ; celdas pendientes (máx. VQ_MAX)
 pq_n:    .res 1             ; colores pendientes
 t0:      .res 1
 vp:      .res 2             ; origen de vid_spat
+v_n:     .res 1             ; (franja)
 .bss
 ; Los sprites se escriben directo en la OAM sombra (OAM_X...). Auxiliares:
 spr_so: .res 1             ; desplazamiento (5 x sprite) del que se escribe
@@ -49,6 +53,16 @@ s_b0:   .res N_ANIM         ; su archivo en la PSRAM (22 bits)
 s_b1:   .res N_ANIM
 s_b2:   .res N_ANIM
 spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
+vc_lo:  .res 1              ; vid_col: dirección de la fila donde empieza y su
+vc_hi:  .res 1              ; índice en col_t (mundo 1: fila 3; mundo 2: la 15)
+vc_x:   .res 1
+v_w2:   .res 1              ; 1 = mundo 2 en pantalla (cielo, tabla y sol)
+v_t:    .res 1              ; frames (nubes y onda del agua)
+v_nub:  .res 2              ; deriva de las nubes
+v_ucam: .res 2              ; cámara con que se escribió la tabla
+v_q:    .res 2              ; cámara / 4
+sol_k:  .res 1              ; recorte del sol que está en la VRAM
+sol_b:  .res 1              ; y su búfer (0 / 2)
 .code
 ; Escribe A en la celda v_lo/v_hi ahora mismo (arranque, no en el frame).
 .proc vid_celda
@@ -95,6 +109,13 @@ spat_buf: .res 16           ; vid_spat_ps: el patrón leído de la PSRAM
 .endproc
 
 .proc vid_init
+    lda #0
+    sta v_w2
+    sta LS_CTRL             ; sin tabla de scroll por línea
+    sta vc_hi
+    sta vc_x
+    lda #(F_JUEGO*64) & $FF
+    sta vc_lo
     lda #0                  ; sin tiles animados hasta vid_anim
     sta s_on
     sta s_on+1
@@ -319,25 +340,34 @@ x5: .repeat NSPR, i
 @fin:
     lda #0
     sta vq_n
-    ldx #0                  ; tiles animados: como mucho una copia por
-@an:                        ; VBLANK (los demás esperan al siguiente)
-    lda s_on,x
+    ldx #N_ANIM-1           ; tiles animados: todos cuentan sus frames, pero
+@an:                        ; como mucho se copia uno por VBLANK (los demás,
+    lda s_t,x               ; en el siguiente)
     beq @sig
     dec s_t,x
-    bne @sig
+@sig:
+    dex
+    bpl @an
+    ldx #0
+@co:lda s_on,x
+    beq @no
+    lda s_t,x
+    bne @no
     jsr anima_x
     jmp @tarde
-@sig:
-    inx
+@no:inx
     cpx #N_ANIM
-    bne @an
+    bne @co
 @tarde:
     jsr fade_tick
     bit VID_STATUS
     bmi @ok
     inc tarde
 @ok:
-    rts
+    lda v_w2                ; mundo 2: la tabla, por delante del haz (no
+    beq @r                  ; cuenta para «tarde»: puede acabar tras el VBLANK)
+    jmp lineas
+@r: rts
 .endproc
 
 ; Fundido (VID_FADE, $D825): el hardware lo aplica en el VBLANK siguiente. Un
@@ -408,6 +438,302 @@ x5: .repeat NSPR, i
 @pon:
     lda fd_act
     sta VID_FADE
+    rts
+.endproc
+
+; ------------------------------------------------------------- mundo 2 -----
+; Al entrar en un nivel del templo (a oscuras, tras W2.CHR, con el puerto en
+; W2.SKY): el cielo en las filas 3-14, el agua de la fila 29, el HUD opaco, el
+; nivel desde la fila 15 (las filas 0-5 del nivel son aire) y la tabla de
+; scroll por línea. vid_init lo deshace todo.
+.proc vid_w2
+    lda #0                  ; los tiles del cielo...
+    jsr area_cielo
+    lda #AREA_ATTR          ; ...y sus atributos
+    jsr area_cielo
+    ldx #63                 ; fila 29: agua honda
+@a: txa
+    clc
+    adc #(29*64) & $FF
+    sta v_lo
+    lda #(29*64) >> 8
+    sta v_hi
+    txa
+    lsr
+    lda #T_HONDA0
+    bcc @t
+    lda #T_HONDA1
+@t: jsr vid_celda
+    lda v_hi
+    ora #AREA_ATTR
+    sta v_hi
+    lda #3
+    jsr vid_celda
+    dex
+    bpl @a
+    ldx #0                  ; HUD (filas 0-2): espacios con fondo (opacos)
+@h: stx v_lo
+    lda #0
+    sta v_hi
+    lda #' '
+    jsr vid_celda
+    lda #AREA_ATTR
+    sta v_hi
+    lda #PAL_TEXTO
+    jsr vid_celda
+    inx
+    cpx #3*64
+    bne @h
+    lda #(15*64) & $FF      ; el nivel, desde la fila 15 (col_t desde la 12)
+    sta vc_lo
+    lda #(15*64) >> 8
+    sta vc_hi
+    lda #12
+    sta vc_x
+    lda #0
+    sta LS_LINE
+    ldx #240
+@l: sta LS_LO
+    sta LS_HI
+    dex
+    bne @l
+    sta v_t
+    sta v_nub
+    sta v_nub+1
+    sta sol_b
+    lda #$FF
+    sta v_ucam+1
+    sta sol_k
+    lda #1
+    sta LS_CTRL
+    sta v_w2
+    rts
+.endproc
+
+; 768 bytes del puerto a las filas 3-14 del área A.
+.proc area_cielo
+    sta v_hi
+    lda #(3*64) & $FF
+    sta v_lo
+    ldx #3
+    ldy #0
+@c: lda PS_DATA
+    jsr vid_celda
+    inc v_lo
+    bne @s
+    inc v_hi
+@s: iny
+    bne @c
+    dex
+    bne @c
+    rts
+.endproc
+
+; La tabla X (el HUD, líneas 0-23, a 0): 24-39 las nubes (cam/8 y deriva),
+; 40-119 el cielo (cam/4), 120-223 el juego (cam) y 224-239 el agua, que
+; tiembla (cam + onda). Las franjas sólo se reescriben si algo se mueve.
+.proc lineas
+    inc v_t
+    lda v_t
+    and #7
+    bne @c
+    inc v_nub
+    bne @todo
+    inc v_nub+1
+    jmp @todo
+@c: lda cam_x
+    cmp v_ucam
+    bne @todo
+    lda cam_x+1
+    cmp v_ucam+1
+    beq @agua
+@todo:
+    lda cam_x
+    sta v_ucam
+    lda cam_x+1
+    sta v_ucam+1
+    lsr
+    sta v_q+1
+    lda cam_x
+    ror
+    lsr v_q+1
+    ror
+    sta v_q                 ; cam / 4
+    lda #24
+    sta LS_LINE
+    lda v_q+1
+    lsr
+    tay
+    lda v_q
+    ror                     ; cam / 8 + deriva
+    clc
+    adc v_nub
+    tax
+    tya
+    adc v_nub+1
+    and #$07
+    tay
+    lda #16/8
+    jsr franja
+    ldx v_q
+    ldy v_q+1
+    lda #80/8
+    jsr franja
+    ldx cam_x
+    lda cam_x+1
+    and #$07
+    tay
+    lda #104/8
+    jsr franja
+@agua:
+    lda #224
+    sta LS_LINE
+    lda v_t
+    lsr
+    lsr
+    and #31
+    tax
+    ldy #16
+@w: lda cam_x
+    clc
+    adc onda,x
+    sta t0
+    lda onda,x
+    and #$80                ; signo
+    beq @p
+    lda #$FF
+@p: adc cam_x+1
+    bpl @v
+    lda #0                  ; (en el borde izquierdo no se pasa de 0)
+    sta t0
+@v: and #$07
+    pha
+    lda t0
+    sta LS_LO
+    pla
+    sta LS_HI
+    inx
+    txa
+    and #31
+    tax
+    dey
+    bne @w
+    rts
+.endproc
+
+; A x 8 líneas con X = bajo, Y = alto.
+.proc franja
+    sta v_n
+@l: .repeat 8
+    stx LS_LO
+    sty LS_HI
+    .endrepeat
+    dec v_n
+    bne @l
+    rts
+.endproc
+
+.rodata
+onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254,254,254,255,255,255,0
+.code
+
+; El medio sol que se pone (sólo en el mundo 2): sprites 30 y 31 al doble, a
+; cam/16. Va recortado contra la montaña (que va a cam/4): el recorte k es el
+; de la columna del cielo SOL_X + 2k, así que x = SOL_X + 2k - cam/4. Al
+; cambiar de recorte, sus 2 patrones van al búfer que no se ve.
+.proc vid_sol
+    lda v_w2
+    bne @si
+    rts
+@si:lda cam_x+1             ; t1:t0 = cam / 4
+    lsr
+    sta t0
+    lda cam_x
+    ror
+    lsr t0
+    ror
+    sta vp
+    lda t0
+    sta vp+1                ; vp = cam / 4
+    lsr
+    sta t0
+    lda vp
+    ror
+    lsr t0
+    ror                     ; A = cam / 16 (bajo)
+    sta v_n
+    lda vp
+    sec
+    sbc v_n
+    sta v_n
+    lda vp+1
+    sbc t0                  ; (cam/4 - cam/16) / 2 = recorte
+    lsr
+    lda v_n
+    ror
+    cmp #N_SOL
+    bcc @k
+    lda #N_SOL-1
+@k: pha
+    asl
+    clc
+    adc #SOL_X
+    sec
+    sbc vp                  ; x en pantalla (48-178)
+    sta OAM_X + 30 * 5
+    clc
+    adc #16
+    sta OAM_X + 31 * 5
+    pla
+    cmp sol_k
+    beq @oam
+    sta sol_k
+    sta t0                  ; PSRAM: sol_ps + k * 32
+    lda #0
+    asl t0
+    rol
+    asl t0
+    rol
+    asl t0
+    rol
+    asl t0
+    rol
+    asl t0
+    rol
+    tax
+    lda t0
+    clc
+    adc sol_ps
+    sta PS_PTR0
+    txa
+    adc sol_ps+1
+    sta PS_PTR1
+    lda sol_ps+2
+    adc #0
+    sta PS_PTR2
+    lda sol_b
+    eor #2
+    sta sol_b
+    clc
+    adc #T_SOL
+    jsr vid_spat_ps
+    lda sol_b
+    clc
+    adc #T_SOL+1
+    jsr vid_spat_ps
+@oam:
+    lda sol_b
+    clc
+    adc #T_SOL
+    sta OAM_T + 30 * 5
+    adc #1
+    sta OAM_T + 31 * 5
+    lda #3*8 + 72           ; su borde de abajo, en el horizonte
+    sta OAM_Y + 30 * 5
+    sta OAM_Y + 31 * 5
+    lda #$1A                ; paleta s6, al doble
+    sta OAM_F + 30 * 5
+    sta OAM_F + 31 * 5
     rts
 .endproc
 
@@ -563,11 +889,11 @@ x5: .repeat NSPR, i
 ; Sin cola: sólo para columnas que no se ven (anillo del scroll) o antes de
 ; mostrar la pantalla. ~26 x 2 escrituras.
 .proc vid_col
-    ora #F_JUEGO*64 & $FF   ; fila 3 = 192 + columna
+    ora vc_lo               ; fila 3 (o 15) + columna
     sta v_lo
-    lda #(F_JUEGO*64) >> 8
+    lda vc_hi
     sta v_hi
-    ldx #0
+    ldx vc_x
 @f: lda v_lo
     sta VID_ADDR_LO
     lda v_hi
