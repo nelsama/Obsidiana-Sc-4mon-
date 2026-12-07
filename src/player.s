@@ -23,6 +23,7 @@
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
 .exportzp y_prio, y_hunde
+.export y_agacha
 
 ; --- Estados ---
 E_NORMAL = 0                ; de pie, corriendo, saltando o cayendo

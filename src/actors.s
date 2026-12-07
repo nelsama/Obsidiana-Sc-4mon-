@@ -17,7 +17,12 @@
 .import prop, punta, jug_dano, snd_play, sal_inicia, vid_fade
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
+.import w2_init, w2_piensa, w2_dibuja, mundo, y_agacha
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
+; para el módulo del mundo 2 (mundo2.s)
+.export mide, mira, mueve_x, px_act, sl_fin
+.export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_vx, a_t, a_ori, a_izq, a_dist, a_anim
+.exportzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl
 .exportzp act_n
 
 MAX_ACT = 8
@@ -29,6 +34,7 @@ T_HUMO    = 5
 T_JEFE    = 6               ; el Cazador (jefe del mundo 1)
 T_CHISPA  = 7               ; efecto de golpe (a_est: 0 herida, 1 bloqueo)
 T_CHISPA_DUR = 9            ; frames: 3 dibujos de 3 frames
+; (los del mundo 2, desde T_W2, en hardware.s)
 ; estados
 A_PATRULLA = 0
 A_PERSIGUE = 1
@@ -84,6 +90,7 @@ a_suelo: .res MAX_ACT       ; Y del suelo (perros)
 a_ori:  .res MAX_ACT        ; índice en la lista ($FF = no viene de la lista)
 a_anim: .res MAX_ACT
 a_dist: .res MAX_ACT        ; recorrido de la flecha
+sl_fin: .res 1              ; primer sprite que no es de los enemigos
 l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 muerto
 .code
 
@@ -96,6 +103,14 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
 ; siguen muertos). Vacía las casillas.
 .proc act_reinicia
     sta k0
+    ldy #SLOT_FIN           ; en el templo, los sprites 30 y 31 son el sol
+    lda mundo
+    cmp #2
+    bne @sl
+    ldy #30
+@sl:sty sl_fin
+    jsr w2_init
+    lda k0
     tay                     ; nivel nuevo o fin de partida: el jefe, entero
     beq @k
     lda #0
@@ -155,6 +170,10 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
 
 .proc piensa
     lda a_tipo,x
+    cmp #T_W2
+    bcc @w1
+    jmp w2_piensa
+@w1:
     cmp #T_ARQUERO          ; soldado o perro cayendo
     bcs @tipos
     lda a_est,x
@@ -247,6 +266,19 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
 .proc nuevo
     stx k0
     sty k1
+    lda ACT_LISTA,y         ; de la escolta del templo, de uno en uno (hay un
+    cmp #T_ARQUERO2         ; búfer de patrones y sprites para uno)
+    bne @uno
+    ldx #MAX_ACT-1
+@otro:
+    cmp a_tipo,x
+    beq @ya
+    dex
+    bpl @otro
+    bmi @uno
+@ya:ldx k0
+    rts
+@uno:
     ldx #MAX_ACT-1
 @l: lda a_tipo,x
     beq @si
@@ -1136,6 +1168,8 @@ j_fin:
     lda a_tipo,x
     cmp #T_FLECHA
     beq @toca
+    cmp #T_FLECHA2
+    bcs @toca
     jsr golpe_yara
 @vivo:
     ldx i
@@ -1147,12 +1181,22 @@ j_fin:
     jsr solapa_yara
     bcc @fin
     ldx i
+    lda a_tipo,x            ; la flecha recta del templo va alta: agachada
+    cmp #T_FLECHA2          ; del todo (el cuerpo baja 8 px) le pasa por encima
+    bne @da
+    lda y_agacha
+    cmp #4                  ; AG_ABAJO (player.s)
+    bcs @fin
+@da:
     lda yizq                ; 1: Yara a la izquierda, el golpe viene de la derecha
     jsr jug_dano
     ldx i
     lda a_tipo,x            ; la flecha se rompe al dar
     cmp #T_FLECHA
-    bne @fin
+    beq @rompe
+    cmp #T_FLECHA2
+    bcc @fin
+@rompe:
     lda #0
     sta a_tipo,x
 @fin:
@@ -1514,7 +1558,7 @@ j_fin:
     bne @b
     ldx sl                  ; apaga los que sobran
 @off:
-    cpx #SLOT_FIN
+    cpx sl_fin
     bcs @fin
     ldy x5,x
     lda #SPR_OFF
@@ -1625,6 +1669,11 @@ j_fin:
 .endproc
 
 .proc dibuja_uno
+    lda a_tipo,x
+    cmp #T_W2
+    bcc @w1
+    jmp w2_dibuja
+@w1:
     lda a_est,x             ; herido: parpadea
     cmp #A_HERIDO
     bne @v
@@ -1729,7 +1778,7 @@ j_fin:
     cmp #$FF
     beq @salta              ; tile vacío
     ldx sl
-    cpx #SLOT_FIN
+    cpx sl_fin
     bcs @fin                ; sin sprites libres
     ldy x5,x
     sty spr_so
@@ -1821,7 +1870,7 @@ j_fin:
     and #15
     tay
     ldx sl
-    cpx #SLOT_FIN
+    cpx sl_fin
     bcs @fin                ; sin sprites libres
     lda x5,x
     sta spr_so
@@ -1877,11 +1926,11 @@ chispa_tab: .byte EF_GOLPE1, EF_GOLPE2, EF_GOLPE3, EF_BLOQUEO1, EF_BLOQUEO2, EF_
 soldado_tab: .byte EF_SOLDADO1, EF_SOLDADO2, EF_SOLDADO3, EF_SOLDADO4, EF_SOLDADO5, EF_SOLDADO6
 perro_tab:   .byte EF_PERRO1, EF_PERRO2, EF_PERRO3, EF_PERRO4
 ; por tipo (0 nada, soldado, perro, arquero, flecha, humo, jefe)
-vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE    ; (la chispa no viene de la lista)
-caja_x:    .byte 0, 3, 1, 3, 0, 0, 5
-caja_w:    .byte 0, 9, 14, 9, 7, 0, 14
-caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2
-caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31
+vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1    ; (la chispa no viene de la lista)
+caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0
+caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7
+caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27
+caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29
 ; frame del jefe por estado (0-10); andando alterna con CAZ_CAMINA
 fase_estrella: .byte 0, 5, 11  ; (las 3 repartidas en la vuelta)
     ESTRELLAS_VUELTA

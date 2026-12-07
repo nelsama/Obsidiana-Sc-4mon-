@@ -768,7 +768,6 @@ def chr_mundo(ruta_json, ruta_inc):
     W2.CHR   los patrones del mundo 1 con los del templo en los huecos del
              decorado, el HUD y la fuente con el fondo pintado (color 1), el
              cielo en el banco 1 y las paletas.
-    W2S.CHR  los sprites (los del mundo 1).
     W2.SKY   el cielo: 12 filas x 64 columnas de tile y otras tantas de
              atributo (banco 1 y paletas 4-7).
     W2.SOL   N_SOL recortes del medio sol contra la montaña (2 patrones de 16
@@ -812,12 +811,15 @@ def chr_mundo(ruta_json, ruta_inc):
             pal[32 + (p - 4) * 4 + 1 + k] = c
     for k, c in enumerate(SOL_PAL):              # s6
         pal[57 + k] = c
+    import carcelero                             # la escolta: s1, s2, s4 y s7
+    for base, m in ((21, "b"), (25, "l"), (49, "r"), (61, "i")):
+        for k, c in enumerate(carcelero.PALS[m]):
+            pal[base + k] = c
     out = b"".join(bytes([0, n] + pats[n]) for n in sorted(pats))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(cielo_t))
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
     open("output/sd/W2.CHR", "wb").write(out)
-    open("output/sd/W2S.CHR", "wb").write(open("output/sd/W1S.CHR", "rb").read())
     open("output/sd/W2.SKY", "wb").write(bytes(mapa_t + mapa_a))
     masc = set()
     cielo(masc)

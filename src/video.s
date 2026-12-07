@@ -10,7 +10,7 @@
 .importzp cam_x
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat, vid_spat_ps
-.export x5, spr_so, spr_x8, vid_colores
+.export x5, spr_so, spr_x8, vid_colores, vid_spat_i
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
 .zeropage
 ptr:     .res 2
@@ -981,4 +981,37 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
     sta vp+1
     pla
     jmp vid_spat            ; (fila a fila, cada plano 0 con su plano 1)
+.endproc
+
+; El patrón de sprite A con los 16 bytes del puerto ya entrelazados (fila 0:
+; plano 0 y plano 1; fila 1: ...): sin búfer, menos de la mitad que
+; vid_spat_ps. Para los enemigos del mundo 2 (W2.ENE). Destruye X e Y.
+.proc vid_spat_i
+    tax
+    asl
+    asl
+    asl
+    sta v_lo
+    txa
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    ora #AREA_SPAT0
+    tax                     ; X = parte alta del plano 0
+    ora #$20
+    tay                     ; Y = la del plano 1
+.repeat 8, f
+    lda v_lo
+    ora #f
+    sta VID_ADDR_LO
+    stx VID_ADDR_HI
+    lda PS_DATA
+    sta VID_DATA
+    sty VID_ADDR_HI
+    lda PS_DATA
+    sta VID_DATA
+.endrepeat
+    rts
 .endproc

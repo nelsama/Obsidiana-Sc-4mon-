@@ -41,7 +41,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -126,7 +126,14 @@ output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
 $(G)/templo.json: tools/templo.py
 	python tools/templo.py datos $@
 
-# Los archivos del mundo 2: W2.CHR, W2S.CHR, W2.SKY y W2.SOL.
+# Los enemigos del mundo 2: W2.ENE (cuadros), W2S.CHR (sprites) y w2ene.inc.
+$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/carcelero.py tools/muerte.py $(G)/gfx.inc
+	@mkdir -p $(G) output/sd
+	python tools/w2ene.py output/sd/W2.ENE output/sd/W2S.CHR $(G)/w2ene.inc
+
+$(B)/mundo2.o: $(G)/w2ene.inc
+
+# Los archivos del mundo 2: W2.CHR, W2.SKY y W2.SOL.
 $(G)/templo.inc output/sd/W2.CHR: tools/templo.py $(G)/templo.json $(G)/gfx.inc
 	python tools/templo.py chr $(G)/templo.json $(G)/templo.inc
 
@@ -167,7 +174,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 output/sd/CARGA.CHR: tools/pantalla_carga.py
 	python tools/pantalla_carga.py chr $@
 
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

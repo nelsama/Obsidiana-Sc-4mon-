@@ -925,7 +925,7 @@ Nombres 8.3 en mayúsculas.
        caminando sola desde el borde izquierdo hasta la columna 3 y entonces
        el jugador toma el control (sigue a «bajó hacia el agua» del
        interludio). Sirve para los demás niveles.
-     - **Pasos 4 y 5 hechos (2026-12-07, sólo en el emulador; sin commit).**
+     - **Pasos 4 y 5 hechos (2026-12-07, sólo en el emulador).**
        `templo.py chr` escribe `W2.CHR` (tiles, HUD opaco, 128 tiles de cielo
        en el banco 1), `W2S.CHR` (copia de `W1S.CHR` por ahora), `W2.SKY` (la
        franja) y `W2.SOL` (196 recortes del medio sol). `carga_fondo`
@@ -949,6 +949,28 @@ Nombres 8.3 en mayúsculas.
          el mundo 2.
        - Pendiente: jade, fruta y altar con el arte de la selva; puerta de salida provisional; enemigos y trampas
          (el sol ocupa los sprites 30-31: ajustar `SLOT_FIN`); la placa.
+     - **Enemigos del mundo 2 (plan aprobado el 2026-12-07).** Quedan 17
+       sprites para ellos: en pantalla, uno de la escolta o dos bestias. Pasos:
+       1 motor (módulo del mundo 2 en `$E000` y patrones desde la PSRAM) con
+       el arquero; 2 portador de antorcha; 3 carcelero; 4 piraña, murciélago
+       y culebra; 5 mapa del 2-1 (arquero, portador, piraña y murciélago),
+       equilibrio y pruebas. Trampas y la Serpiente de piedra, después.
+       - **Paso 1 hecho (2026-12-07, en el emulador).**
+         `src/mundo2.s` va en el segmento `OVL2`: viaja dentro del `.BIN` y
+         `carga_fondo` lo copia al banco 8 de la ventana (`$E000`); así no hay
+         archivo aparte que deba coincidir con cada compilación. 958 B de
+         4 KB. `tools/w2ene.py` escribe `W2.ENE` (cuadros; patrones
+         entrelazados para `vid_spat_i`) y `W2S.CHR` (flechas en 36-38).
+         Búferes de la escolta: patrones 18-35 y 87-104. Paletas s1, s2, s4 y
+         s7. En pantalla, un solo arquero: el siguiente no aparece mientras
+         haya otro activo (separarlos 28 columnas o más).
+       - Arquero (2 de vida; cols 38 y 123 del 2-1): tira recto si Yara está
+         a su altura (agachada del todo, la flecha le pasa por encima) y en
+         diagonal de 45 grados si está más baja y a la distancia justa.
+       - Medido: peor frame 44 %, ningún VBLANK tarde. `probar_enemigos`,
+         `probar_yara`, `probar_objetos`, `probar_niveles` y `probar_jefe`
+         (falló una vez por su bot), bien; `probar_carga`, el arranque en
+         7,2 s (límite 6 s).
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 

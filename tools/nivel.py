@@ -74,6 +74,7 @@ OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
 PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
+ENEMIGOS_W2 = {"a": 8}                  # arquero de las cornisas (mundo2.s)
 
 
 def simbolos(ruta):
@@ -263,8 +264,9 @@ def construye_w2(ruta, idx):
             if ch == "P":
                 ini = (c, r)
                 continue
-            if ch in ENEMIGOS:
-                enemigos.append((ENEMIGOS[ch], c, r))
+            if ch in ENEMIGOS_W2:
+                enemigos.append((ENEMIGOS_W2[ch], c, r))
+                g[r][c] = "."               # (para los vecinos es aire)
                 continue
             if ch in OBJETOS:
                 m[r][c] = idx[OBJETOS[ch]]

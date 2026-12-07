@@ -178,6 +178,12 @@ P_ALTAR  = $40
 P_SALIDA = $80              ; hueco del pórtico: termina el nivel
 
 ; --- PSRAM (4 MB, manual de vídeo §2.8; monitor v3.7) ---
+; Enemigos del mundo 2 (mundo2.s, en la ventana).
+T_W2       = 8              ; desde aquí, los atiende el módulo
+T_ARQUERO2 = 8
+T_FLECHA2  = 9
+T_FLECHA2D = 10
+BANCO_OVL  = 8              ; banco de la ventana para el módulo ($008000)
 BK_WIN_LO = $C060           ; banco de la ventana $E000-$EFFF
 BK_WIN_HI = $C061
 PS_PTR0  = $C063            ; puntero del puerto (22 bits)
