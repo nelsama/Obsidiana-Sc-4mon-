@@ -116,9 +116,9 @@ con_ram:
     sta y_vidas
     lda sav+5
     sta o_jade
-    lda progreso            ; el mundo 1 superado: al templo (sin mapa aún); con el
-    cmp #N_NIV_W1+1         ; 2-1 superado, directa al santuario
-    bcs @santuario
+    lda progreso            ; el mundo 1 superado: al templo (sin mapa aún); con
+    cmp #N_NIV_W1+1         ; el 2-n superado, al siguiente
+    bcs @sigue_w2
     cmp #N_NIV_W1
     bcs @templo
     jmp @mapa
@@ -147,19 +147,35 @@ con_ram:
     sta mundo
     lda #1
     sta niv_num
-    jsr jugar               ; el 2-1
-    bcc @titulo             ; (fin de partida: al título)
-    lda #N_NIV_W1+1         ; (progreso: 6 = 2-1 superado, 7 = 2-5 superado)
-    jsr gana
-@santuario:
+    bne @w2                 ; (siempre)
+@sigue_w2:                  ; progreso = N_NIV_W1 + n: el 2-n está superado
     lda #2
     sta mundo
-    lda #5                  ; el santuario de la Serpiente de piedra
-    sta niv_num             ; (de momento, tras el 2-1: aún no hay mapa del mundo 2)
-    jsr jugar
-    bcc @titulo
-    lda #N_NIV_W1+2
+    lda progreso
+    sec
+    sbc #N_NIV_W1
+    cmp #5
+    bcc @sig
+    lda #4                  ; el último ya superado: se repite el 2-5
+@sig:
+    clc
+    adc #1
+    sta niv_num
+@w2:
+    jsr jugar               ; el nivel 2-n (aún sin mapa del mundo 2)
+    bcs @gano2
+    jmp @titulo             ; (fin de partida: al título)
+@gano2:
+    lda niv_num
+    clc
+    adc #N_NIV_W1           ; (progreso: 6 = 2-1 superado ... 10 = 2-5 superado)
     jsr gana
+    lda niv_num
+    cmp #5
+    beq @fin_w2
+    inc niv_num
+    bne @w2                 ; (siempre)
+@fin_w2:
     jmp @titulo
 .endif
 
