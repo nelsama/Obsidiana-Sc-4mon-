@@ -113,7 +113,9 @@ con_ram:
     sta y_vidas
     lda sav+5
     sta o_jade
-    lda progreso            ; el mundo 1 superado: al templo (sin mapa aún)
+    lda progreso            ; el mundo 1 superado: al templo (sin mapa aún); con el
+    cmp #N_NIV_W1+1         ; 2-1 superado, directa al santuario
+    bcs @santuario
     cmp #N_NIV_W1
     bcs @templo
     jmp @mapa
@@ -144,11 +146,29 @@ con_ram:
     sta niv_num
     jsr jugar               ; el 2-1
     bcc @titulo             ; (fin de partida: al título)
-    lda #5                  ; superado: el santuario de la Serpiente de piedra
+    lda #N_NIV_W1+1         ; (progreso: 6 = 2-1 superado, 7 = 2-5 superado)
+    jsr gana
+@santuario:
+    lda #2
+    sta mundo
+    lda #5                  ; el santuario de la Serpiente de piedra
     sta niv_num             ; (de momento, tras el 2-1: aún no hay mapa del mundo 2)
     jsr jugar
+    bcc @titulo
+    lda #N_NIV_W1+2
+    jsr gana
     jmp @titulo
 .endif
+
+; A = el progreso que se alcanza: si pasa el que había, se anota y se guarda la
+; partida (como al superar un nivel del mundo 1).
+.proc gana
+    cmp progreso
+    bcc @r
+    sta progreso
+    jmp sav_guarda
+@r: rts
+.endproc
 
 ; El sol del templo (sprites 30-31), salvo en la arena de la Serpiente (2-5):
 ; ahí esos sprites son el polvo del impacto (trampas.s).
