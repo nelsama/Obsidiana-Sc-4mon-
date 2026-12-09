@@ -30,6 +30,10 @@ ifeq ($(JEFE2),1)
 V := $(V)jefe2
 DEF += -D TEMPLO=1 -D JEFE2=1
 endif
+ifneq ($(NIV),)
+V := $(V)niv$(NIV)
+DEF += -D TEMPLO=1 -D NIV_W2=$(NIV)
+endif
 ifeq ($(PRUEBA),1)
 V := $(V)prueba
 DEF += -D PRUEBA=1

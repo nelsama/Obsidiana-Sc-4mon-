@@ -83,6 +83,9 @@ con_ram:
     ; Variantes de prueba (TEMPLO=1: directa al 2-1, con sus archivos): directas al nivel. Superado, otra vez con las
     ; mismas vidas y jade; fin de partida, partida nueva.
     lda #1
+.ifdef NIV_W2
+    lda #NIV_W2             ; NIV=n: directa al nivel 2-n (TEMPLO=1 NIV=2 -> el 2-2)
+.endif
 .ifdef JEFE2
     lda #5                  ; JEFE2=1: directa al santuario de la Serpiente (2-5)
 .endif

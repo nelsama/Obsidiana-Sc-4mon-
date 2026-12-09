@@ -1250,6 +1250,25 @@ bot que vence al jefe: la frase sale centrada con la fanfarria.
 - 1-4: de 7 a 14 enemigos (perro col 15, soldado 56 al final de la isla,
   arqueros 95/119/157, soldado 106, perro 150).
 
+**Mundo 2, nivel 2-2: diseño (2026-12-09, a revisar por el usuario).**
+`niveles/w2l2.txt`, 140 columnas, «los canales y calabozos»: 0-24 antecámara
+(colmillos, carcelero en la col 21, jade, fruta); 25-45 canal con cinco losas que
+se hunden (HH, huecos de 2 columnas) y una culebra de agua (col 42); 46-70 sala con
+altar, estalactita (K, col 58), colmillos y otro carcelero (col 66); 71-87 segundo
+canal de piedras sueltas (3 columnas, huecos de 2, a una fila más alta que el
+suelo) con otra culebra (col 86); 88-139 la gran sala con colmillos, el tercer
+carcelero (col 110), un altar y la puerta de salida (E, cols 128-130). 5 jades,
+2 frutas, 2 altares. Sin la losa de presión y la boca de dardos (para el 2-3 o el
+2-4). Compila (las reglas de `nivel.py`: carceleros a 28 columnas o más, culebras a
+20 o más) y se recorre con Yara fantasma (capturas bien: terreno, carceleros,
+colmillos, estalactita, culebras). Saltos: huecos de 2 columnas (32 px) y subidas
+de 1 fila (alcance ~65 px y 49 px de altura). **Sin comprobar con física real:** el
+robot de pruebas no esquiva (los colmillos y el látigo lo matan), así que no pasó
+del 1.er canal ni vale como prueba; falta jugarlo. Para jugarlo en el emulador
+o la placa: `make REAL=1 NIV=2` (`NIV=n` = directa al 2-n; el juego normal aún no
+llega al 2-2: pasa del 2-1 al 2-5 y `N_NIV_W2` ya cuenta 3 niveles). El
+`OBSIDIAN.DAT` normal crece a 125 KB por incluir el 2-2.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.
@@ -1257,6 +1276,36 @@ la vez, los dos perros juntos) está sin decidir.
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 
 ## 8. Por decidir o comprobar
+
+### Para revisar (anotado el 2026-12-09, a pedido del usuario)
+
+Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
+- **Jefe del mundo 2 (2-5):** la aparición saliendo del agua (recorte con PRIO
+  de celda), el retumbar del suelo y el golpe grave al clavarse, el polvo, la
+  música `PISTA_SERPIENTE`, y que el combate se sienta justo (6 de vida, 3
+  fases). El suelo tiembla pero Yara y la Serpiente no (sólo el fondo).
+- **Guardado del mundo 2:** `gana` (main.s) guarda progreso 6 al superar el
+  2-1 y 7 al vencer a la Serpiente; «Continuar» va al 2-1 o, con el 2-1 hecho,
+  al 2-5. Sin probar ni en el emulador (hay que pasar el mundo 1 entero).
+- **Cazador:** el silbido nuevo (`FX_SILBIDO`, tono que sube; ¿suena a silbato
+  de perros?) y el golpe (`FX_GOLPE`) al herirlo.
+- **1-4 (el río):** ahora 14 enemigos (eran 7); sin jugarlo: puede quedar
+  demasiado difícil, o seguir fácil. Los huecos entre troncos (3 columnas =
+  48 px) ya están cerca del alcance del salto (~65 px): no se ensancharon.
+- **`snd_play`** ahora suma 13 en 16 bits y copia la fila a `s_row` (con 20+
+  efectos `A * 13` se salía de la página): si algún efecto suena mal, mirar ahí.
+- **Copiar a la SD de la placa:** el monitor no deja escribir archivos de más
+  de 65.535 B (el `OBSIDIAN.DAT` pesa ~120 KB), así que no se puede por el
+  puerto serie: hay que sacar la SD y copiar `OBSIDIAN.BIN` y `OBSIDIAN.DAT`
+  (`output/copiar_a_sd/`) a `micr6502/obsid/` con un lector.
+- **`probar_jefe.py` es intermitente:** «apunta de lejos y embiste de cerca»
+  falla a veces por los tiempos de su robot (ya había fallado antes, y pasó
+  igual con el código anterior a los sonidos nuevos).
+- Pendientes del mundo 2: 2-2 a 2-4 (el carcelero y la culebra ya existen en
+  `mundo2.s`, sin nivel que los use), mapa del mundo 2, interludio 2 → 3, una
+  música propia para la aparición de la Serpiente (en `MUS` quedan ~30 B: habría
+  que mover más RAM), arranque lento (9,5 s), los 48 sprites y el sprite propio
+  del dardo.
 
 - **Controles:** con dos botones desde el 2026-12-01 (§1). Falta probarlos en
   la placa.
