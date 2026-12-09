@@ -273,6 +273,38 @@ def cazador():
                    filtro=(450, 1350, 125, 0.8))
 
 
+# ------------------------------------------------------------ 6. la Serpiente
+def serpiente():
+    """Mi frigio dominante (Mi Fa Sol# La Si Do Re), lenta y amenazante: un bajo
+    de sierra filtrado que repta (Mi-Fa), tambores de guerra (bombo, timbal),
+    golpes de acorde espaciados y una melodía que se enrosca con el semitono."""
+    raices = ["E", "E", "F", "E", "E", "G", "F", "E"] * 2
+    bajo_i = Inst("sierra", 0, 6, 8, 5, filtro=True, vol=1.0)
+    bajo = []
+    for r in raices:
+        n = r + "1"
+        o = r + "2"
+        bajo += [n, "-", n, ".", "-", n, ".", "-", n, "-", n, "-", ".", o, n, "-"]
+    ritmo = pasos(["K . . H . . T . K . K H . . T H"] * 16)
+    bajo_d = percusion(bajo_i)
+    bajo = bajo_con(bajo, ritmo)
+    golpe_i = Inst("pulso", 0, 6, 5, 6, pw=0.3, vol=0.5)
+    caja = percusion()
+    golpes = []
+    for k, r in enumerate(raices):
+        n = r + "4"
+        golpes += [n, "-", ".", ".", ".", ".", ".", ".", n, "-", ".", ".", "S", ".", ".", "."]
+    caja["_"] = golpe_i
+    mel_i = Inst("pulso", 2, 8, 10, 8, pw=0.25, barrido=0.003, vib=0.2, vib_v=5, vol=0.65)
+    frase = larga(("-", 8), ("E4", 4), ("F4", 2), ("E4", 2), ("G#4", 8), ("-", 8),
+                  ("A4", 4), ("G#4", 4), ("F4", 8), ("E4", 4), ("F4", 2), ("E4", 2), ("D4", 8),
+                  ("B4", 8), ("A4", 4), ("G#4", 4), ("F4", 8), ("G#4", 4), ("A4", 4),
+                  ("B4", 4), ("C5", 4), ("B4", 4), ("A4", 4), ("G#4", 8), ("F4", 4), ("E4", 4))
+    mel = frase + frase                                # (8 compases dos veces: ahorra datos)
+    return Cancion("serpiente", 5, [(mel_i, mel), (caja, golpes), (bajo_d, bajo)],
+                   filtro=(400, 1000, 140, 0.75))
+
+
 # ------------------------------------------------------------ 5. victoria
 def victoria():
     """La fanfarria a tres voces: arpegio que sube, acordes y bajo."""
@@ -340,7 +372,7 @@ def canciones():
     """Las canciones en el orden de PISTA_* (src/hardware.s)."""
     p = constantes("PISTA_")
     fn = {"HISTORIA": historia, "ALDEA": aldea, "VIAJE": viaje, "CAZADOR": cazador,
-          "VICTORIA": victoria}
+          "VICTORIA": victoria, "SERPIENTE": serpiente}
     return [fn[k]() for k in sorted(p, key=p.get)]
 
 
@@ -392,7 +424,7 @@ def wavs(carpeta):
     os.makedirs(carpeta, exist_ok=True)
     random.seed(7)
     p = constantes("PISTA_")
-    for nombre, vueltas in (("HISTORIA", 1), ("ALDEA", 1), ("VIAJE", 2), ("CAZADOR", 2), ("VICTORIA", 1)):
+    for nombre, vueltas in (("HISTORIA", 1), ("ALDEA", 1), ("VIAJE", 2), ("CAZADOR", 2), ("VICTORIA", 1), ("SERPIENTE", 2)):
         m, fx = motor()
         c = canciones()[p[nombre]]
         m.pon_pista(p[nombre])

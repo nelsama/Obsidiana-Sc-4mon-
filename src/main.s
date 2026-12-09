@@ -173,9 +173,9 @@ con_ram:
 @sin_fondo:
     jsr carga_anim_nivel    ; las llamas del 1-1, el agua del río... si tiene
     lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
-    ldx mundo               ; (el mundo 2, de momento, la del camino)
+    ldx mundo               ; (el mundo 2: la del camino, y en el 2-5 la del jefe)
     cpx #1
-    bne @musica
+    bne @m2
     ldx niv_num
     cpx #1
     bne @no_aldea
@@ -184,6 +184,15 @@ con_ram:
     cpx #N_NIV_W1
     bne @musica
     lda #PISTA_CAZADOR
+    bne @musica
+@m2:
+    lda niv_num             ; mundo 2: el 2-5 es el de la Serpiente
+    cmp #5
+    bne @viaje
+    lda #PISTA_SERPIENTE
+    bne @musica
+@viaje:
+    lda #PISTA_VIAJE
 @musica:
     jsr snd_pista
     jsr niv_carga

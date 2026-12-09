@@ -94,6 +94,7 @@ PISTA_ALDEA   = 1           ; 1-1, la aldea en llamas
 PISTA_VIAJE   = 2           ; 1-2 a 1-4, camino del campamento
 PISTA_CAZADOR = 3           ; 1-5, el jefe
 PISTA_VICTORIA = 4          ; fanfarria de fin de nivel (no se repite)
+PISTA_SERPIENTE = 5         ; 2-5, el jefe del mundo 2
 
 ; --- Bits de joy / joy_new (input.s) ---
 J_LEFT  = $01
@@ -162,11 +163,13 @@ ACT_LISTA = $6D00           ; enemigos del nivel: n y n x (tipo, columna, fila);
 ; patrón pasa a 9 bits (hasta 512 patrones) y la tabla de frames gana 1 B por
 ; frame: la música y las variables suben $100 (las variables sobraban: 421 B)
 YANI     = $6D80            ; las tablas de YARA.ANI (frames 11 B, pelo y 9.º bit:
-YANI_MAX = $0500            ; 13 B por frame); sus patrones, en la PSRAM
-MANI     = $7280            ; las tablas de MUERTE.ANI (M_TAB, registros,
-MANI_MAX = $0360            ; secuencias); sus patrones, en la PSRAM
-MUS      = $75E0            ; MUSICA.SND, las canciones
-MUS_MAX  = $0660
+YANI_MAX = $03E0            ; 13 B por frame); sus patrones, en la PSRAM
+MANI     = $7160            ; las tablas de MUERTE.ANI (M_TAB, registros,
+MANI_MAX = $0300            ; secuencias); sus patrones, en la PSRAM
+; (2026-12-09: la música del jefe 2 pide sitio: las tablas de YARA.ANI usan 988 B
+; de 1280 y las de MUERTE.ANI 764 de 864; YANI_MAX y MANI_MAX bajan a lo justo y MUS sube: MUS_MAX +$180)
+MUS      = $7460            ; MUSICA.SND, las canciones
+MUS_MAX  = $07E0
 ANI_FIN  = $7C40            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02

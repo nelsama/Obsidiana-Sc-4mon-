@@ -1196,6 +1196,17 @@ cuerpo (7 sprites) no se parta, la base pasa a la col. 176 y la cabeza sólo va 
 la X 32 a 130 (Yara tiene que estar a partir de la X ~14 para alcanzarla clavada).
 Comprobado con un bot: la vence y acaba el nivel; enemigos, bien.
 
+**Jefe del mundo 2, paso 4: música (2026-12-09, en el emulador).** Pista nueva
+`PISTA_SERPIENTE` (5, `serpiente()` en `tools/musica.py`; WAV en
+`graficos/propuesta_musica/serpiente.wav`): Mi frigio dominante, `fp` 5, bajo de
+sierra filtrado que repta (Mi-Fa) con bombo, timbal y charles, golpes de pulso
+espaciados con la caja y una melodía de 8 compases que se repite. `main.s` la
+pone en el 2-5. Para que cupiera (431 B más) se movió el mapa de la RAM:
+`YANI_MAX` $3E0 (usa 988), `MANI` $7160 y `MANI_MAX` $300 (usa 764), `MUS`
+$7460 y `MUS_MAX` $7E0 (MUSICA.SND, 1.986 B). Probado: la pista 5 suena en el 2-5;
+sonido, Yara, objetos y enemigos, bien. Sin margen en YANI/MANI: si crecen esas
+tablas, hay que volver a repartir.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.
