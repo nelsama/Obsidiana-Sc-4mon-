@@ -60,6 +60,7 @@ s_ax:     .res 2            ; cuerpo: acumulador y base
 s_ay:     .res 2
 s_k:      .res 1
 s_w:      .res 1
+s_by:     .res 1            ; Y de la base del cuerpo (más honda mientras sale del agua)
 s_polvo:  .res 1            ; el polvo del impacto: frames que le quedan
 s_px:     .res 1            ; y la X de la cabeza al caer
 s_nx:     .res 1            ; el cuello
@@ -74,6 +75,8 @@ emb_x:    .res 1            ; X de la embestida
     sta tr_ck
     sta s_muerta
     sta s_polvo
+    lda #CUERPO_Y
+    sta s_by
     lda #$FF
     sta s_cuadro
     lda #BUF_A
@@ -758,6 +761,9 @@ SERP_Y0  = 88
 SERP_SUELO = 136            ; Y de la cabeza clavada en el suelo (160 - 24)
 CUERPO_X = 176              ; base del cuerpo en la poza (esquina del primer segmento)
 CUERPO_Y = 168
+SURGE_X  = 154              ; erguida: el cuello (X + 22) cae sobre la base del cuerpo
+SURGE_Y0 = 216              ; empieza bajo la pantalla, en la poza
+SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
 
 ; (Cada frame, desde la lista del nivel: si no hay Serpiente ni está vencida,
 ; la crea.)
@@ -800,6 +806,16 @@ CUERPO_Y = 168
     sta a_t,x
     lda j_vida              ; el daño se conserva si Yara pierde una vida
     bne @v2
+    lda #S_SURGE            ; (con la vida entera, aparece de la poza)
+    sta a_est,x
+    lda #CUERPO_Y+48        ; (el cuerpo arranca bajo el agua)
+    sta s_by
+    lda #SURGE_X
+    sta a_xl,x
+    lda #SURGE_Y0
+    sta a_y,x
+    lda #60                 ; un rato quieta antes de que se oiga el temblor
+    sta a_t,x
     lda #VIDA_SERP
 @v2:sta a_vida,x
     lda #$FF
@@ -914,7 +930,10 @@ CUERPO_Y = 168
     bne @fin_p
     jmp @retira
 @fin_p:
-    jmp @muere
+    cmp #S_SURGE
+    bne @mu
+    jmp @surge
+@mu:jmp @muere
 @acecha:
     jsr sobre_yara
     lda a_anim,x            ; sube y baja: 8 alturas, una cada 8 frames
@@ -1017,9 +1036,56 @@ CUERPO_Y = 168
     sbc k0
     sta a_t,x               ; acecha menos cuanto más herida
     rts
+@surge:
+    lda a_y,x
+    cmp #SURGE_TOP
+    beq @arriba
+    lda a_t,x
+    beq @sube
+    dec a_t,x
+    bne @q2
+    lda #FX_IMPACTO         ; empieza el temblor sordo
+    jmp snd_play
+@sube:
+    dec a_y,x
+    lda a_y,x               ; la base del cuerpo sigue al cuello a 112 px, entre
+    cmp #96                 ; la poza honda (216) y su sitio (168)
+    bcs @honda
+    clc
+    adc #120
+    cmp #CUERPO_Y
+    bcs @bz
+    lda #CUERPO_Y
+    bne @bz
+@honda:
+    lda #CUERPO_Y+48
+@bz:sta s_by
+    lda a_y,x
+    cmp #SURGE_TOP
+    beq @tope
+    lda a_anim,x            ; mientras sube, el suelo retumba
+    and #7
+    bne @q2
+    lda #8
+    jmp vid_tiembla
+@tope:
+    lda #90                 ; erguida, quieta, un momento
+    sta a_t,x
+    lda #22
+    jsr vid_tiembla
+    lda #FX_IMPACTO
+    jmp snd_play
+@arriba:
+    dec a_t,x
+    bne @q2
+    lda #S_ACECHA           ; y ataca
+    sta a_est,x
+    lda #30
+    sta a_t,x
+@q2:rts
 @muere:
     dec a_t,x
-    bne @q
+    bne @q2
     lda #0
     sta a_tipo,x
     lda #1
@@ -1028,7 +1094,7 @@ CUERPO_Y = 168
 .endproc
 
 bob: .byte 0, 2, 4, 6, 6, 4, 2, 0
-pose_est: .byte 0, 1, 1, 0, 2, 0, 2       ; cuadro de la cabeza (pose) por estado
+pose_est: .byte 0, 1, 1, 0, 2, 0, 2, 0       ; cuadro de la cabeza (pose) por estado
 serp_reg: W2E_SERP_REG
 
 ; Dibuja la Serpiente (X = i, sx = su X en pantalla).
@@ -1071,6 +1137,12 @@ serp_reg: W2E_SERP_REG
     lda s_dy,y
     clc
     adc a_y,x
+    bcs @yoff               ; (bajo la pantalla: no envolver hacia arriba)
+    cmp #225                ; ni en la franja sin agua que tapa (232-239)
+    bcc @yok
+@yoff:
+    lda #SPR_OFF
+@yok:
     sta k1
     lda s_fl,y
     sta k2
@@ -1155,7 +1227,7 @@ serp_reg: W2E_SERP_REG
     ; Y = base + (cuello - base) * subida[k] / 8
     lda s_ny
     sec
-    sbc #CUERPO_Y
+    sbc s_by
     sta k1
     lda #0
     sbc #0
@@ -1193,8 +1265,12 @@ serp_reg: W2E_SERP_REG
     clc
     adc s_ay
     clc
-    adc #CUERPO_Y+24        ; (más las 24 líneas del HUD)
+    adc s_by
+    clc
+    adc #24                 ; (más las 24 líneas del HUD)
     sta k1
+    cmp #217                ; (16 de alto: que no asome bajo el agua que tapa)
+    bcs @abajo
     ldx sl
     ldy x5,x
     lda k0
@@ -1219,6 +1295,8 @@ serp_reg: W2E_SERP_REG
 @fi:lda #FL_SERPC2
 @fl:sta OAM_F,y
     inc sl
+    jmp @s
+@abajo:
     jmp @s
 @fin:
     ldx i

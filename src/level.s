@@ -4,7 +4,7 @@
 .include "hardware.s"
 .include "nivel.inc"
 .export niv_carga, niv_columna, niv_mt, niv_pon
-.export col_t, col_p
+.export col_t, col_p, niv_tapa
 .import niv_ps
 .exportzp niv_ancho, niv_px, niv_ini_c, niv_ini_r
 .zeropage
@@ -20,6 +20,7 @@ t_h:       .res 1
 .bss
 col_t: .res 26              ; una columna de tiles (filas 3-28)
 col_p: .res 26              ; y sus paletas
+niv_tapa: .res 1            ; 1 = las filas 11-12 (el agua) tapan a los sprites (PRIO de celda)
 .code
 ; Copia el nivel a NIVEL y las tablas a las de 256 entradas.
 .proc niv_carga
@@ -212,5 +213,14 @@ col_p: .res 26              ; y sus paletas
     iny
     cpy #FILAS_MT
     bne @m
-    rts
+    lda niv_tapa            ; el agua de la poza (2-5): los sprites salen de ella
+    beq @r
+    ldx #22
+@t: lda col_p,x
+    ora #$80                ; PRIO de la celda
+    sta col_p,x
+    inx
+    cpx #26
+    bne @t
+@r: rts
 .endproc

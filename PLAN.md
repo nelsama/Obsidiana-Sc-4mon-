@@ -1218,6 +1218,21 @@ antes se usaba el agudo `FX_EN_HERIDO`) y el suelo tiembla: `vid_tiembla`
 (`video.s`) sacude en X la banda de juego de la tabla de scroll por línea,
 +-1..5 px alternando y a menos durante 22 frames (los sprites no tiemblan).
 
+**Jefe del mundo 2, paso 7: aparición (2026-12-09).** Con la vida entera (primera
+vez o tras reaparecer sin daño), la Serpiente nace en `S_SURGE` (7): 60 frames
+quieta, luego sube de la poza a 1 px por frame (la cabeza desde bajo la pantalla
+hasta Y 40, el cuerpo estirándose en vertical; los segmentos bajo la base no se
+dibujan y la cabeza no envuelve por abajo), con el suelo retumbando cada 8
+frames, un golpe grave al empezar y otro al llegar arriba, 90 frames erguida y
+pasa a `ACECHA`. En `S_SURGE` no daña (como CLAVADA o más). La música del jefe
+suena desde que empieza el nivel. Si ya está herida, vuelve directa a `ACECHA`.
+Para que salga *del agua*: en el 2-5 (`niv_tapa`, puesto en `main.s` antes de
+`niv_carga`) `niv_columna` marca las filas 11-12 con PRIO de celda ($80 en el
+atributo), así que el agua tapa a los sprites y la cabeza y el cuerpo salen de
+ella con recorte exacto. Sólo se apagan a mano los sprites que caerían en la
+franja de 232-239 (sin PRIO). La base del cuerpo (`s_by`) arranca a 216 y sigue
+al cuello a 112 px hasta quedar en 168, así no hay segmentos flotando a medias.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

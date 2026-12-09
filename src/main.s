@@ -12,7 +12,7 @@
 .import sal_init, sal_frame, tab_frame, tab_dibuja, interludio
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
-.import niv_carga, cam_init, cam_sigue
+.import niv_carga, cam_init, cam_sigue, niv_tapa
 .importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
 .importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1, y_resp_c
 .exportzp us_cpu_max, us_vbl_max, frames, no_cuenta
@@ -209,6 +209,15 @@ con_ram:
     lda #PISTA_VIAJE
 @musica:
     jsr snd_pista
+    lda #0                  ; el agua tapa a los sprites sólo en el 2-5 (la Serpiente sale de ella)
+    ldx mundo
+    cpx #2
+    bne @nt
+    ldx niv_num
+    cpx #5
+    bne @nt
+    lda #1
+@nt:sta niv_tapa
     jsr niv_carga
     jsr hud_init
     lda #0
