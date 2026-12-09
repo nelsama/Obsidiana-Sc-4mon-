@@ -1184,6 +1184,18 @@ Serpiente no tiene aún música propia ni polvo del impacto. Pendiente: pulir el
 arte del cuerpo, su mensaje de fin de nivel (hoy el de la selva), el
 daño guardado entre vidas (sí: `j_vida`) y la placa.
 
+**Jefe del mundo 2, paso 3: arte nuevo de la Serpiente (2026-12-09, aprobado por
+el usuario, en el emulador).** La primera versión se veía robótica e infantil:
+`tools/serpiente2.py` (propuesta en `tools/propuesta_serp2.py`,
+`graficos/propuesta_serpiente/`) la sustituye (y borra `serpiente.py`): cabeza de
+reptil con cuenca oscura y ojo amarillo, colmillos y lengua, en marrón rojizo y
+naranja (cuero; bronce para ojo y colmillos; carmesí para grietas); cuerpo de
+placas con púa, anillos alternos cuero/carmesí, punta de cola más pequeña y una
+ola de +-3 px. Patrones 240-242 y `FL_SERPC/FL_SERPC2` en `w2ene.inc`. Para que el
+cuerpo (7 sprites) no se parta, la base pasa a la col. 176 y la cabeza sólo va de
+la X 32 a 130 (Yara tiene que estar a partir de la X ~14 para alcanzarla clavada).
+Comprobado con un bot: la vence y acaba el nivel; enemigos, bien.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

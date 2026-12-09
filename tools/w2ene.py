@@ -26,7 +26,7 @@ import bestias2  # noqa: E402
 import carcelero  # noqa: E402
 import gfx  # noqa: E402
 import templo  # noqa: E402  (est_grid: el clavo de la estalactita)
-import serpiente  # noqa: E402  (la cabeza de la Serpiente de piedra)
+import serpiente2 as serpiente  # noqa: E402  (la Serpiente de piedra)
 import muerte  # noqa: E402  (tiles(): la rejilla que menos sprites gasta)
 
 # paleta de sprite de cada material de la escolta (campo de FLAGS): s1 bronce,
@@ -57,7 +57,8 @@ P_SALP = 232                # la salpicadura de la piraña: 3 cuadros de 32x16 (
 FL_SALP = 0x0B              # paleta del agua
 MAX_SPR = 17
 P_SERPC = 240               # el segmento de cuerpo de la Serpiente (8x8, se dibuja al doble)
-FL_SERPC = 0x0B | 0x10      # hierro y SCALE2X
+FL_SERPC = 0x02 | 0x10      # cuero y SCALE2X (los anillos pares)
+FL_SERPC2 = 0x08 | 0x10     # carmesí y SCALE2X (los impares)
 
 
 def material(g, m, x0, y0):
@@ -195,7 +196,7 @@ def main(salida, spr, inc):
         f = salpicadura(k)
         salp += [planos([r[x:x + 8] for r in f[y:y + 8]]) for y in (0, 8) for x in range(0, 32, 8)]
 
-    cuerpo = planos(serpiente.cuerpo_filas())
+    cuerpo = b"".join(bytes([1, P_SERPC + k]) + planos(f) for k, f in enumerate(serpiente.cuerpo_patrones()))
     base = open(os.path.join(os.path.dirname(spr), "W1S.CHR"), "rb").read()
     i = 0
     while base[i] != 255:
@@ -204,7 +205,7 @@ def main(salida, spr, inc):
     extra += b"".join(bytes([1, n]) + b for b, n in fijos.items())
     extra += b"".join(bytes([1, P_ESTAL + k]) + b for k, b in enumerate(clavo))
     extra += b"".join(bytes([1, P_SALP + k]) + b for k, b in enumerate(salp))
-    extra += bytes([1, P_SERPC]) + cuerpo
+    extra += cuerpo
     open(spr, "wb").write(base[:i] + extra + base[i:])
 
     with open(inc, "w") as f:
@@ -214,7 +215,7 @@ def main(salida, spr, inc):
         f.write("P_FLECHA2 = %d\n" % P_FLECHA)
         f.write("P_ESTAL = %d\nFL_ESTAL = $%02X\n" % (P_ESTAL, FL_ESTAL))
         f.write("P_SALP = %d\nFL_SALP = $%02X\n" % (P_SALP, FL_SALP))
-        f.write("P_SERPC = %d\nFL_SERPC = $%02X\n" % (P_SERPC, FL_SERPC))
+        f.write("P_SERPC = %d\nFL_SERPC = $%02X\nFL_SERPC2 = $%02X\n" % (P_SERPC, FL_SERPC, FL_SERPC2))
         f.write(".macro W2E_SERP_REG\n    .word %s\n.endmacro\n" % ",".join(str(v) for v in pos[serp0:serp0 + 9]))
         for n, v in zip(("FL_COLA", "FL_PUNTA", "FL_DIAG"), fl_flags):
             f.write("%s = $%02X\n" % (n, v))

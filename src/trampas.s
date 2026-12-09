@@ -59,6 +59,7 @@ s_sh:     .res 1            ; lo deprisa que va (se acerca 1/2^sh de lo que falt
 s_ax:     .res 2            ; cuerpo: acumulador y base
 s_ay:     .res 2
 s_k:      .res 1
+s_w:      .res 1
 s_nx:     .res 1            ; el cuello
 s_ny:     .res 1
 s_ro:     .res 2            ; registro del cuadro (desplazamiento)
@@ -749,10 +750,10 @@ CUPO = 6
 ; Ciclo: acecha (sigue a Yara por arriba) -> atrás (abre la boca) -> embiste (cae
 ; sobre donde estaba Yara) -> clavada (aturdida: sólo ahora se la hiere) -> se
 ; retira. Sin vida: parpadea 90 frames y acaba el nivel.
-SERP_X0  = 112              ; reposo
+SERP_X0  = 104              ; reposo
 SERP_Y0  = 88
 SERP_SUELO = 136            ; Y de la cabeza clavada en el suelo (160 - 24)
-CUERPO_X = 208              ; base del cuerpo en la poza (esquina del primer segmento)
+CUERPO_X = 176              ; base del cuerpo en la poza (esquina del primer segmento)
 CUERPO_Y = 168
 
 ; (Cada frame, desde la lista del nivel: si no hay Serpiente ni está vencida,
@@ -841,7 +842,7 @@ CUERPO_Y = 168
     rts
 .endproc
 
-; s_tx = la X de la cabeza para quedar sobre Yara (8..150).
+; s_tx = la X de la cabeza para quedar sobre Yara (32..130).
 .proc sobre_yara
     lda y_wx+1
     bne @tope
@@ -849,14 +850,14 @@ CUERPO_Y = 168
     sec
     sbc #8
     bcc @min
-    cmp #8
+    cmp #32
     bcs @a
 @min:
-    lda #8
-@a: cmp #150
+    lda #32
+@a: cmp #130
     bcc @s
 @tope:
-    lda #150
+    lda #130
 @s: sta s_tx
     rts
 .endproc
@@ -934,9 +935,9 @@ CUERPO_Y = 168
     sta a_t,x
 @r: rts
 @atras:
-    lda #150
+    lda #130
     sta s_tx
-    lda #56
+    lda #72
     sta s_ty
     lda #2
     sta s_sh
@@ -1084,9 +1085,13 @@ serp_reg: W2E_SERP_REG
     bcc @h
 @cuerpo:
     ; --- el cuerpo: del pie (CUERPO_X, CUERPO_Y) al cuello (X + 20, Y + 8)
+    lda a_anim,x            ; (la ola del cuerpo: un paso cada 4 frames)
+    lsr
+    lsr
+    sta s_w
     lda a_xl,x
     clc
-    adc #20
+    adc #22
     sta s_nx
     lda a_y,x
     clc
@@ -1165,7 +1170,17 @@ serp_reg: W2E_SERP_REG
     ror s_ay
     dey
     bne @sy
-    lda s_ay
+    lda s_k                 ; ondula: +-3 px, desfasada por segmento
+    asl
+    clc
+    adc s_k
+    clc
+    adc s_w
+    and #15
+    tay
+    lda ola,y
+    clc
+    adc s_ay
     clc
     adc #CUERPO_Y+24        ; (más las 24 líneas del HUD)
     sta k1
@@ -1175,10 +1190,23 @@ serp_reg: W2E_SERP_REG
     sta OAM_X,y
     lda k1
     sta OAM_Y,y
-    lda #P_SERPC
-    sta OAM_T,y
+    lda s_k                 ; la punta de la cola (la 1.ª), y anillos alternos
+    cmp #1
+    bne @an
+    lda #P_SERPC+2
+    bne @pt
+@an:lda s_k
+    and #1
+    clc
+    adc #P_SERPC
+@pt:sta OAM_T,y
+    lda s_k
+    and #1
+    bne @fi
     lda #FL_SERPC
-    sta OAM_F,y
+    bne @fl
+@fi:lda #FL_SERPC2
+@fl:sta OAM_F,y
     inc sl
     jmp @s
 @fin:
@@ -1186,7 +1214,8 @@ serp_reg: W2E_SERP_REG
     rts
 .endproc
 
-subida: .byte 2, 4, 5, 6, 7, 7, 8      ; cuánto del camino en Y lleva el segmento k (de 8)
+ola: .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
+subida: .byte 2, 3, 4, 5, 6, 7, 8      ; cuánto del camino en Y lleva el segmento k (de 8)
 
 ; Copia el cuadro A (0-8) de la cabeza al búfer que no se ve y lo hace visible.
 .proc pon_cuadro

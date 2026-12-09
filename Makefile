@@ -134,7 +134,7 @@ $(G)/templo.json: tools/templo.py
 	python tools/templo.py datos $@
 
 # Los enemigos del mundo 2: W2.ENE (cuadros), W2S.CHR (sprites) y w2ene.inc.
-$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/antorchero.py tools/carcelero.py tools/bestias2.py tools/muerte.py tools/serpiente.py $(G)/gfx.inc
+$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/antorchero.py tools/carcelero.py tools/bestias2.py tools/muerte.py tools/serpiente2.py $(G)/gfx.inc
 	@mkdir -p $(G) output/sd
 	python tools/w2ene.py output/sd/W2.ENE output/sd/W2S.CHR $(G)/w2ene.inc
 
