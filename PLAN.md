@@ -1250,6 +1250,15 @@ bot que vence al jefe: la frase sale centrada con la fanfarria.
 - 1-4: de 7 a 14 enemigos (perro col 15, soldado 56 al final de la isla,
   arqueros 95/119/157, soldado 106, perro 150).
 
+**Mundo 2, nivel 2-3: diseño (2026-12-09, a revisar).**
+`niveles/w2l3.txt`, 150 columnas, «las galerías altas»: 0-30 losa de presión (Z, col 2)
+y boca de dardos (BB) sobre un pilar de 3, portador de antorcha (col 18); 31-48 canal
+de cuatro losas que se hunden con dos pirañas (cols 40 y 46); 49-110 sala con
+estalactita (col 56), plataforma con arquero (col 67), colmillos y un murciélago bajo
+una cornisa (col 95); 111-127 piedras sueltas; 128-149 última sala y puerta (E).
+Compila y se recorre con Yara fantasma (capturas bien); sin comprobar con física
+real. Se juega con `make REAL=1 NIV=3`. Aún sin enlazar en el juego normal.
+
 **Mundo 2, nivel 2-2: diseño (2026-12-09, a revisar por el usuario).**
 `niveles/w2l2.txt`, 140 columnas, «los canales y calabozos»: 0-24 antecámara
 (colmillos, carcelero en la col 21, jade, fruta); 25-45 canal con cinco losas que
