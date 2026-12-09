@@ -39,6 +39,12 @@ build/templo.json, que escribe tools/templo.py datos). Sólo se ven las filas
     ~  agua (filas 11 y 12; mata): la superficie lleva espuma junto a un muro
     P  inicio (Yara entra caminando desde ahí), j f x jade, fruta, altar
     E  la puerta del templo (3x3, salida; provisional)
+    WW colmillos de piedra (trampa): dos sillares de suelo con ranuras; de ellas
+       salen colmillos que ocupan la celda de arriba (ha de ser aire)
+    Z  losa de presión, a ras del suelo (aire encima); B  bloque de 2x2: la boca
+       de dardos (cabeza de serpiente que sale de una pared a su derecha y mira
+       a la izquierda; su fila de arriba = la de la losa - 3). Cada boca va
+       con la losa que tiene antes en el mapa: al pisarla, avisa y dispara.
 La tabla de metatiles del mundo 2 guarda los índices que el código nombra
 (MT_VACIO, el jade, la fruta, el altar, los sellos y las puertas, el
 pórtico): el decorado de la selva queda vacío, del N_MT al 71 también (el
@@ -74,6 +80,8 @@ OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
 PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
+T_TRAMPA_PLACA, T_TRAMPA_BOCA = 21, 22      # la losa de presión y la boca de dardos
+T_TRAMPA_COLM = 20                         # «enemigos» que no lo son: las trampas (mundo2.s)
 ENEMIGOS_W2 = {"a": 8, "t": 11, "c": 14,    # arquero, portador y carcelero (mundo2.s)
                "m": 15, "p": 16, "v": 17}  # murciélago, piraña y culebra de agua
 
@@ -271,7 +279,7 @@ def construye_w2(ruta, idx):
     assert 20 <= ancho <= 182, ancho
     g = [list(f.ljust(ancho, ".")) for f in filas]
     m = [[0] * ancho for _ in range(FILAS)]
-    ini, enemigos = (0, 9), []
+    ini, enemigos, trampas = (0, 9), [], []
     for r in range(FILAS):
         for c in range(ancho):
             ch = g[r][c]
@@ -287,6 +295,18 @@ def construye_w2(ruta, idx):
             if ch in OBJETOS:
                 m[r][c] = idx[OBJETOS[ch]]
                 continue
+            if ch == "Z":                       # losa de presión (en el suelo, con aire encima)
+                assert g[r - 1][c] == ".", "%s: sobre la losa (col %d) ha de haber aire" % (ruta, c)
+                trampas.append((T_TRAMPA_PLACA, c, r))
+            if ch == "B" and templo.nombre_celda(g, r, c) == "BOCA0_0":   # boca: bloque de 2x2
+                assert g[r][c + 1] == g[r + 1][c] == g[r + 1][c + 1] == "B", "%s: boca incompleta (col %d)" % (ruta, c)
+                assert g[r][c + 2] in "SC" and g[r + 1][c + 2] in "SC",                     "%s: la boca (col %d) ha de salir de una pared a su derecha" % (ruta, c)
+                trampas.append((T_TRAMPA_BOCA, c, r))
+            if ch == "W" and templo.nombre_celda(g, r, c) == "COLM_I":    # colmillos: pares WW
+                assert c + 1 < ancho and g[r][c + 1] == "W", "%s: colmillos sueltos (col %d)" % (ruta, c)
+                assert g[r - 1][c] == "." and g[r - 1][c + 1] == ".", \
+                    "%s: sobre los colmillos (col %d) ha de haber aire" % (ruta, c)
+                trampas.append((T_TRAMPA_COLM, c, r))
             if ch == "~":
                 assert r in (11, 12), "%s: agua fuera de las filas 11-12 (col %d)" % (ruta, c)
             n = templo.nombre_celda(g, r, c)
@@ -294,9 +314,14 @@ def construye_w2(ruta, idx):
                 assert ch == ".", "%s: carácter %r en fila %d col %d" % (ruta, ch, r, c)
                 continue
             m[r][c] = idx[n]
-    assert len(enemigos) <= 32, len(enemigos)
+    for t, c, r in [x for x in trampas if x[0] == T_TRAMPA_BOCA]:   # cada boca, con su losa
+        antes = [x for x in trampas if x[0] == T_TRAMPA_PLACA and x[1] < c]
+        assert antes and max(antes, key=lambda x: x[1])[2] == r + 3 and             2 <= c - max(antes, key=lambda x: x[1])[1] <= 24,             "%s: la boca (col %d, fila %d) no tiene su losa (3 filas más abajo, a 2-24 columnas a la izquierda)" % (ruta, c, r)
+        assert not [x for x in trampas if x[0] == T_TRAMPA_BOCA and max(antes, key=lambda y: y[1])[1] < x[1] < c],             "%s: dos bocas con la misma losa (col %d)" % (ruta, c)
     enemigos.sort(key=lambda e: e[1])
     separa_w2(ruta, enemigos)
+    enemigos = sorted(enemigos + trampas, key=lambda e: (e[1], e[0]))
+    assert len(enemigos) <= 32, len(enemigos)
     return ancho, ini, m, enemigos
 
 
@@ -337,6 +362,9 @@ def main(argv):
     if w2:
         tabla2, idx2 = tabla_w2(mts)
         out.append("BASE_W2 = %d" % BASE_W2)
+        out.append("MT_COLM = %d" % idx2["COLM_I"])     # y detrás: COLM_D, ALTO4_I, ALTO4_D...
+        out.append("MT_BOCA = %d" % idx2["BOCA0_0"])    # 3 estados de 4 metatiles
+        out.append("MT_PLACA = %d" % idx2["PLACA"])     # y PLACA_P (pisada)
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()

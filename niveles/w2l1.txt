@@ -1,27 +1,30 @@
-; Templo 2-1 (llegada a la ciudad ahogada). 13 filas de metatiles, 150 columnas.
-; Leyenda del mundo 2 en tools/nivel.py. Sólo se ven las filas 6-12 (las 0-5
-; quedan bajo el cielo: aire). Agua en las 11-12 (mata). Tramos: 0-27 orilla
-; y primeros saltos cortos (tocón de adorno), 28-50 capiteles de columnas
-; hundidas como peldaños, 51-61 el piso de un patio con dos columnas (jade
-; arriba), 62-96 islas de sillares y capiteles, 97-128 escalinata y terraza
-; alta, 129-149 la terraza del templo con la puerta de salida (E, 3x3) entre
-; dos columnas. Enemigos: a = arquero de las cornisas (cols 38 y 123),
-; t = portador de antorcha (col 71), p = piraña (cols 13 y 94), m = murciélago
-; (col 102, bajo la cornisa rota). Las bestias, a 20 columnas o más de la
-; escolta: no hay sprites para las dos cosas (lo comprueba tools/nivel.py).
-; Llegada (2026-12-07): tras el fundido Yara entra caminando sola desde el borde
-; izquierdo (P, col 0) hasta la col 3 y ahí el jugador toma el control: sigue a
-; «bajó hacia el agua» del interludio 1->2.
-......................................................................................................................................................
-......................................................................................................................................................
-......................................................................................................................................................
-......................................................................................................................................................
-......................................................................................................................................................
-......................................................................................................................................................
-.......................................................j..............................................SS..............j...................C...EEE...C.
-.........................j.......M..f.a..................C............j...................f...........m......SS..........M.a...........f..C...EEE...C.
-P....M...M...........r.......C.SSSSSSSS...C.......C...C..C.....r....M..t...........C...M...................SSSS..C.SSSSSSSSSS........M....C...EEE.M.C.
-SSSSSSSSSSSS.....M...r.SSSS..C.SSSSSSSS.C.C.......C...C..C.M...r.SSSSSSSS........C.C.SSSSSSSS..r....M....SSSSSS..C.SSSSSSSSSS.r..SSSSSSSSSSSSSSSSSSSSS
-SSSSSSSSSSSS.pSSSSSS.r.SSSS..C.SSSSSSSS.C.C.SSSS..C.SSSSSSSSS..r.SSSSSSSS...SSSS.C.C.SSSSSSSS.pr.SSSSSSSSSSSSSS..C.SSSSSSSSSS.r..SSSSSSSSSSSSSSSSSSSSS
-SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS
-SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS
+; Templo 2-1 (llegada a la ciudad ahogada). 13 filas de metatiles, 150 columnas.
+; Leyenda del mundo 2 en tools/nivel.py. Sólo se ven las filas 6-12 (las 0-5
+; quedan bajo el cielo: aire). Agua en las 11-12 (mata). Tramos: 0-27 orilla
+; y primeros saltos cortos (tocón de adorno), 28-50 capiteles de columnas
+; hundidas como peldaños, 51-61 el piso de un patio con dos columnas (jade
+; arriba), 62-96 islas de sillares y capiteles, 97-128 escalinata y terraza
+; alta, 129-149 la terraza del templo con la puerta de salida (E, 3x3) entre
+; dos columnas. Enemigos: a = arquero de las cornisas (cols 38 y 123),
+; t = portador de antorcha (col 71), p = piraña (cols 13 y 94), m = murciélago
+; (col 102, bajo la cornisa rota). Las bestias, a 20 columnas o más de la
+; escolta: no hay sprites para las dos cosas (lo comprueba tools/nivel.py).
+; Trampas (2026-12-09): colmillos de piedra (WW, sobre el suelo, con aire encima) en
+; las cols 24, 88 y 130 (pares de 2 columnas); losa de presión (Z, col 5) y su boca
+; de dardos (BB, cols 9-10, filas 6-7, saliendo de la columna de la col 11).
+; Llegada (2026-12-07): tras el fundido Yara entra caminando sola desde el borde
+; izquierdo (P, col 0) hasta la col 3 y ahí el jugador toma el control: sigue a
+; «bajó hacia el agua» del interludio 1->2.
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+.........BBC...........................................j..............................................SS..............j...................C...EEE...C.
+.........BBC.............j.......M..f.a..................C............j...................f...........m......SS..........M.a...........f..C...EEE...C.
+P........M.C.........r.......C.SSSSSSSS...C.......C...C..C.....r....M..t...........C...M...................SSSS..C.SSSSSSSSSS........M....C...EEE.M.C.
+SSSSSZSSSSSS.....M...r.SWWS..C.SSSSSSSS.C.C.......C...C..C.M...r.SSSSSSSS........C.C.SSSWWSSS..r....M....SSSSSS..C.SSSSSSSSSS.r..SWWSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSS.pSSSSSS.r.SSSS..C.SSSSSSSS.C.C.SSSS..C.SSSSSSSSS..r.SSSSSSSS...SSSS.C.C.SSSSSSSS.pr.SSSSSSSSSSSSSS..C.SSSSSSSSSS.r..SSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS

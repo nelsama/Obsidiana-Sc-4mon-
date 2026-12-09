@@ -382,6 +382,158 @@ def a_tiles(g, pal):
     return out
 
 
+# Colmillos de piedra (tools/trampas2.py, aprobados el 2026-12-06): dos metatiles
+# de suelo con tres ranuras (COLM_I, COLM_D) y, encima, los colmillos de
+# serpiente, curvos, que asoman 4 o 16 px (ALTOn_I, ALTOn_D: la celda de
+# arriba, que es aire). Piedra f0: 1 contorno, 2 cuerpo, 3 luz.
+COLM_ALTOS = (4, 16)
+COLM_X = (3, 13, 23)             # centro de cada colmillo en los 32 px del par
+FIG_H = 16
+
+
+def figura_colmillo():
+    """Un colmillo (8 x 16: punta arriba, curvado a la izquierda) con luz de
+    arriba a la izquierda: contorno, cuerpo y luz como en tools/trampas2.py."""
+    def dentro(x, y):
+        if not (0 <= x < 8 and 0 <= y < FIG_H):
+            return False
+        u = y / FIG_H
+        return abs(x - (2.5 + (1 - u) ** 2 * -1.2)) <= 3 * u + .5
+    f = rejilla(8, FIG_H, 0)
+    for y in range(FIG_H):
+        for x in range(8):
+            if not dentro(x, y):
+                continue
+            if not (dentro(x - 1, y) and dentro(x + 1, y) and dentro(x, y - 1) and dentro(x, y + 1)):
+                f[y][x] = 1
+            elif not (dentro(x - 1, y - 1) and dentro(x - 2, y) and dentro(x, y - 2)) or not dentro(x - 1, y - 2):
+                f[y][x] = 3
+            else:
+                f[y][x] = 2
+    return f
+
+
+def colmillos_par(alto):
+    """Los 32 x 16 px de la celda de arriba del par con los colmillos asomando
+    'alto' px."""
+    g = rejilla(32, 16, 0)
+    fig = figura_colmillo()
+    for cx in COLM_X:
+        for py in range(alto):
+            for px in range(8):
+                if fig[py][px]:
+                    g[16 - alto + py][cx - 1 + px] = fig[py][px]
+    return g
+
+
+def suelo_colmillos(semilla=1):
+    """Los 32 x 16 px del suelo del par: un sillar con borde y tres ranuras."""
+    a, b = bloque(top=True, semilla=semilla), bloque(top=True, semilla=semilla + 1)
+    g = [a[y] + b[y] for y in range(16)]
+    for cx in COLM_X:
+        for y in range(3):
+            for x in range(cx - 1, cx + 6):
+                g[y][x] = 1
+    return g
+
+
+# Losa de presión y boca de dardos (tools/trampas2.py): la losa (LOSA, LOSA_P:
+# pisada, el glifo en el oro) va a ras del suelo; la boca es una cabeza de
+# serpiente de 2x2 metatiles que sale de la pared y mira a la izquierda
+# (BOCAn_0..3 = arriba-izq, arriba-der, abajo-izq, abajo-der; n = 0 reposo,
+# 1 aviso con el ojo en el oro, 2 dispara con la mandíbula 2 px más abajo).
+def poligono(pts):
+    def dentro(px, py):
+        px, py = px + .5, py + .5
+        r = False
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0):
+                r = not r
+        return r
+    return dentro
+
+
+def solido_g(g, w, h, dentro, textura=None):
+    """Rellena la forma con luz arriba a la izquierda: 1 contorno, 2 cuerpo, 3 luz."""
+    def d(x, y):
+        return 0 <= x < w and 0 <= y < h and dentro(x, y)
+    for y in range(h):
+        for x in range(w):
+            if not d(x, y):
+                continue
+            if not (d(x - 1, y) and d(x + 1, y) and d(x, y - 1) and d(x, y + 1)):
+                g[y][x] = 1
+            elif not (d(x - 1, y - 1) and d(x - 2, y) and d(x, y - 2)) or not d(x - 1, y - 2):
+                g[y][x] = 3
+            else:
+                g[y][x] = 1 if (textura and textura(x, y)) else 2
+
+
+def boca_grid(estado):
+    abre = 2 if estado == 2 else 0
+    g = rejilla(32, 32, 0)
+    for k, sem in ((0, 31), (16, 32)):             # el cuello: sillares de la pared
+        b = bloque(semilla=sem)
+        for y in range(16):
+            for x in range(22, 32):
+                g[k + y][x] = b[y][x - 16]
+    sup = poligono([(1, 17), (2, 13), (6, 9), (11, 6), (18, 4), (25, 4), (28, 6), (28, 19), (6, 19)])
+    inf = poligono([(5, 21 + abre), (10, 21 + abre), (28, 21), (28, 28), (18, 28), (10, 26 + abre)])
+    solido_g(g, 32, 32, sup, lambda px, py: py > 7 and (px + 2 * py) % 6 == 0 and (px - py) % 4 == 0)
+    solido_g(g, 32, 32, inf, lambda px, py: px > 14 and (px + py) % 5 == 0)
+    for y in range(19, 21 + abre):                 # la boca
+        for x in range(3, 27):
+            g[y][x] = 1
+    for cx in (6, 10):                             # colmillos
+        g[19][cx] = g[20][cx] = 3
+        g[21][cx] = 2
+    g[21 + abre][8] = g[20 + abre][8] = 3
+    g[13][4] = g[13][5] = 1                        # narina
+    for k in range(10):                            # labio
+        g[18][8 + k * 2] = 2
+    for c in range(-1, 9):                         # ceja
+        g[7 + (c > 6)][15 + c] = 3
+        g[8 + (c > 6)][15 + c] = 1
+    for r, (a, b) in enumerate(((2, 6), (1, 7), (1, 7), (2, 6))):     # el ojo
+        for x in range(16 + a, 16 + b):
+            g[10 + r][x] = 3 if estado else 2
+    for y in range(10, 14):                        # pupila
+        for x in range(19, 21):
+            g[y][x] = 1
+    if estado:
+        g[10][18] = g[11][17] = 3
+    return g
+
+
+def losa_grid(pisada):
+    d = 2 if pisada else 0
+    g = rejilla(16, 16, 0)
+    b = bloque(top=True, semilla=1)
+    for y in range(8, 16):
+        g[y] = b[y][:]
+    for y in range(6):
+        for x in range(16):
+            g[y][x] = 1
+    for y in range(d, 8):
+        for x in range(1, 15):
+            g[y][x] = 2
+    for x in range(1, 15):
+        g[d][x] = 3
+        g[7][x] = 1
+    for y in range(d, 8):
+        g[y][1] = 3
+        g[y][14] = 1
+    for gx, gy in ((3, 4), (4, 3), (5, 3), (6, 4), (7, 5), (8, 5), (9, 4), (10, 3), (11, 3), (12, 4)):
+        g[gy + d][gx] = 3 if pisada else 1
+    g[4 + d][2] = g[3 + d][2] = 3 if pisada else 1
+    return g
+
+
+def mitades(g32, pal=0):
+    """Los dos metatiles (izquierdo y derecho) de una rejilla de 32 x 16."""
+    return (corta16([f[:16] for f in g32], pal), corta16([f[16:] for f in g32], pal))
+
+
 def corta16(g, pal):
     t = a_tiles(g, pal)
     return [t[0][0], t[0][1], t[1][0], t[1][1]]
@@ -399,6 +551,21 @@ def juego():
     sup = agua("sup", 0)
     hon = [agua(k, 0) for k in "abc"]
     t0, t1 = tocon()
+    colm = {}
+    for e in range(3):                               # la boca de dardos
+        g = boca_grid(e)
+        for k, (x0, y0) in enumerate(((0, 0), (16, 0), (0, 16), (16, 16))):
+            ts = corta16([f[x0:x0 + 16] for f in g[y0:y0 + 16]], 0)
+            if e and k == 1:                         # el ojo (tile 2 del metatile) en el oro
+                ts[2] = (ts[2][0], 2)
+            colm["BOCA%d_%d" % (e, k)] = ts
+    for n, pis in (("PLACA", 0), ("PLACA_P", 1)):    # la losa de presión
+        ts = corta16(losa_grid(pis), 0)
+        if pis:
+            ts[0], ts[1] = (ts[0][0], 2), (ts[1][0], 2)
+        colm[n] = ts
+    for n, g in [("COLM", suelo_colmillos())] + [("ALTO%d" % a, colmillos_par(a)) for a in COLM_ALTOS]:
+        colm[n + "_I"], colm[n + "_D"] = mitades(g)
     return {
         "TOCON": (corta16(t0, 3), "-"),
         "TOCON_FUSTE": (corta16(t1, 3), "-"),
@@ -412,6 +579,7 @@ def juego():
         "LOSA": ([lo[0], lo[1], vacio, vacio], "A"),
         "AGUA": ([sup, sup, hon[0], hon[1]], "M"),
         "AGUA2": ([sup, sup, hon[2], hon[0]], "M"),
+        **{n: (ts, "S" if n.startswith(("COLM", "PLACA")) else "-") for n, ts in colm.items()},
     }
 
 
@@ -660,7 +828,13 @@ PROPS2 = {"SILLAR_TOPE": "S", "SILLAR": "S", "SILLAR_GRIETA": "S",
           "HUNDIDO": "S", "HUNDIDO_G": "S", "MUSGO": "-", "CAPITEL": "S",
           "FUSTE": "S", "BASA": "S", "LOSA": "A", "TOCON": "-",
           "TOCON_FUSTE": "-", "AGUA": "M", "AGUA2": "M", "HONDA": "M",
-          "ORILLA_I": "M", "ORILLA_D": "M"}
+          "ORILLA_I": "M", "ORILLA_D": "M",
+          # los colmillos, en este orden (consecutivos: el código suma el estado)
+          "COLM_I": "S", "COLM_D": "S", "ALTO4_I": "-", "ALTO4_D": "-",
+          "ALTO16_I": "-", "ALTO16_D": "-",
+          # la boca de dardos (3 estados x 4) y la losa de presión (arriba, pisada)
+          **{"BOCA%d_%d" % (e, k): "-" for e in range(3) for k in range(4)},
+          "PLACA": "S", "PLACA_P": "S"}
 ANIMADOS = ("AGUA", "AGUA2", "HONDA", "ORILLA_I", "ORILLA_D", "HUNDIDO", "HUNDIDO_G")
 
 
@@ -673,11 +847,25 @@ def nombre_celda(g, r, c):
         grieta = (c * 7 + r * 3) % 5 == 0
         if r >= SUELO_AGUA:
             return "HUNDIDO_G" if grieta else "HUNDIDO"
-        return "SILLAR_TOPE" if arriba not in "SC" else \
+        return "SILLAR_TOPE" if arriba not in "SCWZ" else \
             "SILLAR_GRIETA" if grieta else "SILLAR"
     if ch == "C":
         return "CAPITEL" if arriba != "C" else \
             "BASA" if g[r + 1][c] != "C" else "FUSTE"
+    if ch == "Z":                   # la losa de presión
+        return "PLACA"
+    if ch == "B":                   # la boca de dardos: un bloque de 2x2 B
+        r0, c0 = r, c
+        while r0 > 0 and g[r0 - 1][c] == "B":
+            r0 -= 1
+        while c0 > 0 and g[r][c0 - 1] == "B":
+            c0 -= 1
+        return "BOCA0_%d" % (2 * (r - r0) + (c - c0))
+    if ch == "W":                   # un par de colmillos: WW (izquierda, derecha)
+        k = 0
+        while c - k - 1 >= 0 and g[r][c - k - 1] == "W":
+            k += 1
+        return "COLM_D" if k % 2 else "COLM_I"
     if ch == "r":
         return "TOCON" if arriba != "r" else "TOCON_FUSTE"
     if ch in "ML":

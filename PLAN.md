@@ -1077,6 +1077,38 @@ módulo depende de cada compilación, las variantes de prueba escriben su propio
 menú, enemigos, recorrido del 2-1 (7,0 ms, ningún VBLANK tarde); el arranque
 mide 9,5 s (pasaba ya de los 6 s).
 
+**Trampas del mundo 2, paso 1: colmillos de piedra (2026-12-09, en el emulador).**
+Letra `WW` en el mapa (dos sillares de suelo con aire encima): `tools/templo.py`
+dibuja 8 metatiles (`COLM_I/D` y `ALTO4/10/16_I/D`, 24 tiles) con el arte
+aprobado; `nivel.py` mete cada par en la lista del nivel como tipo 20
+(`T_TRAMPA`, no es un enemigo: `aparece` lo salta). `w2_trampas` (módulo del
+mundo 2, desde `act_frame`) lleva el ciclo de 158 frames con desfase por
+columna: ocultos 90, puntas 20 (aviso), medio 4, fuera 40, medio 4; el estado
+se lee del metatile de arriba (no se guarda). Con 10 o 16 px fuera hieren
+(`jug_dano`) a quien pisa esas celdas; saltando por encima no pasa nada. 2-1:
+pares en las columnas 6, 88 y 130. Medido: enemigos 41 %, recorrido 7,5 ms, ningún
+VBLANK tarde; `obsidian.bin.ovl` 3.592 B de 4 KB. Quedan: losa de presión con
+boca de dardos, losa que se hunde y estalactita.
+
+**Trampas del mundo 2, paso 2: losa de presión y boca de dardos (2026-12-09,
+en el emulador).** Letras `Z` (losa, a ras del suelo, aire encima) y un bloque
+`BB`/`BB` (la boca: sale de una pared a su derecha, mira a la izquierda y su
+fila de arriba es la de la losa menos 3; `nivel.py` lo comprueba). Cada boca va
+con la losa más cercana a su izquierda (tipos 21 y 22 de la lista; hasta 4
+parejas). Al pisar la losa: la boca avisa 30 frames (el ojo cambia a la paleta
+f2), abre la mandíbula 14 y suelta un dardo, que es una flecha del arquero
+(el mismo sprite): hiere de pie y se esquiva agachada. La losa no vuelve a
+disparar hasta que Yara sale de ella. Los cambios de metatile se limitan a 6
+por frame (cola de VRAM). 2-1: losa en la col 5, boca en las cols 9-10 (filas
+6-7) sobre la columna de la col 11; los colmillos del principio pasan a la
+col 24. Cambios de arte respecto a lo aprobado: sin el estado «medio» de los
+colmillos (no cabían los tiles: quedan 3 libres) y el ojo de la boca en rojo
+ladrillo (el oro de la propuesta no está en las paletas del fondo); el dardo
+no tiene su sprite propio. `obsidian.bin.ovl` 3.935 de 4.096 B: para la
+losa que se hunde y la estalactita hará falta repartir el módulo o ampliar
+la ventana. Pruebas: enemigos, objetos, niveles, Yara y el recorrido del 2-1
+(7,8 ms, ningún VBLANK tarde), bien.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

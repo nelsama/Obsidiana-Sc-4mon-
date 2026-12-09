@@ -21,8 +21,8 @@
 .importzp y_wx, y_wy, y_est, y_izq, y_vida, y_vidas, y_resp_c, y_resp_r, cam_mt, v_lo, v_hi
 .import mundo
 .importzp y_suelo, y_prio, y_hunde
-.export obj_init, obj_nivel, obj_frame
-.exportzp o_jade, o_sellos
+.export obj_init, obj_nivel, obj_frame, cambia
+.exportzp o_jade, o_sellos, o_col, o_fil
 
 VIDA_MAX = 4
 E_MUERE  = 5                ; (player.s)

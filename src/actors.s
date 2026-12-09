@@ -17,7 +17,7 @@
 .import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
-.import w2_init, w2_piensa, w2_dibuja, mundo, y_agacha
+.import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
@@ -149,6 +149,11 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     rts                     ; variante de prueba: nivel vacío
 .endif
     jsr aparece
+    lda mundo
+    cmp #2
+    bne @sin_tr
+    jsr w2_trampas          ; (colmillos: no son actores)
+@sin_tr:
     lda #0
     sta act_n
     ldx #0
@@ -224,6 +229,9 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     ldx #0                  ; índice en l_flag
 @e: lda l_flag,x
     bne @sig
+    lda ACT_LISTA,y         ; las trampas no despiertan: las lleva w2_trampas
+    cmp #T_TRAMPA
+    bcs @sig
     lda ACT_LISTA+1,y       ; columna * 16 - (cam_x - 32)
     sta sx
     lda #0
