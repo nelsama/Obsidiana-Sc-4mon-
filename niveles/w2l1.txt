@@ -12,6 +12,7 @@
 ; Trampas (2026-12-09): colmillos de piedra (WW, sobre el suelo, con aire encima) en
 ; las cols 24, 88 y 130 (pares de 2 columnas); losa de presión (Z, col 5) y su boca
 ; de dardos (BB, cols 9-10, filas 6-7, saliendo de la columna de la col 11).
+; Losa que se hunde (HH, fila 9, cols 111-112): une el patio con la columna de la col 113.
 ; Llegada (2026-12-07): tras el fundido Yara entra caminando sola desde el borde
 ; izquierdo (P, col 0) hasta la col 3 y ahí el jugador toma el control: sigue a
 ; «bajó hacia el agua» del interludio 1->2.
@@ -24,7 +25,7 @@
 .........BBC...........................................j..............................................SS..............j...................C...EEE...C.
 .........BBC.............j.......M..f.a..................C............j...................f...........m......SS..........M.a...........f..C...EEE...C.
 P........M.C.........r.......C.SSSSSSSS...C.......C...C..C.....r....M..t...........C...M...................SSSS..C.SSSSSSSSSS........M....C...EEE.M.C.
-SSSSSZSSSSSS.....M...r.SWWS..C.SSSSSSSS.C.C.......C...C..C.M...r.SSSSSSSS........C.C.SSSWWSSS..r....M....SSSSSS..C.SSSSSSSSSS.r..SWWSSSSSSSSSSSSSSSSSS
+SSSSSZSSSSSS.....M...r.SWWS..C.SSSSSSSS.C.C.......C...C..C.M...r.SSSSSSSS........C.C.SSSWWSSS..r....M....SSSSSSHHC.SSSSSSSSSS.r..SWWSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSS.pSSSSSS.r.SSSS..C.SSSSSSSS.C.C.SSSS..C.SSSSSSSSS..r.SSSSSSSS...SSSS.C.C.SSSSSSSS.pr.SSSSSSSSSSSSSS..C.SSSSSSSSSS.r..SSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS

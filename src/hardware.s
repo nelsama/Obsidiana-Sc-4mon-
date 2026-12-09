@@ -190,6 +190,7 @@ T_CARCELERO = 14            ; carcelero del látigo
 T_MURCIELAGO = 15           ; bestias de las ruinas
 T_PIRANA   = 16
 T_CULEBRA  = 17
+T_TRAMPA_HUNDE = 23
 T_TRAMPA_PLACA = 21
 T_TRAMPA_BOCA = 22
 T_TRAMPA   = 20             ; desde aquí no son enemigos: son trampas (w2_trampas)

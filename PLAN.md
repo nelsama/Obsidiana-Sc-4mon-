@@ -1119,6 +1119,22 @@ de sobra (3,4 KB libres en el de las trampas). `OBSIDIAN.BIN`: 18.354 B.
 Probado: colmillos, losa y dardos, enemigos, objetos, niveles y el recorrido del
 2-1 (8,1 ms: el 48 %, ningún VBLANK tarde).
 
+**Trampas del mundo 2, paso 3: la losa que se hunde (2026-12-09, en el
+emulador).** Letras `HH` (dos sillares con una serpiente tallada, aire encima;
+debajo, agua o el vacío). Tipo 23 de la lista; hasta 4. Estados (`hunde`, en
+`trampas.s`): entera; al pisarla se agrieta (el mismo dibujo en la paleta f2,
+rojo ladrillo) y, a los 40 frames y en cuanto Yara se baja de ella (si se
+queda, no se hunde), desaparece 150 frames (Yara cae); vuelve cuando no hay
+nadie sobre sus dos columnas. Cambios respecto a lo aprobado: no baja 4-8-12-16
+px (haría falta un metatile por paso y no quedan tiles) sino que desaparece
+entera, sin polvo ni burbujas; tampoco hay mandíbula abierta en la boca de
+dardos (se libraron tiles: quedan 6). 2-1: `HH` en la fila 9, cols 111-112
+(entre el patio y la columna de la col 113). Probado el comportamiento en un
+sitio alcanzable (agrietada con Yara encima, desaparece al bajarse, vuelve) y,
+en el mapa real, enemigos, objetos, niveles, losa y dardos y el recorrido
+(8,2 ms, ningún VBLANK tarde); la losa en su sitio del 2-1 no se ha cruzado
+con un bot. Falta: la estalactita.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

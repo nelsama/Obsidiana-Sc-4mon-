@@ -49,6 +49,8 @@ PIE_B = {"MUR": -4, "PIR": -4, "CUL": -8, "PIR_CHAPOTEO": -20}
 P_FIJOS = list(range(39, 48)) + list(range(53, 63)) + list(range(105, 108))
 HUD = 24
 P_FLECHA = 36
+P_SALP = 232                # la salpicadura de la piraña: 3 cuadros de 32x16 (8 patrones)
+FL_SALP = 0x0B              # paleta del agua
 MAX_SPR = 17
 
 
@@ -68,6 +70,39 @@ def material(g, m, x0, y0):
 
 def planos(filas):
     return bytes(gfx.planos(["".join("0" if c == "." else c for c in f) for f in filas]))
+
+
+def salpicadura(k):
+    """Cuadro k (0-2) de la salpicadura: 16 filas x 32 columnas, la superficie del
+    agua en la fila de abajo. Gotas de 2x2 que suben (0), se abren (1) y caen (2)."""
+    W, H = 32, 16
+    g = [["."] * W for _ in range(H)]
+
+    def px(x, y, c):
+        if 0 <= x < W and 0 <= y < H:
+            g[y][x] = c
+
+    t = (3, 6.5, 10)[k]
+    for j in range(9):
+        d = (j - 4) / 4.0
+        vx = d * 2.0
+        vy = -3.0 + abs(d) * 1.0 - (j % 2) * .6
+        x = W / 2 + vx * t * .9
+        y = H - 2 + vy * t + .5 * .32 * t * t
+        x, y = int(x), int(y)
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            px(x + dx, y + dy, "3")
+    if k == 0:                                   # el chorro del centro
+        for y in range(H - 6, H):
+            px(W // 2 - 1, y, "3")
+            px(W // 2, y, "2")
+    ancho = (5, 9, 13)[k]
+    for x in range(W // 2 - ancho, W // 2 + ancho):
+        if (x + k) % 4:
+            px(x, H - 1, "3")
+        if k < 2 and (x + k) % 3 == 0 and abs(x - W // 2) < ancho - 2:
+            px(x, H - 2, "3")
+    return ["".join(f) for f in g]
 
 
 def main(salida, spr, inc):
@@ -143,6 +178,10 @@ def main(salida, spr, inc):
                 fijos[b] = P_FIJOS[len(fijos)]
             tea += bytes([x & 255, y + HUD, FLAGS[material(f, f.m, x, y)], fijos[b]])
     assert len(tea) < 256
+    salp = []                                   # la salpicadura de la piraña
+    for k in range(3):
+        f = salpicadura(k)
+        salp += [planos([r[x:x + 8] for r in f[y:y + 8]]) for y in (0, 8) for x in range(0, 32, 8)]
 
     base = open(os.path.join(os.path.dirname(spr), "W1S.CHR"), "rb").read()
     i = 0
@@ -150,6 +189,7 @@ def main(salida, spr, inc):
         i += 18
     extra = b"".join(bytes([1, P_FLECHA + k]) + b for k, b in enumerate(fl))
     extra += b"".join(bytes([1, n]) + b for b, n in fijos.items())
+    extra += b"".join(bytes([1, P_SALP + k]) + b for k, b in enumerate(salp))
     open(spr, "wb").write(base[:i] + extra + base[i:])
 
     with open(inc, "w") as f:
@@ -157,6 +197,7 @@ def main(salida, spr, inc):
         for n, k in inicio:
             f.write("%s = %d\n" % (n, k))
         f.write("P_FLECHA2 = %d\n" % P_FLECHA)
+        f.write("P_SALP = %d\nFL_SALP = $%02X\n" % (P_SALP, FL_SALP))
         for n, v in zip(("FL_COLA", "FL_PUNTA", "FL_DIAG"), fl_flags):
             f.write("%s = $%02X\n" % (n, v))
         f.write(".macro W2E_REGISTROS\n")

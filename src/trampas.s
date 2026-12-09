@@ -31,6 +31,12 @@ tr_b:     .res 1            ; metatile de la boca (esquina de arriba a la izquie
 tr_i:     .res 1
 dt_st:    .res 4            ; por boca: estado y tiempo
 dt_t:     .res 4
+tr_h:     .res 1            ; losa que se hunde por la que va (0-3)
+ls_st:    .res 4            ; por losa: estado y tiempo
+ls_t:     .res 4
+tr_xc:    .res 1            ; lo que pisa se mira (pisa): columna, fila y ancho - 1
+tr_xf:    .res 1
+tr_xw:    .res 1
 tr_l:     .res 1            ; el metatile que le toca a la celda de arriba (izq.)
 
 .code
@@ -41,6 +47,8 @@ tr_l:     .res 1            ; el metatile que le toca a la celda de arriba (izq.
     ldx #3
 @z: sta dt_st,x
     sta dt_t,x
+    sta ls_st,x
+    sta ls_t,x
     dex
     bpl @z
     rts
@@ -87,6 +95,7 @@ CUPO = 6
     sta tr_cupo
     lda #0
     sta tr_k
+    sta tr_h
     lda ACT_LISTA
     beq @fin
     sta tr_n
@@ -103,7 +112,13 @@ CUPO = 6
     lda tr_tipo
     cmp #T_TRAMPA_PLACA
     bcc @col
-    bne @boca
+    beq @placa
+    cmp #T_TRAMPA_HUNDE
+    bcc @boca
+    jsr hunde
+    inc tr_h
+    jmp @vuelve
+@placa:
     lda tr_c                ; la losa: se recuerda para su boca
     sta tr_pc
     lda tr_f
@@ -253,7 +268,7 @@ CUPO = 6
     rts
 .endproc
 
-; ¿Está Yara de pie sobre la losa (tr_pc, tr_pf)? A = 1 sí, 0 no.
+; ¿Está Yara de pie sobre la losa (tr_xc, tr_xf, de tr_xw + 1 columnas)? A = 1 sí, 0 no.
 .proc pisa
     lda y_suelo
     beq @no
@@ -270,13 +285,17 @@ CUPO = 6
     dex
     bne @d
     lda k0
-    cmp tr_pc
-    bne @no
+    sec
+    sbc tr_xc
+    cmp tr_xw
+    beq @col
+    bcs @no
+@col:
     lda y_wy                ; los pies (y_wy + 32) a ras de la losa, 2 px arriba o abajo
     clc
     adc #32
     sta k1
-    lda tr_pf
+    lda tr_xf
     asl
     asl
     asl
@@ -300,7 +319,13 @@ CUPO = 6
     cpx #4
     bcc @v
     rts
-@v: jsr pisa
+@v: lda tr_pc
+    sta tr_xc
+    lda tr_pf
+    sta tr_xf
+    lda #0
+    sta tr_xw
+    jsr pisa
     sta tr_p
     ldx tr_k
     lda dt_st,x
@@ -348,7 +373,10 @@ CUPO = 6
     cmp #3
     bcc @m
     lda #0
-@m: asl
+@m: cmp #2                  ; (disparando se sigue viendo como avisando)
+    bcc @n
+    lda #1
+@n: asl
     asl
     clc
     adc #MT_BOCA
@@ -373,6 +401,105 @@ CUPO = 6
     lda tr_i
     cmp #4
     bne @c
+    rts
+.endproc
+
+; La losa que se hunde (tr_c, tr_f; 2 columnas) de la tr_h. Estados: 0 entera;
+; 1 agrietada (40 frames y hasta que Yara se baja de ella); 2 desaparecida
+; (150 frames, y hasta que Yara no esté sobre ella): Yara cae al agua.
+.proc hunde
+    ldx tr_h
+    cpx #4
+    bcc @v
+    rts
+@v: lda tr_c
+    sta tr_xc
+    lda tr_f
+    sta tr_xf
+    lda #1
+    sta tr_xw
+    jsr pisa
+    sta tr_p
+    ldx tr_h
+    lda ls_st,x
+    bne @1
+    lda tr_p                ; entera: se agrieta al pisarla
+    beq @sync
+    lda #1
+    sta ls_st,x
+    lda #40
+    sta ls_t,x
+    bne @sync
+@1: cmp #1
+    bne @2
+    lda ls_t,x
+    beq @ya
+    dec ls_t,x
+    jmp @sync
+@ya:lda tr_p                ; agrietada del todo: se hunde cuando Yara se baja
+    bne @sync
+    lda #2
+    sta ls_st,x
+    lda #150
+    sta ls_t,x
+    bne @sync
+@2: dec ls_t,x              ; hundida: vuelve a subir si no hay nadie encima
+    bne @sync
+    jsr encima              ; (A = 0: sigue sobre ella)
+    bne @vuelve
+    inc ls_t,x              ; (se queda a la espera)
+    bne @sync
+@vuelve:
+    lda #0
+    sta ls_st,x
+@sync:
+    ldx tr_h                ; los dos metatiles: entera, agrietada o nada
+    lda ls_st,x
+    beq @e
+    cmp #1
+    beq @a
+    lda #0
+    beq @s
+@a: lda #MT_HUNDE+2
+    bne @s
+@e: lda #MT_HUNDE
+@s: sta tr_l
+    ldx tr_c
+    ldy tr_f
+    jsr tr_pon
+    lda tr_l
+    beq @d
+    clc
+    adc #1
+@d: ldx tr_c
+    inx
+    ldy tr_f
+    jsr tr_pon
+    rts
+.endproc
+
+; ¿Está el centro de Yara sobre las dos columnas de la losa (tr_c)? A = 0 sí, 1 no.
+.proc encima
+    lda y_wx
+    clc
+    adc #8
+    sta k0
+    lda y_wx+1
+    adc #0
+    sta k1
+    ldx #4
+@d: lsr k1
+    ror k0
+    dex
+    bne @d
+    lda k0
+    sec
+    sbc tr_c
+    cmp #2
+    bcs @no
+    lda #0
+    rts
+@no:lda #1
     rts
 .endproc
 

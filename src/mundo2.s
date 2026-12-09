@@ -969,7 +969,12 @@ t_n:      .res 1            ; y los sprites que le quedan
 @no:rts
 @ve:
     lda a_tipo,x
-    cmp #T_ARQUERO2
+    cmp #T_PIRANA
+    bne @np
+    jsr salpica
+    ldx i
+    lda a_tipo,x
+@np:cmp #T_ARQUERO2
     beq @e
     cmp #T_PORTADOR
     beq @e
@@ -980,6 +985,90 @@ t_n:      .res 1            ; y los sprites que le quedan
     jmp dibuja_flecha
 @t: jmp dibuja_tea
 @e: jmp con_cuadros
+.endproc
+
+; La salpicadura de la piraña (X = el actor, sx = su X en pantalla): 3 cuadros de
+; 32x16 px (8 patrones) sobre la línea del agua; al salir (mientras sube deprisa)
+; los dos primeros y, al caer, los tres.
+.proc salpica
+    lda a_est,x
+    cmp #A_SACA
+    beq @cae
+    cmp #A_ATACA
+    bne @r0
+    lda a_vy,x              ; sube deprisa: -60..-41
+    cmp #216
+    bcs @r0
+    sec
+    sbc #196
+    bcc @r0
+    lsr
+    lsr
+    lsr                     ; 0..2
+    cmp #2
+    bcc @pon
+    lda #1
+    bne @pon
+@r0:rts
+@cae:
+    lda #14                 ; 14..1 frames: 3 cuadros
+    sec
+    sbc a_t,x
+    bcc @r0
+    lsr
+    lsr                     ; 0..3
+    cmp #3
+    bcc @pon
+    lda #2
+@pon:
+    asl
+    asl
+    asl                     ; 8 patrones por cuadro
+    clc
+    adc #P_SALP
+    sta e_k
+    lda sx
+    pha
+    lda sx+1
+    pha
+    lda sx                  ; 8 px a la izquierda (mide 32 y la piraña 16)
+    sec
+    sbc #8
+    sta sx
+    bcs @h
+    dec sx+1
+@h: lda #0
+    sta k1                  ; sin voltear
+    lda #184                ; 2 filas de 8, la de abajo en la línea del agua
+    sta sy
+    lda #2
+    sta t_i
+@f: lda #4
+    sta t_n
+@l: lda e_k
+    ldy #FL_SALP
+    jsr sprite
+    jsr a_la_derecha
+    inc e_k
+    dec t_n
+    bne @l
+    lda sx                  ; la fila siguiente, de nuevo desde la izquierda
+    sec
+    sbc #32
+    sta sx
+    bcs @g
+    dec sx+1
+@g: lda sy
+    clc
+    adc #8
+    sta sy
+    dec t_i
+    bne @f
+    pla
+    sta sx+1
+    pla
+    sta sx
+@r: rts
 .endproc
 
 ; X = canal para el actor i: el suyo, o uno libre (sin usar desde hace 2

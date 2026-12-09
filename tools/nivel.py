@@ -41,6 +41,8 @@ build/templo.json, que escribe tools/templo.py datos). Sólo se ven las filas
     E  la puerta del templo (3x3, salida; provisional)
     WW colmillos de piedra (trampa): dos sillares de suelo con ranuras; de ellas
        salen colmillos que ocupan la celda de arriba (ha de ser aire)
+    HH losa que se hunde (trampa): se agrieta al pisarla y, cuando Yara se va,
+       desaparece un rato (poner agua debajo, o nada: Yara cae); aire encima
     Z  losa de presión, a ras del suelo (aire encima); B  bloque de 2x2: la boca
        de dardos (cabeza de serpiente que sale de una pared a su derecha y mira
        a la izquierda; su fila de arriba = la de la losa - 3). Cada boca va
@@ -80,6 +82,7 @@ OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
 PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
+T_TRAMPA_HUNDE = 23                        # la losa que se hunde (sobre el agua)
 T_TRAMPA_PLACA, T_TRAMPA_BOCA = 21, 22      # la losa de presión y la boca de dardos
 T_TRAMPA_COLM = 20                         # «enemigos» que no lo son: las trampas (mundo2.s)
 ENEMIGOS_W2 = {"a": 8, "t": 11, "c": 14,    # arquero, portador y carcelero (mundo2.s)
@@ -295,6 +298,10 @@ def construye_w2(ruta, idx):
             if ch in OBJETOS:
                 m[r][c] = idx[OBJETOS[ch]]
                 continue
+            if ch == "H" and templo.nombre_celda(g, r, c) == "HUNDE_I":   # losas que se hunden: HH
+                assert c + 1 < ancho and g[r][c + 1] == "H", "%s: losa sin pareja (col %d)" % (ruta, c)
+                assert g[r - 1][c] == "." and g[r - 1][c + 1] == ".",                     "%s: sobre la losa (col %d) ha de haber aire" % (ruta, c)
+                trampas.append((T_TRAMPA_HUNDE, c, r))
             if ch == "Z":                       # losa de presión (en el suelo, con aire encima)
                 assert g[r - 1][c] == ".", "%s: sobre la losa (col %d) ha de haber aire" % (ruta, c)
                 trampas.append((T_TRAMPA_PLACA, c, r))
@@ -365,6 +372,7 @@ def main(argv):
         out.append("MT_COLM = %d" % idx2["COLM_I"])     # y detrás: COLM_D, ALTO4_I, ALTO4_D...
         out.append("MT_BOCA = %d" % idx2["BOCA0_0"])    # 3 estados de 4 metatiles
         out.append("MT_PLACA = %d" % idx2["PLACA"])     # y PLACA_P (pisada)
+        out.append("MT_HUNDE = %d" % idx2["HUNDE_I"])   # HUNDE_D, HUNDEA_I, HUNDEA_D (agrietada)
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()

@@ -441,7 +441,7 @@ def suelo_colmillos(semilla=1):
 # pisada, el glifo en el oro) va a ras del suelo; la boca es una cabeza de
 # serpiente de 2x2 metatiles que sale de la pared y mira a la izquierda
 # (BOCAn_0..3 = arriba-izq, arriba-der, abajo-izq, abajo-der; n = 0 reposo,
-# 1 aviso con el ojo en el oro, 2 dispara con la mandíbula 2 px más abajo).
+# 1 aviso con el ojo encendido; la mandíbula abierta no cupo en los tiles).
 def poligono(pts):
     def dentro(px, py):
         px, py = px + .5, py + .5
@@ -505,6 +505,22 @@ def boca_grid(estado):
     return g
 
 
+def hunde_grid():
+    """Los 32 x 16 px de la losa que se hunde: dos sillares con borde y, tallada
+    en la mitad de abajo, una serpiente enroscada (la de tools/trampas2.py)."""
+    a = bloque(top=True, semilla=1)
+    g = [a[y] + a[y] for y in range(16)]
+    cx, cy = 16, 11.5
+    for i in range(46):
+        ang = i / 46 * 3.6 * math.pi
+        r = 1 + ang * .45
+        x, y = int(cx + r * math.cos(ang) * 1.6), int(cy + r * math.sin(ang) * .5)
+        if 0 <= x < 32 and 8 <= y < 15:
+            g[y][x] = 1
+    g[11][15] = 3
+    return g
+
+
 def losa_grid(pisada):
     d = 2 if pisada else 0
     g = rejilla(16, 16, 0)
@@ -552,7 +568,10 @@ def juego():
     hon = [agua(k, 0) for k in "abc"]
     t0, t1 = tocon()
     colm = {}
-    for e in range(3):                               # la boca de dardos
+    for k, n in enumerate(mitades(hunde_grid())):    # la losa que se hunde, y agrietada (f2)
+        colm["HUNDE_" + "ID"[k]] = n
+        colm["HUNDEA_" + "ID"[k]] = [(t[0], 2) for t in n]
+    for e in range(2):                               # la boca de dardos
         g = boca_grid(e)
         for k, (x0, y0) in enumerate(((0, 0), (16, 0), (0, 16), (16, 16))):
             ts = corta16([f[x0:x0 + 16] for f in g[y0:y0 + 16]], 0)
@@ -579,7 +598,7 @@ def juego():
         "LOSA": ([lo[0], lo[1], vacio, vacio], "A"),
         "AGUA": ([sup, sup, hon[0], hon[1]], "M"),
         "AGUA2": ([sup, sup, hon[2], hon[0]], "M"),
-        **{n: (ts, "S" if n.startswith(("COLM", "PLACA")) else "-") for n, ts in colm.items()},
+        **{n: (ts, "S" if n.startswith(("COLM", "PLACA", "HUNDE")) else "-") for n, ts in colm.items()},
     }
 
 
@@ -833,8 +852,10 @@ PROPS2 = {"SILLAR_TOPE": "S", "SILLAR": "S", "SILLAR_GRIETA": "S",
           "COLM_I": "S", "COLM_D": "S", "ALTO4_I": "-", "ALTO4_D": "-",
           "ALTO16_I": "-", "ALTO16_D": "-",
           # la boca de dardos (3 estados x 4) y la losa de presión (arriba, pisada)
-          **{"BOCA%d_%d" % (e, k): "-" for e in range(3) for k in range(4)},
-          "PLACA": "S", "PLACA_P": "S"}
+          **{"BOCA%d_%d" % (e, k): "-" for e in range(2) for k in range(4)},
+          "PLACA": "S", "PLACA_P": "S",
+          # la losa que se hunde: entera y agrietada (como la entera, en el rojo de f2)
+          "HUNDE_I": "S", "HUNDE_D": "S", "HUNDEA_I": "S", "HUNDEA_D": "S"}
 ANIMADOS = ("AGUA", "AGUA2", "HONDA", "ORILLA_I", "ORILLA_D", "HUNDIDO", "HUNDIDO_G")
 
 
@@ -852,6 +873,11 @@ def nombre_celda(g, r, c):
     if ch == "C":
         return "CAPITEL" if arriba != "C" else \
             "BASA" if g[r + 1][c] != "C" else "FUSTE"
+    if ch == "H":                   # la losa que se hunde: un par HH
+        k = 0
+        while c - k - 1 >= 0 and g[r][c - k - 1] == "H":
+            k += 1
+        return "HUNDE_D" if k % 2 else "HUNDE_I"
     if ch == "Z":                   # la losa de presión
         return "PLACA"
     if ch == "B":                   # la boca de dardos: un bloque de 2x2 B
