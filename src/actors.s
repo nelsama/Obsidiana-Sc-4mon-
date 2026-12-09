@@ -14,14 +14,15 @@
 .include "enemigos.inc"
 .include "cazador.inc"      ; el jefe del mundo 1 (tools/cazador.py)
 .include "efectos.inc"      ; destellos de golpe y chispas (tools/efectos.py)
-.import prop, punta, jug_dano, snd_play, sal_inicia, vid_fade
+.import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
 .import w2_init, w2_piensa, w2_dibuja, mundo, y_agacha
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
 ; para el módulo del mundo 2 (mundo2.s)
-.export mide, mira, mueve_x, px_act, sl_fin
-.export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_vx, a_t, a_ori, a_izq, a_dist, a_anim
+.export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
+.export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
+.export w2_clase
 .exportzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl
 .exportzp act_n
 
@@ -34,7 +35,10 @@ T_HUMO    = 5
 T_JEFE    = 6               ; el Cazador (jefe del mundo 1)
 T_CHISPA  = 7               ; efecto de golpe (a_est: 0 herida, 1 bloqueo)
 T_CHISPA_DUR = 9            ; frames: 3 dibujos de 3 frames
-; (los del mundo 2, desde T_W2, en hardware.s)
+; (los del mundo 2, desde T_W2, en hardware.s; sus clases, en w2_clase)
+C_ESCOLTA   = 1
+C_SIN_GOLPE = 2
+C_ROMPE     = 4
 ; estados
 A_PATRULLA = 0
 A_PERSIGUE = 1
@@ -49,7 +53,8 @@ J_SILBA    = 9
 J_DISPARO  = 10             ; tras soltar el virote: la ballesta vacía, un momento
 ; Yara (player.s)
 E_GOLPE = 2
-SLOT0   = 13                ; sprites 13-31 para enemigos (8-10: la lanza; 11 y 12: sólo la muerte de Yara)
+SLOT0   = 11                ; sprites 11-31 para enemigos (8-10: la lanza)
+SLOT0_MUERE = 13            ; mientras Yara muere, 11 y 12 son suyos
 SLOT_FIN = 32
 
 .zeropage
@@ -91,6 +96,8 @@ a_ori:  .res MAX_ACT        ; índice en la lista ($FF = no viene de la lista)
 a_anim: .res MAX_ACT
 a_dist: .res MAX_ACT        ; recorrido de la flecha
 sl_fin: .res 1              ; primer sprite que no es de los enemigos
+chispas: .res 1             ; act_dibuja: chispas que quedan para el final
+de_y:   .res 1
 l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 muerto
 .code
 
@@ -267,12 +274,13 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     stx k0
     sty k1
     lda ACT_LISTA,y         ; de la escolta del templo, de uno en uno (hay un
-    cmp #T_ARQUERO2         ; búfer de patrones y sprites para uno)
-    bne @uno
+    jsr de_escolta          ; búfer de patrones y sprites para uno)
+    bcc @uno
     ldx #MAX_ACT-1
 @otro:
-    cmp a_tipo,x
-    beq @ya
+    lda a_tipo,x
+    jsr de_escolta
+    bcs @ya
     dex
     bpl @otro
     bmi @uno
@@ -327,6 +335,20 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     lda #1
     sta l_flag,x
     ldy k1
+    rts
+.endproc
+
+; C = 1 si el tipo A es de la escolta del templo. Conserva X e Y.
+.proc de_escolta
+    cmp #T_W2
+    bcc @no
+    sty de_y                ; (k2 es la cuenta de aparece: no tocarla)
+    tay
+    lda w2_clase-T_W2,y
+    ldy de_y
+    lsr                     ; (C = bit 0: C_ESCOLTA)
+    rts
+@no:clc
     rts
 .endproc
 
@@ -456,9 +478,10 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     jmp @p
 @d: lda a_tipo,x            ; (el jefe mide 24 de ancho; los demás, 16)
     cmp #T_JEFE
-    lda #16
-    bcc @a
+    bne @n
     lda #24
+    bne @a
+@n: lda #16
 @a: jsr px_act
 @p: lda a_y,x
     clc
@@ -767,9 +790,9 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
 ; dispara un virote (dos seguidos con poca vida); de cerca embiste con el
 ; machete hasta estrellarse contra la empalizada y se queda mareado (el
 ; momento de golpearlo). Sólo se le hiere mareado o silbando (hiere): lo
-; demás (andando, apuntando, embistiendo) lo para con el machete. A media vida, una vez, silba y salen dos
-; perros por los lados.
-; a_dist: bit 7 = ya silbó, bit 6 = falta el 2.º virote.
+; demás (andando, apuntando, embistiendo) lo para con el machete. A media vida, una vez, silba y llegan dos
+; perros, de uno en uno (no caben los dos con él: son 32 sprites).
+; a_dist: bit 7 = ya silbó, bit 6 = falta el 2.º virote, bit 5 = falta el 2.º perro.
 VIDA_JEFE = 8
 J_LEJOS   = 120             ; más lejos que esto se acerca a Yara
 J_CERCA   = 80              ; más cerca, retrocede (la ballesta es de lejos)
@@ -780,6 +803,7 @@ J_TIRO    = 90              ; al atacar: desde aquí dispara; más cerca, embist
     bne @sano
     jmp herido
 @sano:
+    jsr segundo_perro
     jsr mide
     lda a_vida,x            ; a media vida, una vez: silba
     cmp #VIDA_JEFE / 2 + 1
@@ -937,20 +961,51 @@ j_fin:
     ldy #16
     jmp j_pon
 @perros:
-    lda #40                 ; los perros: uno por cada lado
-    ldy #0
-    jsr j_perro
-    lda #248
-    ldy #1
+    lda a_dist,x            ; llega el primero; el segundo, cuando caiga
+    ora #$20
+    sta a_dist,x
     jsr j_perro
     jmp j_anda
 .endproc
 
-; Un perro en X = A (mirando a la izquierda si Y = 1), al nivel del jefe.
-; Conserva X.
+; El segundo perro, cuando del primero no queda ni el humo. Conserva X.
+.proc segundo_perro
+    lda a_dist,x
+    and #$20
+    beq @r
+    ldy #MAX_ACT-1
+@l: lda a_tipo,y
+    cmp #T_PERRO
+    beq @r
+    cmp #T_HUMO
+    beq @r
+    dey
+    bpl @l
+    lda a_dist,x
+    and #$DF
+    sta a_dist,x
+    lda #FX_PERRO
+    jsr snd_play
+    ldx i
+    jsr j_perro
+@r: rts
+.endproc
+
+; Un perro por el lado más lejos de Yara, al nivel del jefe. Conserva X.
 .proc j_perro
+    ldy #0                  ; Yara a la derecha: por la izquierda, mirándola
     sty k1
+    lda #40
     sta k0
+    lda y_wx+1
+    bne @lado
+    lda y_wx
+    cmp #144
+    bcs @lado
+    inc k1                  ; Yara a la izquierda: por la derecha
+    lda #248
+    sta k0
+@lado:
     ldy #MAX_ACT-1
 @l: lda a_tipo,y
     beq @si
@@ -1168,8 +1223,13 @@ j_fin:
     lda a_tipo,x
     cmp #T_FLECHA
     beq @toca
-    cmp #T_FLECHA2
-    bcs @toca
+    cmp #T_W2
+    bcc @golpe
+    tay                     ; mundo 2: a lo que vuela o arde no se le golpea
+    lda w2_clase-T_W2,y
+    and #C_SIN_GOLPE
+    bne @toca
+@golpe:
     jsr golpe_yara
 @vivo:
     ldx i
@@ -1194,8 +1254,12 @@ j_fin:
     lda a_tipo,x            ; la flecha se rompe al dar
     cmp #T_FLECHA
     beq @rompe
-    cmp #T_FLECHA2
+    cmp #T_W2
     bcc @fin
+    tay
+    lda w2_clase-T_W2,y
+    and #C_ROMPE            ; las flechas y la antorcha se deshacen; el fuego no
+    beq @fin
 @rompe:
     lda #0
     sta a_tipo,x
@@ -1224,23 +1288,29 @@ j_fin:
     clc
     adc caja_y1,y
     sta k2
-    cpy #T_SOLDADO          ; estocada del soldado: la espada alcanza 12 px más
-    bne @mide
-    lda a_est,x
-    cmp #A_ATACA
+    lda a_est,x             ; al atacar la caja se alarga hacia delante: la
+    cmp #A_ATACA            ; cabeza de la culebra 16 px, la espada del
+    bne @mide               ; soldado 12
+    lda #16
+    cpy #T_CULEBRA
+    beq @alarga
+    cpy #T_SOLDADO
     bne @mide
     lda a_t,x
     cmp #20
     bcs @mide
-    lda k1
+    lda #12
+@alarga:
+    pha
     clc
-    adc #12
+    adc k1
     sta k1
-    lda a_izq,x
+    pla
+    ldy a_izq,x
     beq @mide
-    lda sx
+    eor #$FF                ; sx - A
     sec
-    sbc #12
+    adc sx
     sta sx
     bcs @mide
     dec sx+1
@@ -1459,12 +1529,16 @@ j_fin:
 @v: sta a_vx,x
     rts
 @muere:
-    lda a_tipo,x            ; el Cazador vencido: fin del nivel (Yara se queda
-    cmp #T_JEFE             ; a la vista, no entra en ningún pórtico)
+    lda a_tipo,x            ; el Cazador vencido suelta la tablilla (salida.s):
+    cmp #T_JEFE             ; el nivel acaba cuando Yara la recoge
     bne @m
-    jsr sal_inicia
-    lda #0
-    sta y_oculta
+    ldy a_y,x
+    lda a_xl,x
+    pha
+    lda a_xh,x
+    tax
+    pla
+    jsr tab_inicia
     lda #$1F                ; destello blanco: sube a todo blanco y vuelve
     ldx #1
     ldy #1
@@ -1542,20 +1616,59 @@ j_fin:
 .endproc
 
 ; ---------------------------------------------------------------------------
-; Sprites 10-31: los enemigos que se ven, por orden de casilla.
+; Sprites 11-31: los enemigos que se ven. Si no caben todos se queda fuera lo
+; último: primero se dibuja el jefe, después los demás por orden de casilla y
+; al final las chispas de los golpes. (Después de jug_dibuja: con y_mpack, Yara
+; ya ha escrito los sprites 11 y 12.)
 .proc act_dibuja
     lda #SLOT0
-    sta sl
+    ldy y_mpack
+    beq @s
+    lda #SLOT0_MUERE
+@s: sta sl
+    ldx #MAX_ACT-1          ; el jefe, antes que nada
+@j: lda a_tipo,x
+    cmp #T_JEFE
+    beq @jefe
+    dex
+    bpl @j
+    bmi @resto
+@jefe:
+    stx i
+    jsr dibuja_uno
+@resto:
+    lda #0
+    sta chispas
     ldx #0
 @b: stx i
     lda a_tipo,x
     beq @sig
-    jsr dibuja_uno
+    cmp #T_JEFE
+    beq @sig
+    cmp #T_CHISPA
+    bne @d
+    inc chispas             ; (para el final)
+    bne @sig
+@d: jsr dibuja_uno
 @sig:
     ldx i
     inx
     cpx #MAX_ACT
     bne @b
+    lda chispas
+    beq @sin
+    ldx #0
+@c: stx i
+    lda a_tipo,x
+    cmp #T_CHISPA
+    bne @sig2
+    jsr dibuja_uno
+@sig2:
+    ldx i
+    inx
+    cpx #MAX_ACT
+    bne @c
+@sin:
     ldx sl                  ; apaga los que sobran
 @off:
     cpx sl_fin
@@ -1926,11 +2039,15 @@ chispa_tab: .byte EF_GOLPE1, EF_GOLPE2, EF_GOLPE3, EF_BLOQUEO1, EF_BLOQUEO2, EF_
 soldado_tab: .byte EF_SOLDADO1, EF_SOLDADO2, EF_SOLDADO3, EF_SOLDADO4, EF_SOLDADO5, EF_SOLDADO6
 perro_tab:   .byte EF_PERRO1, EF_PERRO2, EF_PERRO3, EF_PERRO4
 ; por tipo (0 nada, soldado, perro, arquero, flecha, humo, jefe)
-vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1    ; (la chispa no viene de la lista)
-caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0
-caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7
-caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27
-caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29
+vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1, 2, 1, 1, 3, 1, 1, 2    ; (la chispa no viene de la lista)
+caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0, 3, 3, 2, 3, 2, 1, 0
+caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7, 9, 9, 11, 10, 11, 13, 24
+caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27, 2, 3, 4, 2, 8, 10, 16
+caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29, 31, 13, 15, 31, 20, 22, 28
+; mundo 2, por tipo desde T_W2: 1 de la escolta, 2 no se golpea, 4 se rompe al dar
+w2_clase:  .byte C_ESCOLTA, C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE|C_ROMPE
+           .byte C_ESCOLTA, C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE
+           .byte C_ESCOLTA, 0, 0, 0
 ; frame del jefe por estado (0-10); andando alterna con CAZ_CAMINA
 fase_estrella: .byte 0, 5, 11  ; (las 3 repartidas en la vuelta)
     ESTRELLAS_VUELTA

@@ -183,7 +183,9 @@ BASE_PAT = 64
 def bytes_de(ruta):
     import re
     n = 0
-    for l in open(ruta, encoding="utf-8"):
+    texto = open(ruta, encoding="utf-8").read()
+    trozo = texto.split(".macro CAZ_FRAMES")[1].split(".endmacro")[0]   # (sólo esa tabla)
+    for l in trozo.splitlines():
         m = re.match(r"\s*\.byte ([\d,]+)", l)
         if m:
             n += len(m[1].split(","))

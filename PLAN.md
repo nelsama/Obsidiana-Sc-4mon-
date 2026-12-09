@@ -19,7 +19,9 @@ hundidos, hasta la fortaleza del volcán.
 - **Comienzo** (hecho): Yara cree ser la única superviviente («nadie quedó en
   pie»: las que no murieron fueron llevadas, no quedaron en la aldea).
 - **Mundo 1, Selva:** persigue a los saqueadores. Al vencer al Cazador
-  recupera la Lanza («LA OBSIDIANA VUELVE A SUS MANOS», final del 1-5).
+  sólo encuentra su recibo, la tablilla («LA TABLILLA TIENE EL SELLO DEL
+  IMPERIO», final del 1-5). **La Lanza la tiene el General hasta el final**
+  (decidido por el usuario el 2026-12-09; Yara sigue con su azagaya).
 - **Interludio 1 → 2:** en el campamento del Cazador descubre que **no es la
   última**: el imperio se llevó amazonas cautivas hacia el volcán. Desde aquí
   el objetivo es liberarlas.
@@ -971,6 +973,103 @@ Nombres 8.3 en mayúsculas.
          `probar_yara`, `probar_objetos`, `probar_niveles` y `probar_jefe`
          (falló una vez por su bot), bien; `probar_carga`, el arranque en
          7,2 s (límite 6 s).
+       - **Paso 2 hecho (2026-12-07, en el emulador).** Portador de antorcha
+         (2 de vida; col 71 del 2-1): se acerca andando sin salirse de la
+         repisa y, entre 24 y 110 px, la lanza en arco; al caer arde 150
+         frames y quema, y en el agua se apaga. No lanza otra mientras tanto
+         (13 sprites suyos + 4 = los 17 libres). La antorcha y el fuego usan
+         22 patrones fijos (39-47, 53-62, 105-107). `w2_clase` (`actors.s`)
+         dice qué es cada tipo: escolta, no se golpea, se rompe al dar.
+         Módulo: 1,8 KB de 4. Los cuadros de la escolta se copian un frame
+         más tarde si la cámara está pintando columnas: sin eso el peor frame
+         pasaba del 50 %; queda en 49,5 %, sin margen. Pruebas de enemigos,
+         jefe, Yara, objetos y niveles, bien.
+       - **Paso 3 hecho (2026-12-07, en el emulador).** Carcelero (tipo 14,
+         letra `c`; 3 de vida): se acerca sin salirse de la repisa y, a menos
+         de 45 px, prepara el látigo (30 frames de aviso), lo chasquea y lo
+         recoge. El látigo llega 40 px por delante y da en las filas 6-9 de
+         su caja: se esquiva agachada, saltando o rodando. Hasta 17 sprites,
+         justo los libres. Los cuadros de la escolta se copian ahora a 6
+         patrones por frame (dos registros: el visible y el pendiente); el
+         chasquido de golpe llevaba el frame a 8.435 µs y así el peor con él
+         queda en 7.604 (46 %). El recorrido del 2-1 daba 7,3 u 8,5 ms según
+         la pasada (pico junto al arquero del final): arreglado, ver abajo.
+         Corregido de paso `pared`: todos los tipos desde el jefe miraban la
+         pared a 24 px, no sólo él. No está en el mapa del 2-1 (es del 2-2 en
+         adelante); se probó puesto temporalmente en la col 10. Pruebas de
+         enemigos, jefe, Yara, objetos y niveles, bien (jefe y Yara fallaron
+         una vez y pasaron al repetirlas).
+       - **Paso 4 hecho (2026-12-07, en el emulador).** Las bestias:
+         murciélago (tipo 15, letra `m`, 1 de vida: colgado, se suelta, vuela
+         en onda y pica hasta la altura de Yara), piraña (16, `p`, 1: avisa
+         con un chapoteo, salta del agua y vuelve) y culebra de agua (17, `v`,
+         2: nada, se alza en S como aviso y lanza la cabeza). El mordisco hace
+         daño 8 frames después de salir la cabeza: ahí se la para con la
+         estocada agachada, empezada al final del aviso; al atacar su caja se
+         alarga 16 px hacia delante. Usan las paletas de la escolta porque las
+         8 de sprite están ocupadas (piraña carmesí, culebra dorada,
+         murciélago pardo con alas carmesí). Para el mapa: como mucho 2 de
+         escolta o bestias en pantalla (hay dos canales de cuadros) y la
+         culebra necesita agua ancha, unas 5 columnas o más. Peor frame con
+         dos bestias 7.204 µs (43 %); recorrido del 2-1, 7.123. W2.ENE: 12.237 B
+         (OBSIDIAN.DAT, 93 KB); quedan unos 1.050 B de código. No están en el
+         mapa del 2-1 (paso 5); se probaron puestas temporalmente. Pruebas de
+         enemigos, jefe, Yara, objetos y niveles, bien.
+         GIF: `graficos/templo_juego/emulador_2-1_bestias.gif`.
+       - **Paso 5 hecho (2026-12-08, en el emulador).** Mapa del 2-1 con
+         todo: arqueros (cols 38 y 123), portador (71), piraña en el primer
+         salto (col 13, centrada en el hueco de 2 columnas) y, entre el
+         portador y el segundo arquero, otra piraña (col 94, en el agua de
+         4 columnas con el tocón) y un murciélago (col 102) colgado de una
+         cornisa rota nueva (fila 6, cols 102-103). Regla de pantalla
+         (20 columnas), ahora comprobada por `separa_w2` en `tools/nivel.py`:
+         uno de la escolta solo, o dos bestias; entre dos de la escolta, 28
+         columnas o más. Sin esa separación faltarían sprites (arquero 13 +
+         murciélago 10 > 19). La piraña acecha a menos de 80 px y salta cada
+         ~2,5 s: se cruza justo después de su chapoteo; un robot de prueba
+         lo logró sin daño en las dos zonas. Recorrido del 2-1 (`REAL=1
+         TEMPLO=1 FANTASMA=1`): peor frame 7.7 ms (46 %), ningún VBLANK
+         tarde. Pruebas de enemigos, Yara, objetos, niveles y jefe, bien (la del
+         jefe falló dos veces seguidas por su robot y pasó a la tercera).
+         GIF: `graficos/templo_juego/emulador_2-1_bestias_mapa.gif`.
+         Culebra y carcelero quedan para el 2-2 en adelante.
+
+**Arreglo del Cazador (2026-12-07, lo vio el usuario).** Con los dos perros al
+jefe le faltaban las piernas: la escena pedía hasta 42 sprites y hay 32. Venía
+de agrandar el perro (de 4 a 6 sprites, 2026-12-01) y de reservar el 11 y el 12
+para la muerte (2026-12-06). Ahora los perros llegan de uno en uno (el segundo
+cuando no queda ni el humo del primero, por el lado más lejos de Yara), el jefe
+se dibuja primero y las chispas las últimas, y los sprites 11 y 12 vuelven a
+los enemigos salvo mientras Yara muere. `probar_jefe` comprueba que se le ve
+entero con un perro en pantalla. (Un golpe mientras silba corta la llamada y
+no vienen perros; ya era así.)
+
+**El pico del 2-1 (2026-12-07).** Cronometrado por tramos, el frame lento
+juntaba la copia de los 8 patrones de Yara (2,7 ms), pintar columnas (1,3) y la
+animación del agua (1 ms, un frame de cada dos: de ahí que diera 7,3 u 8,5 ms
+según la pasada). Desenrolladas `vid_spat_ps` y `anima` (`video.s`): 1,8 y
+0,75 ms; el recorrido queda entre 6,5 y 7,3 ms (39-44 %) y el mundo 1 también
+gana (enemigos: de 8,2 a 7,0 ms). El binario crece 450 B (19.851 de 21.952).
+Ojo: las variables (VARS) van justas (en el paso 4 se liberaron unos 150 B).
+
+**Interludio 1 → 2 en el juego (2026-12-09, en el emulador).** Al caer, el
+Cazador suelta la tablilla (`salida.s`, sprites 28-31, patrones 53-62 y 245+
+de `W1L5.CHR`): salta, rebota donde murió, brilla y a los 48 frames Yara puede
+recogerla; entonces suenan la fanfarria y la frase del 1-5. Siguen las 3
+páginas (`H4`-`H6`, las pinta `menu.s` como la historia; `tools/historia.py`
+las saca del arte aprobado, juntando 7 tiles de la 2.ª que difieren en 2
+píxeles como mucho) y el 2-1. «Continuar» con el mundo 1 superado entra
+directo al 2-1 (no hay mapa del mundo 2); al superarlo o perder la partida se
+vuelve al título. Binario 21.510 de 21.952 B; `OBSIDIAN.DAT`, 107 KB.
+Arreglado de paso un fallo de la misma tarde: `efectos.py` contaba la tabla de
+la tablilla como del Cazador y las chispas del golpe salían como sprites
+sueltos flotando (lo vio el usuario). Pruebas de jefe (ahora llega
+hasta el 2-1), Yara, enemigos, menú, salida, objetos, niveles, PSRAM y río,
+bien. Falta la placa.
+
+**48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
+48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
+la vez, los dos perros juntos) está sin decidir.
 
 Cada fase termina con una prueba en el emulador y la luz verde del usuario.
 
@@ -1167,9 +1266,10 @@ de enemigos por línea podría subir) y la tabla de scroll por línea
 
 ### La muerte de Yara (2026-12-05)
 
-Tras el dibujo de herida (20 frames) hay dos muertes, al azar (`y_mvar`, el bit bajo de
-los µs del timer): **A** cae hacia delante y queda boca abajo; **C** se apoya en la
-lanza, se arrodilla y se derrumba sobre ella. Salen de `tools/morir.py` (esqueleto
+Tras el dibujo de herida (20 frames) hay dos muertes (`y_mvar`): **C** (se apoya en
+la lanza, se arrodilla y se derrumba sobre ella) cuando le quedan vidas, y **A** (cae
+hacia delante y queda tendida) cuando pierde la última (pedido por el usuario el
+2026-12-07; antes salían al azar). Salen de `tools/morir.py` (esqueleto
 completo: pelvis, torso, cabeza, trenza, brazos, piernas y lanza, apoyado en el
 suelo; con la trenza y el bikini como en el juego) y `tools/muerte.py` los
 cuantiza a baldosas de 8x8 y escribe `MUERTE.ANI` (2.668 B, 119 patrones, 12

@@ -49,7 +49,7 @@ TEXTOS = [
     ["Las huellas de la columna se",
      "perdían en las ruinas del templo",
      "de la Serpiente. Yara apretó la",
-     "Lanza y bajó hacia el agua."],
+     "azagaya y bajó hacia el agua."],
 ]
 
 

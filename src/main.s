@@ -9,7 +9,7 @@
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
-.import sal_init, sal_frame
+.import sal_init, sal_frame, tab_frame, tab_dibuja, interludio
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
 .import niv_carga, cam_init, cam_sigue
@@ -92,6 +92,8 @@ con_ram:
     bcc @nueva_p
 .else
 @titulo:
+    lda #1
+    sta mundo
     jsr titulo              ; A = 0 nueva partida, 1 continuar, 2 salir
     beq @nueva
     cmp #1
@@ -108,6 +110,9 @@ con_ram:
     sta y_vidas
     lda sav+5
     sta o_jade
+    lda progreso            ; el mundo 1 superado: al templo (sin mapa aún)
+    cmp #N_NIV_W1
+    bcs @templo
     jmp @mapa
 @nueva:
     jsr historia            ; la historia del comienzo
@@ -125,7 +130,17 @@ con_ram:
     sta progreso
 @guarda:
     jsr sav_guarda          ; y se guarda la partida
-    jmp @mapa
+    lda niv_num
+    cmp #N_NIV_W1
+    bne @mapa
+    jsr interludio          ; vencido el Cazador: la tablilla, y al templo
+@templo:
+    lda #2
+    sta mundo
+    lda #1
+    sta niv_num
+    jsr jugar               ; el 2-1 (superado o no, de momento, al título)
+    jmp @titulo
 .endif
 
 ; Partida nueva: sin jade ni sellos, vidas a tope.
@@ -248,6 +263,7 @@ bucle:
     jsr jug_frame
     jsr obj_frame
     jsr act_frame
+    jsr tab_frame
     lda y_reaparece         ; perdió una vida (1) o la partida (2)
     beq @camara
     cmp #2
@@ -275,6 +291,7 @@ bucle:
     jsr cam_sigue
     jsr jug_dibuja
     jsr act_dibuja
+    jsr tab_dibuja
     jsr vid_sol             ; (mundo 2)
     jsr hud_frame
     jsr spr_prepara

@@ -11,7 +11,7 @@
 .import x5
 .import carga_menu, carga_anim_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
-.export titulo, mapa, historia
+.export titulo, mapa, historia, interludio
 .exportzp progreso, p_visto, N_NIV_W1   ; (N_NIV_W1: la música del jefe, main.s)
 
 COL_CURSOR = 12
@@ -34,6 +34,10 @@ m_c:    .res 1
 m_x:    .res 1
 m_y:    .res 1
 .bss
+m_fin:  .res 1              ; página siguiente a la última
+m_col:  .res 1              ; el color que cambia: entrada, tabla y contador
+m_tab:  .res 1
+m_cnt:  .res 1
 m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 .code
 
@@ -199,11 +203,22 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     rts
 .endproc
 
-; La historia del comienzo (partida nueva): N_PAGINAS páginas, cada una con
+; La historia del comienzo (partida nueva) y el interludio 1 -> 2: páginas con
 ; sus tiles (Hn.CHR) y su pantalla (Hn.PAN); FIRE pasa de página.
+.proc interludio
+    lda #N_PAGINAS + 1
+    ldx #N_PAGINAS + N_INTER + 1
+    bne paginas
+.endproc
+
 .proc historia
     lda #1
+    ldx #N_PAGINAS + 1
+.endproc                    ; (sigue)
+
+.proc paginas               ; desde la A hasta la X - 1
     sta m_sel
+    stx m_fin
 @pag:
     lda m_sel
     ora #'0'                ; (en RAM: se cambia el dígito)
@@ -213,10 +228,21 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     ldy m_sel
     jsr pantalla
     ldx m_sel
-    lda hist_anim-1,x       ; sus tiles animados (las llamas): Hn.AN1
+    lda hist_col_i-1,x      ; el color que cambia (los grabados, el fuego)
+    sta m_col
+    lda hist_col_t-1,x
+    sta m_tab
+    lda hist_anim-1,x       ; sus grupos de tiles animados
     beq @yara
-    txa
+    sta m_n
+    ldy #0
+@a: sty m_i
+    lda m_sel
     jsr carga_anim_menu
+    ldy m_i
+    iny
+    cpy m_n
+    bne @a
 @yara:
     ldx m_sel
     lda hist_yara_x-1,x     ; y Yara, si sale
@@ -234,9 +260,30 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     jsr vid_negro
     inc m_sel
     lda m_sel
-    cmp #N_PAGINAS + 1
+    cmp m_fin
     bcc @pag
     rts
+.endproc
+
+; El color que cambia de la página (m_col = su entrada, 0 = ninguno): 16
+; colores, uno cada 8 frames. Justo tras el volcado, aún en el VBLANK.
+.proc color
+    lda m_col
+    beq @r
+    sta VID_PAL_PTR
+    inc m_cnt
+    lda m_cnt
+    lsr
+    lsr
+    and #$1E
+    clc
+    adc m_tab
+    tay
+    lda hist_colores,y
+    sta VID_PAL_LO
+    lda hist_colores+1,y
+    sta VID_PAL_HI
+@r: rts
 .endproc
 
 ; m_sel = A, pero no más allá del último nivel del mundo.
@@ -299,6 +346,9 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 ; de la página n de la historia) y la pantalla A/X, y la dibuja.
 .proc pantalla
     sty m_chr
+    ldy #0
+    sty m_col               ; (sin color que cambie)
+    sty m_cnt
     pha
     txa
     pha
@@ -384,6 +434,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     jsr spr_prepara
     jsr vid_frame
     jsr vid_flush
+    jsr color
     jsr snd_frame
     jmp input_read
 .endproc

@@ -5,44 +5,69 @@
 ;
 ; Los cuadros (W2.ENE, tools/w2ene.py) están en la PSRAM. Cada cuadro tiene un
 ; registro (n, y por sprite dx, dy, FLAGS y dónde está su patrón); al cambiar de
-; cuadro se lee el registro a la RAM y sus patrones se copian al búfer de
-; sprites que no se está viendo (doble búfer, como el de Yara). Sólo cabe uno
-; de la escolta en pantalla: un búfer.
+; cuadro sus patrones se copian al búfer de sprites que no se está viendo
+; (doble búfer, como el de Yara), como mucho LOTE por frame: mientras tanto se
+; sigue viendo el cuadro anterior. Los registros se leen de la PSRAM. Hay dos
+; canales (dos búferes dobles): caben a la vez dos entre escolta y bestias.
 .include "hardware.s"
 .include "w2ene.inc"
-.import vid_spat_i, prop, snd_play
-.import mide, mira, mueve_x, px_act
-.import a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_vx, a_t, a_ori, a_izq, a_dist, a_anim
+.import vid_spat_i, prop, snd_play, jug_dano, y_agacha
+.import mide, mira, mueve_x, mueve_y, anda, tope, px_act
+.import a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
 .import x5, spr_x8, sl_fin
 .import w2e_ps
-.importzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl, px, py, cam_x, y_wx, y_wy
+.importzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl, px, py, cam_x, cam_cols, y_wx, y_wy, frames
 .export w2_init, w2_piensa, w2_dibuja
 
 MAX_ACT = 8
 A_PATRULLA = 0
 A_ATACA    = 2              ; (el arquero: acaba de soltar la cuerda)
 A_HERIDO   = 3
+A_SACA     = 4              ; (el portador: coge otra antorcha)
 A_APUNTA   = 5
-; búferes de sprite de la escolta (libres en el mundo 2: no hay soldados ni
-; perros): 18 patrones cada uno
-BUF0 = 18
-BUF1 = 87
-REG_MAX = 1 + 17 * 5
+; búferes de sprite de los dos canales, 18 patrones cada uno (en el mundo 2 no
+; hay soldados ni perros)
+BUF0A = 18
+BUF0B = 87
+BUF1A = 108
+BUF1B = 131
+LOTE = 6                    ; patrones por frame (17 de golpe: medio frame de CPU)
+AGUA = 176                  ; línea del agua (Y del mundo)
 
 .bss
-e_cuadro: .res 1            ; cuadro que hay en el búfer en uso ($FF = ninguno)
-e_base:   .res 1            ; primer patrón de ese búfer
+c_tipo:   .res 2            ; de quién es el canal (0 = libre)
+c_dueno:  .res 2            ; y en qué casilla está
+c_visto:  .res 2            ; último frame en que se usó
+c_cuadro: .res 2            ; cuadro que se ve ($FF = ninguno)
+c_pend:   .res 2            ; el que se está copiando ($FF = ninguno)
+c_kc:     .res 2            ; patrones ya copiados de ese
+c_base:   .res 2            ; búfer visible
+c_otro:   .res 2            ; y el que se llena
+cc:       .res 1            ; canal en curso
+e_n:      .res 1            ; sprites del pendiente
 e_k:      .res 1
-e_reg:    .res REG_MAX      ; su registro
+e_lote:   .res 1
+e_copia:  .res 1            ; frame en que ya se copió un lote
+t_bx:     .res 2            ; antorcha y fuego: X en pantalla de su esquina
+t_i:      .res 1            ; y por dónde va su registro
+t_n:      .res 1            ; y los sprites que le quedan
 
 .code
 ; Nivel nuevo (o vuelta a empezar): nada cargado. En RAM normal: se llama
 ; antes de que el módulo esté copiado.
 .proc w2_init
-    lda #$FF
-    sta e_cuadro
-    lda #BUF1
-    sta e_base
+    lda #0
+    sta c_tipo
+    sta c_tipo+1
+    sta e_copia
+    lda #BUF0A
+    sta c_base
+    lda #BUF0B
+    sta c_otro
+    lda #BUF1A
+    sta c_base+1
+    lda #BUF1B
+    sta c_otro+1
     rts
 .endproc
 
@@ -52,8 +77,685 @@ e_reg:    .res REG_MAX      ; su registro
 .proc w2_piensa
     lda a_tipo,x
     cmp #T_ARQUERO2
-    beq arquero
-    jmp flecha
+    bne @a
+    jmp arquero
+@a: cmp #T_MURCIELAGO
+    bne @b1
+    jmp murcielago
+@b1:cmp #T_PIRANA
+    bne @b2
+    jmp pirana
+@b2:cmp #T_CULEBRA
+    bne @b3
+    jmp culebra
+@b3:cmp #T_CARCELERO
+    bne @c
+    jmp carcelero
+@c: cmp #T_PORTADOR
+    bne @p
+    jmp portador
+@p: cmp #T_TEA
+    bne @f
+    jmp tea
+@f: cmp #T_FUEGO
+    bne @fl
+    inc a_anim,x
+    dec a_t,x               ; el fuego se apaga solo
+    bne @r
+    lda #0
+    sta a_tipo,x
+@r: rts
+@fl:jmp flecha
+.endproc
+
+; Portador de antorcha: se acerca andando (sin salirse de su repisa) y, a
+; media distancia, la prepara, la lanza en arco y saca otra. No lanza mientras
+; la anterior vuele o arda.
+.proc portador
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @sano
+    dec a_t,x
+    bne @r
+    lda #A_PATRULLA
+    sta a_est,x
+    lda #20
+    sta a_t,x
+@r: rts
+@sano:
+    jsr mide
+    lda a_est,x
+    cmp #A_APUNTA
+    bne @no_ap
+    dec a_t,x
+    bne @r
+    lda #A_ATACA
+    sta a_est,x
+    lda #16
+    sta a_t,x
+    jmp lanza
+@no_ap:
+    cmp #A_ATACA
+    bne @no_at
+    dec a_t,x
+    bne @r
+    lda #A_SACA
+    sta a_est,x
+    lda #36
+    sta a_t,x
+    rts
+@no_at:
+    cmp #A_SACA
+    bne @anda
+    dec a_t,x
+    bne @r
+    lda #A_PATRULLA
+    sta a_est,x
+    lda #40
+    sta a_t,x
+    rts
+@anda:
+    lda a_t,x
+    beq @listo
+    dec a_t,x
+@listo:
+    lda dist                ; sólo si está cerca y más o menos a su altura
+    cmp #170
+    bcs @r
+    lda dyab
+    cmp #56
+    bcs @r
+    jsr mira
+    lda a_t,x
+    bne @acerca
+    lda dist
+    cmp #24
+    bcc @acerca
+    cmp #111
+    bcs @acerca
+    ldy #MAX_ACT-1          ; ¿hay una antorcha suya en el aire o ardiendo?
+@h: lda a_tipo,y
+    cmp #T_TEA
+    beq @acerca
+    cmp #T_FUEGO
+    beq @acerca
+    dey
+    bpl @h
+    lda #A_APUNTA
+    sta a_est,x
+    lda #24
+    sta a_t,x
+    rts
+@acerca:
+    lda dist
+    cmp #72
+    bcc @q
+    lda #8                  ; medio píxel por frame
+    jsr anda
+    jsr tope                ; pared o borde: se queda
+    bcs @q
+    jsr mueve_x
+    inc a_anim,x
+@q: rts
+.endproc
+
+; El portador X lanza su antorcha hacia donde está Yara (dist): sube a 2,5
+; px/frame, cae con 1/8 y vuelve a su altura en 40 frames.
+.proc lanza
+    ldy #MAX_ACT-1
+@l: lda a_tipo,y
+    beq @si
+    dey
+    bpl @l
+    rts
+@si:
+    lda #T_TEA
+    sta a_tipo,y
+    lda #$FF
+    sta a_ori,y
+    lda #0
+    sta a_xf,y
+    sta a_yf,y
+    sta a_t,y
+    sta a_anim,y
+    sta a_est,y
+    lda a_izq,x
+    sta a_izq,y
+    lda a_y,x
+    sec
+    sbc #4                  ; sale de la mano, en alto
+    sta a_y,y
+    lda #<-40
+    sta a_vy,y
+    lda dist                ; vx (4.4) = dist * 16 / 40, casi 3/8 de dist
+    lsr
+    lsr
+    sta k0
+    lsr
+    clc
+    adc k0
+    sta k0
+    lda #8
+    sta k1
+    lda a_izq,x
+    beq @v
+    lda #0
+    sec
+    sbc k0
+    sta k0
+    lda #<-8
+    sta k1
+@v: lda k0
+    sta a_vx,y
+    lda a_xl,x
+    clc
+    adc k1
+    sta a_xl,y
+    lda k1
+    and #$80
+    beq @m
+    lda #$FF
+@m: adc a_xh,x
+    sta a_xh,y
+    lda #FX_FLECHA
+    jsr snd_play
+    ldx i
+    rts
+.endproc
+
+; La antorcha en el aire: al tocar suelo se queda ardiendo; en el agua se
+; apaga.
+.proc tea
+    inc a_anim,x
+    jsr mueve_x
+    lda a_vy,x
+    bmi @g
+    cmp #48                 ; como mucho 3 px/frame
+    bcs @m
+@g: clc
+    adc #2
+    sta a_vy,x
+@m: jsr mueve_y
+    lda a_y,x
+    cmp #161                ; su base (a_y + 15) ya en el agua
+    bcc @alto
+    cmp #224
+    bcc @apaga
+@alto:
+    lda a_vy,x
+    bmi @pared              ; subiendo no se posa
+    lda #8
+    jsr px_act
+    lda a_y,x
+    clc
+    adc #15
+    sta py
+    jsr prop
+    ldx i
+    and #P_SOLIDO|P_ARRIBA
+    beq @pared
+    lda py                  ; posada: la base en lo alto de la celda
+    and #$F0
+    sec
+    sbc #15
+    sta a_y,x
+    lda #T_FUEGO
+    sta a_tipo,x
+    lda #150
+    sta a_t,x
+    lda #0
+    sta a_vx,x
+    rts
+@pared:
+    lda #8
+    jsr px_act
+    lda a_y,x
+    clc
+    adc #8
+    sta py
+    jsr prop
+    ldx i
+    and #P_SOLIDO
+    beq @r
+    lda #0                  ; contra un muro: cae pegada a él
+    sta a_vx,x
+@r: rts
+@apaga:
+    lda #0
+    sta a_tipo,x
+    rts
+.endproc
+
+; Carcelero: se acerca andando (sin salirse de su repisa) hasta el alcance del
+; látigo; lo prepara (30 frames de aviso), lo chasquea (18) y lo recoge (16).
+; El látigo llega 40 px por delante de su caja y va a la altura del pecho:
+; se esquiva agachada, saltando o rodando.
+.proc carcelero
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @sano
+    dec a_t,x
+    bne @r
+    lda #A_PATRULLA
+    sta a_est,x
+    lda #20
+    sta a_t,x
+@r: rts
+@sano:
+    jsr mide
+    lda a_est,x
+    cmp #A_APUNTA
+    bne @no_ap
+    dec a_t,x
+    bne @r
+    lda #A_ATACA
+    sta a_est,x
+    lda #18
+    sta a_t,x
+    rts
+@no_ap:
+    cmp #A_ATACA
+    bne @no_at
+    dec a_t,x
+    beq @recoge
+    lda a_t,x               ; da cuando ya se ve extendido (el dibujo va unos
+    cmp #12                 ; frames por detrás: se copia por lotes)
+    bcs @r
+    cmp #11
+    bne @latigo
+    lda #FX_LANZAR          ; el chasquido
+    jsr snd_play
+    ldx i
+@latigo:
+    jmp latigazo
+@recoge:
+    lda #A_SACA
+    sta a_est,x
+    lda #16
+    sta a_t,x
+    rts
+@no_at:
+    cmp #A_SACA
+    bne @anda
+    dec a_t,x
+    bne @r
+    lda #A_PATRULLA
+    sta a_est,x
+    lda #50
+    sta a_t,x
+    rts
+@anda:
+    lda a_t,x
+    beq @listo
+    dec a_t,x
+@listo:
+    lda dist
+    cmp #170
+    bcs @q
+    lda dyab
+    cmp #56
+    bcs @q
+    jsr mira
+    lda dist
+    cmp #45
+    bcs @acerca
+    lda dyab
+    cmp #24
+    bcs @acerca
+    lda a_t,x               ; a tiro: espera al descanso sin arrimarse más
+    bne @q
+    lda #A_APUNTA
+    sta a_est,x
+    lda #30
+    sta a_t,x
+    rts
+@acerca:
+    lda dist
+    cmp #20
+    bcc @q
+    lda #8                  ; medio píxel por frame
+    jsr anda
+    jsr tope                ; pared o borde: se queda
+    bcs @q
+    jsr mueve_x
+    inc a_anim,x
+@q: rts
+.endproc
+
+; El látigo extendido: da si Yara está delante, entre 4 y 52 px, y su cuerpo
+; cruza las filas 6-9 de la caja del carcelero (agachada empieza 8 px más abajo).
+.proc latigazo
+    lda yizq
+    cmp a_izq,x
+    bne @r
+    lda dist
+    cmp #4
+    bcc @r
+    cmp #53
+    bcs @r
+    ldy #33                 ; de pie: dy de -25 a 7
+    lda y_agacha
+    cmp #4                  ; AG_ABAJO (player.s)
+    bcc @p
+    ldy #25                 ; agachada: dy de -25 a -1
+@p: sty k0
+    lda y_wy
+    sec
+    sbc a_y,x
+    clc
+    adc #25
+    cmp k0
+    bcs @r
+    lda yizq
+    jsr jug_dano
+    ldx i
+@r: rts
+.endproc
+
+; Murciélago: cuelga hasta que Yara pasa cerca; se suelta, vuela tras ella en
+; onda y, cuando la tiene debajo, pica y vuelve a subir.
+.proc murcielago
+    inc a_anim,x
+    jsr mide
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @sano
+    dec a_t,x
+    bne @r
+    lda #A_SACA
+    sta a_est,x
+@r: rts
+@sano:
+    cmp #A_PATRULLA         ; colgado
+    bne @suelta
+    lda dist
+    cmp #88
+    bcs @r
+    lda dyab
+    cmp #100
+    bcs @r
+    lda #A_APUNTA
+    sta a_est,x
+    lda #24
+    sta a_t,x
+    rts
+@suelta:
+    cmp #A_APUNTA
+    bne @vuela
+    dec a_t,x
+    bne @r
+    jsr mira
+    lda #A_SACA
+    sta a_est,x
+    lda #40
+    sta a_t,x
+    rts
+@vuela:
+    cmp #A_ATACA
+    beq @pica
+    lda a_t,x
+    beq @listo
+    dec a_t,x
+@listo:
+    lda dist                ; de lejos, hacia ella; de cerca, sigue de largo
+    cmp #56
+    bcc @x
+    jsr mira
+@x: lda #12                 ; 3/4 de px por frame
+    jsr anda
+    jsr mueve_x
+    lda a_anim,x            ; en onda, hacia 8 px por encima de ella
+    and #1
+    bne @w
+    lda y_wy
+    sec
+    sbc #8
+    sta k0
+    lda a_anim,x
+    and #32
+    beq @o
+    lda k0
+    sec
+    sbc #16
+    sta k0
+@o: lda a_y,x
+    cmp k0
+    beq @w
+    bcs @sube
+    inc a_y,x
+    bne @w
+@sube:
+    dec a_y,x
+@w: lda a_t,x
+    bne @r2
+    lda dist
+    cmp #40
+    bcs @r2
+    lda y_wy                ; sólo si está por encima
+    cmp a_y,x
+    bcc @r2
+    lda #A_ATACA
+    sta a_est,x
+    lda #20
+    sta a_t,x
+@r2:rts
+@pica:
+    jsr mueve_x
+    lda a_y,x
+    cmp y_wy                ; hasta su altura
+    bcs @fin
+    adc #2
+    sta a_y,x
+    dec a_t,x
+    bne @r2
+@fin:
+    lda #A_SACA
+    sta a_est,x
+    lda #90
+    sta a_t,x
+    rts
+.endproc
+
+; Piraña: escondida bajo el agua; cuando Yara se acerca, chapotea (el aviso),
+; salta en arco y vuelve a caer.
+.proc pirana
+    inc a_anim,x
+    jsr mide
+    lda a_est,x
+    cmp #A_APUNTA
+    beq @aviso
+    cmp #A_ATACA
+    beq @salto
+    cmp #A_SACA
+    beq @cae
+    lda #AGUA               ; escondida (al aparecer, aún en su fila)
+    sta a_y,x
+    lda a_t,x
+    beq @mira
+    dec a_t,x
+    rts
+@mira:
+    lda dist
+    cmp #80
+    bcs @r
+    jsr mira
+    lda #A_APUNTA
+    sta a_est,x
+    lda #24
+    sta a_t,x
+    lda #AGUA-24
+    sta a_y,x
+@r: rts
+@aviso:
+    dec a_t,x
+    bne @r
+    lda #A_ATACA
+    sta a_est,x
+    lda #AGUA-16
+    sta a_y,x
+    lda #<-60
+    sta a_vy,x
+    lda #0
+    sta a_yf,x
+    rts
+@salto:
+    inc a_vy,x
+    inc a_vy,x
+    jsr mueve_y
+    lda a_vy,x
+    bmi @r
+    lda a_y,x
+    cmp #AGUA-16
+    bcc @r
+    lda #AGUA-24            ; al agua: chapoteo
+    sta a_y,x
+    lda #A_SACA
+    sta a_est,x
+    lda #14
+    sta a_t,x
+    rts
+@cae:
+    dec a_t,x
+    bne @r
+    lda #A_PATRULLA
+    sta a_est,x
+    lda #50
+    sta a_t,x
+    lda #AGUA
+    sta a_y,x
+    rts
+.endproc
+
+; Culebra de agua: nada de un lado a otro; cuando Yara se acerca se alza en S
+; y lanza la cabeza fuera del agua.
+.proc culebra
+    jsr mide
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @sano
+    dec a_t,x
+    bne @r
+    jmp @vuelve
+@sano:
+    cmp #A_APUNTA
+    beq @alza
+    cmp #A_ATACA
+    bne @agua
+    jmp @lanza
+@agua:
+    lda #AGUA-24
+    sta a_y,x
+    lda a_t,x
+    beq @listo
+    dec a_t,x
+    bne @nada
+@listo:
+    lda dist
+    cmp #48
+    bcs @nada
+    jsr mira
+    lda #A_APUNTA
+    sta a_est,x
+    lda #30
+    sta a_t,x
+@r: rts
+@nada:
+    inc a_anim,x            ; media vuelta cada 128 frames
+    lda a_anim,x
+    and #127
+    bne @n
+    lda a_izq,x
+    eor #1
+    sta a_izq,x
+@n: lda a_izq,x             ; ¿piedra delante de la cabeza o de la cola?: media
+    bne @izq                ; vuelta
+    ldy #0
+    lda #32
+    bne @mira
+@izq:
+    ldy #$FF
+    lda #<-16
+@mira:
+    clc
+    adc a_xl,x
+    sta px
+    tya
+    adc a_xh,x
+    sta px+1
+    lda #AGUA+8
+    sta py
+    jsr prop
+    ldx i
+    and #P_SOLIDO
+    beq @libre
+    lda a_izq,x
+    eor #1
+    sta a_izq,x
+    rts
+@libre:
+    lda #8
+    jsr anda
+    jmp mueve_x
+@alza:
+    dec a_t,x
+    bne @r
+    lda #A_ATACA
+    sta a_est,x
+    lda #20
+    sta a_t,x
+    lda #AGUA-60            ; salta con la cabeza por delante
+    sta a_y,x
+    rts
+@lanza:
+    dec a_t,x
+    beq @vuelve
+    lda a_t,x               ; los primeros 12 frames, hacia delante (24 px)
+    cmp #8
+    bcc @muerde
+    lda #32
+    jsr anda
+    jsr mueve_x
+@muerde:                    ; la cabeza tarda 8 frames en hacer daño: es
+    lda a_t,x               ; cuando se la puede parar con la estocada
+    cmp #13
+    bcs @r3
+    jmp mordisco
+@r3:
+    rts
+@vuelve:
+    lda #AGUA-24
+    sta a_y,x
+    lda #A_PATRULLA
+    sta a_est,x
+    lda #60
+    sta a_t,x
+    rts
+.endproc
+
+; La culebra con la cabeza fuera: le da si está delante, entre 4 y 40 px, y
+; sus pies a la altura del golpe.
+.proc mordisco
+    lda yizq
+    cmp a_izq,x
+    bne @r
+    lda dist
+    cmp #4
+    bcc @r
+    cmp #41
+    bcs @r
+    lda y_wy
+    clc
+    adc #31                 ; los pies de Yara
+    sec
+    sbc a_y,x
+    cmp #6
+    bcc @r
+    cmp #52
+    bcs @r
+    lda yizq
+    jsr jug_dano
+    ldx i
+@r: rts
 .endproc
 
 ; Arquero de las cornisas: no se mueve. Apunta en horizontal, o en diagonal
@@ -266,37 +968,124 @@ e_reg:    .res REG_MAX      ; su registro
 @ve:
     lda a_tipo,x
     cmp #T_ARQUERO2
-    beq escolta
+    beq @e
+    cmp #T_PORTADOR
+    beq @e
+    cmp #T_CARCELERO
+    bcs @e
+    cmp #T_TEA
+    bcs @t
     jmp dibuja_flecha
+@t: jmp dibuja_tea
+@e: jmp con_cuadros
 .endproc
 
-; El de la escolta: su cuadro, cargado en el búfer si cambió.
-.proc escolta
+; X = canal para el actor i: el suyo, o uno libre (sin usar desde hace 2
+; frames). C = 1: no hay.
+.proc canal
+    lda a_tipo,x
+    sta k0
+    ldy #1
+@a: lda c_tipo,y
+    cmp k0
+    bne @as
+    lda c_dueno,y
+    cmp i
+    beq @ya
+@as:dey
+    bpl @a
+    ldy #1
+@b: lda c_tipo,y
+    beq @nuevo
+    lda frames
+    sec
+    sbc c_visto,y
+    cmp #2
+    bcs @nuevo
+    dey
+    bpl @b
+    sec
+    rts
+@nuevo:
+    lda k0
+    sta c_tipo,y
+    lda i
+    sta c_dueno,y
+    lda #$FF
+    sta c_cuadro,y
+    sta c_pend,y
+@ya:
+    lda frames
+    sta c_visto,y
+    tya
+    tax
+    clc
+    rts
+.endproc
+
+; La escolta y las bestias: su cuadro, copiado por lotes al canal.
+.proc con_cuadros
+    lda a_tipo,x            ; la piraña escondida no se ve
+    cmp #T_PIRANA
+    bne @v
+    lda a_y,x
+    cmp #AGUA-8
+    bcc @v
+    rts
+@v: jsr canal
+    bcc @hay
+    rts
+@hay:
+    stx cc
+    ldx i
     lda a_est,x             ; herido: parpadea
     cmp #A_HERIDO
-    bne @v
+    bne @s
     lda a_t,x
     and #2
-    beq @v
+    beq @s
     rts
-@v: jsr cuadro_arquero
-    cmp e_cuadro
-    beq @esta
-    jsr carga_cuadro
-@esta:
+@s: ldy cam_cols            ; copiar patrones es caro: si en este frame se han
+    bne @dib                ; pintado columnas, en el siguiente
+    lda frames              ; y un solo canal por frame
+    cmp e_copia
+    beq @dib
+    ldy cc
+    lda c_pend,y
+    cmp #$FF
+    bne @sigue
+    jsr cuadro_de
+    ldy cc
+    cmp c_cuadro,y
+    beq @dib
+    sta c_pend,y
+    lda #0
+    sta c_kc,y
+@sigue:
+    lda frames
+    sta e_copia
+    jsr copia_lote
+@dib:
+    ldx cc
+    lda c_cuadro,x
+    cmp #$FF                ; aún no hay ninguno entero
+    bne @listo
+    rts
+@listo:
+    jsr registro            ; puerto en su registro
+    lda PS_DATA
+    sta k2                  ; sprites que quedan
+    ldx cc
+    lda c_base,x
+    sta e_k                 ; patrón del primero
     ldx i
     lda a_izq,x
     sta k1                  ; 1 = mira a la izquierda
-    lda e_reg
-    sta k2                  ; sprites que quedan
-    lda #0
-    sta sy                  ; índice en e_reg (5 por sprite)
-    sta e_k                 ; y número de sprite (su patrón del búfer)
-@s: lda sl
+@bucle:
+    lda sl
     cmp sl_fin
-    bcs @fin
-    ldy sy
-    lda e_reg+1,y           ; dx (con signo); mirando a la izquierda, 8 - dx
+    bcs @nada
+    lda PS_DATA             ; dx (con signo); mirando a la izquierda, 8 - dx
     ldx k1
     beq @der
     eor #$FF
@@ -313,50 +1102,432 @@ e_reg:    .res REG_MAX      ; su registro
     sta k0
     txa
     adc sx+1
-    beq @entra              ; 0..255
+    sta t_n                 ; parte alta de la X
+    lda PS_DATA             ; dy
+    ldx i
+    clc
+    adc a_y,x
+    sta sy
+    lda #0
+    rol
+    sta t_i                 ; 1 = por debajo de la pantalla
+    ldy PS_DATA             ; FLAGS
+    lda PS_DATA             ; (dónde está su patrón: ya está copiado)
+    lda PS_DATA
+    lda t_i
+    bne @salta
+    lda t_n
+    beq @x                  ; 0..255
     cmp #1
     bne @salta              ; fuera por la izquierda o muy a la derecha
     lda k0
     cmp #<320
     bcs @salta
-    lda #$04                ; bit 8 de X, en FLAGS
-    bne @f
-@entra:
-    lda #0
-@f: sta spr_x8
-    ldx i
-    lda a_y,x
-    clc
-    adc e_reg+2,y           ; dy
-    bcs @salta              ; por debajo de la pantalla
-    ldx sl
-    pha
-    lda x5,x
-    tax                     ; X = su sitio en la OAM
-    pla
-    sta OAM_Y,x
-    lda k0
-    sta OAM_X,x
-    lda e_base
-    clc
-    adc e_k
-    sta OAM_T,x
-    lda e_reg+3,y           ; FLAGS
+    tya
+    ora #$04                ; bit 8 de X, en FLAGS
+    tay
+@x: tya
     ldy k1
     beq @nf
     ora #FLIP_X
-@nf:ora spr_x8
-    sta OAM_F,x
+@nf:ldx sl
+    ldy x5,x
+    sta OAM_F,y
+    lda k0
+    sta OAM_X,y
+    lda sy
+    sta OAM_Y,y
+    lda e_k
+    sta OAM_T,y
     inc sl
 @salta:
     inc e_k
-    lda sy
-    clc
-    adc #5
-    sta sy
     dec k2
+    bne @bucle
+@nada:
+    rts
+.endproc
+
+; A = cuadro que le toca al actor i.
+.proc cuadro_de
+    ldx i
+    lda a_tipo,x
+    cmp #T_PORTADOR
+    bne @a
+    jmp cuadro_portador
+@a: cmp #T_CARCELERO
+    bne @b
+    jmp cuadro_carcelero
+@b: cmp #T_MURCIELAGO
+    bne @c
+    jmp cuadro_murcielago
+@c: cmp #T_PIRANA
+    bne @d
+    jmp cuadro_pirana
+@d: cmp #T_CULEBRA
+    bne @e
+    jmp cuadro_culebra
+@e: jmp cuadro_arquero
+.endproc
+
+; Puerto = el registro del cuadro A.
+.proc registro
+    asl
+    tay
+    lda registros,y
+    clc
+    adc w2e_ps
+    sta PS_PTR0
+    lda registros+1,y
+    adc w2e_ps+1
+    sta PS_PTR1
+    lda w2e_ps+2
+    adc #0
+    sta PS_PTR2
+    rts
+.endproc
+
+; Copia hasta LOTE patrones del cuadro pendiente del canal cc al búfer que no
+; se ve; con el último, ese pasa a ser el visible.
+.proc copia_lote
+    lda #LOTE
+    sta e_lote
+@p: ldx cc
+    lda c_pend,x
+    jsr registro
+    lda PS_DATA
+    sta e_n
+    ldx cc                  ; su patrón: registro + 4 + k * 5 (el puntero del
+    lda c_pend,x            ; puerto no se lee: se vuelve a calcular)
+    asl
+    tay
+    lda c_kc,x
+    asl
+    asl
+    adc c_kc,x
+    adc #4                  ; (como mucho 16 * 5 + 4: sin acarreo)
+    adc registros,y
+    sta k0
+    lda registros+1,y
+    adc #0
+    sta k1
+    lda k0
+    clc
+    adc w2e_ps
+    sta PS_PTR0
+    lda k1
+    adc w2e_ps+1
+    sta PS_PTR1
+    lda w2e_ps+2
+    adc #0
+    sta PS_PTR2
+    lda PS_DATA
+    sta k0
+    lda PS_DATA
+    sta k1
+    lda k0
+    clc
+    adc w2e_ps
+    sta PS_PTR0
+    lda k1
+    adc w2e_ps+1
+    sta PS_PTR1
+    lda w2e_ps+2
+    adc #0
+    sta PS_PTR2
+    lda c_otro,x
+    clc
+    adc c_kc,x
+    jsr vid_spat_i
+    ldx cc
+    inc c_kc,x
+    lda c_kc,x
+    cmp e_n
+    beq @listo
+    dec e_lote
+    beq @r
+    jmp @p
+@r: rts
+@listo:
+    lda c_pend,x
+    sta c_cuadro,x
+    lda #$FF
+    sta c_pend,x
+    lda c_base,x
+    ldy c_otro,x
+    sta c_otro,x
+    tya
+    sta c_base,x
+    rts
+.endproc
+
+; A = cuadro del murciélago.
+.proc cuadro_murcielago
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @a
+    lda #MUR_HERIDO
+    rts
+@a: cmp #A_PATRULLA
     bne @s
-@fin:
+    lda a_anim,x
+    and #32
+    cmp #1                  ; (C = 1: el 2.º)
+    lda #MUR_CUELGA
+    adc #0
+    rts
+@s: cmp #A_APUNTA
+    bne @p
+    lda a_t,x
+    cmp #13
+    lda #MUR_SUELTA
+    bcs @r
+    lda #MUR_SUELTA+1
+@r: rts
+@p: cmp #A_ATACA
+    bne @v
+    lda a_t,x
+    cmp #14
+    lda #MUR_PICA
+    bcs @r
+    lda #MUR_PICA+1
+    rts
+@v: lda a_anim,x            ; 8 dibujos, uno cada 4 frames
+    lsr
+    lsr
+    and #7
+    clc
+    adc #MUR_VUELA
+    rts
+.endproc
+
+; A = cuadro de la piraña.
+.proc cuadro_pirana
+    lda a_est,x
+    cmp #A_ATACA
+    bne @agua
+    lda a_vy,x              ; el giro del salto, por la velocidad (-60..60)
+    clc
+    adc #64
+    lsr
+    lsr
+    lsr
+    lsr
+    cmp #8
+    bcc @s
+    lda #7
+@s: clc
+    adc #PIR_SALTA
+    rts
+@agua:
+    lda a_anim,x            ; chapoteo: 3 dibujos, uno cada 4 frames
+    lsr
+    lsr
+    and #3
+    cmp #3
+    bcc @c
+    lda #2
+@c: clc
+    adc #PIR_CHAPOTEO
+    rts
+.endproc
+
+; A = cuadro de la culebra.
+.proc cuadro_culebra
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @a
+    lda #CUL_HERIDA
+    rts
+@a: cmp #A_APUNTA
+    bne @l
+    lda a_t,x
+    cmp #16
+    lda #CUL_ATACA
+    bcs @r
+    lda #CUL_ATACA+1
+@r: rts
+@l: cmp #A_ATACA
+    bne @n
+    lda a_t,x
+    cmp #8
+    lda #CUL_ATACA+2
+    bcs @r
+    lda #CUL_ATACA+3
+    rts
+@n: jsr paso6               ; 6 dibujos, uno cada 8 frames
+    clc
+    adc #CUL_NADA
+    rts
+.endproc
+
+; A = cuadro del portador (índice de W2E_REGISTROS).
+.proc cuadro_portador
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @a
+    lda #POR_HERIDO
+    rts
+@a: cmp #A_APUNTA
+    bne @l
+    lda a_t,x               ; 24 frames: 2 dibujos
+    cmp #13
+    lda #POR_PREPARA
+    bcs @r
+    lda #POR_PREPARA+1
+@r: rts
+@l: cmp #A_ATACA
+    bne @s
+    lda a_t,x
+    cmp #9
+    lda #POR_LANZA
+    bcs @r
+    lda #POR_LANZA+1
+    rts
+@s: cmp #A_SACA
+    bne @q
+    lda a_t,x               ; 36 frames: 3 dibujos
+    ldy #POR_SACA
+    cmp #25
+    bcs @sy
+    iny
+    cmp #13
+    bcs @sy
+    iny
+@sy:tya
+    rts
+@q: jsr paso6
+    clc
+    adc #POR_ANDA
+    rts
+.endproc
+
+; A = dibujo de la marcha (0-5), uno cada 8 frames de paso.
+.proc paso6
+    lda a_anim,x
+    lsr
+    lsr
+    lsr
+@m: cmp #6
+    bcc @r
+    sbc #6
+    bcs @m
+@r: rts
+.endproc
+
+; A = cuadro del carcelero.
+.proc cuadro_carcelero
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @a
+    lda #CAR_HERIDO
+    rts
+@a: cmp #A_APUNTA
+    bne @l
+    lda a_t,x               ; 30 frames: 2 dibujos
+    cmp #16
+    lda #CAR_PREPARA
+    bcs @r
+    lda #CAR_PREPARA+1
+@r: rts
+@l: cmp #A_ATACA
+    bne @s
+    lda a_t,x               ; la onda: 4, 6 y 8 frames
+    ldy #CAR_CHASQUIDO
+    cmp #15
+    bcs @y
+    iny
+    cmp #9
+    bcs @y
+    iny
+@y: tya
+    rts
+@s: cmp #A_SACA
+    bne @q
+    lda a_t,x
+    cmp #9
+    lda #CAR_RECOGE
+    bcs @r
+    lda #CAR_RECOGE+1
+    rts
+@q: jsr paso6
+    clc
+    adc #CAR_ANDA
+    rts
+.endproc
+
+; La antorcha girando o el fuego: sus sprites son fijos (W2S.CHR) y sus
+; cuadros están en tea_reg.
+.proc dibuja_tea
+    lda sx
+    sta t_bx
+    lda sx+1
+    sta t_bx+1
+    lda a_izq,x
+    sta k1
+    lda a_tipo,x
+    cmp #T_FUEGO
+    beq @fuego
+    lda a_anim,x            ; gira un cuarto cada 4 frames
+    lsr
+    lsr
+    and #3
+    jmp @c
+@fuego:
+    lda #0                  ; las llamas: no se voltean
+    sta k1
+    lda a_anim,x            ; 3 dibujos, uno cada 4 frames
+    lsr
+    lsr
+@m3:cmp #3
+    bcc @i3
+    sbc #3
+    bcs @m3
+@i3:clc
+    adc #4
+@c: tay
+    lda tea_pos,y
+    tay
+    lda tea_reg,y
+    sta t_n                 ; sprites que quedan
+    iny
+@s: sty t_i
+    lda tea_reg,y           ; dx (volteada: 8 - dx)
+    ldx k1
+    beq @der
+    eor #$FF
+    clc
+    adc #9
+@der:
+    ldx #0                  ; X = extensión del signo
+    cmp #$80
+    bcc @pos
+    dex
+@pos:
+    clc
+    adc t_bx
+    sta sx
+    txa
+    adc t_bx+1
+    sta sx+1
+    ldx i
+    lda a_y,x
+    clc
+    adc tea_reg+1,y         ; dy
+    bcs @salta              ; por debajo de la pantalla
+    sta sy
+    ldx tea_reg+3,y         ; patrón
+    lda tea_reg+2,y         ; FLAGS
+    tay
+    txa
+    jsr sprite
+@salta:
+    lda t_i
+    clc
+    adc #4
+    tay
+    dec t_n
+    bne @s
     rts
 .endproc
 
@@ -403,64 +1574,6 @@ e_reg:    .res REG_MAX      ; su registro
     lda #ARQ_QUIETO+1
     rts
 @q0:lda #ARQ_QUIETO
-    rts
-.endproc
-
-; A = cuadro: su registro a e_reg y sus patrones al búfer que no se ve.
-.proc carga_cuadro
-    sta e_cuadro
-    asl
-    tay
-    lda registros,y
-    clc
-    adc w2e_ps
-    sta PS_PTR0
-    lda registros+1,y
-    adc w2e_ps+1
-    sta PS_PTR1
-    lda w2e_ps+2
-    adc #0
-    sta PS_PTR2
-    lda PS_DATA             ; n sprites
-    sta e_reg
-    asl
-    asl
-    adc e_reg               ; n * 5
-    tax
-    ldy #0
-@l: lda PS_DATA
-    sta e_reg+1,y
-    iny
-    dex
-    bne @l
-    lda e_base              ; el otro búfer
-    eor #BUF0 ^ BUF1
-    sta e_base
-    lda #0
-    sta e_k
-@p: lda e_k                 ; desplazamiento del patrón: e_reg + 4 + k * 5
-    asl
-    asl
-    adc e_k
-    tay
-    lda e_reg+4,y
-    clc
-    adc w2e_ps
-    sta PS_PTR0
-    lda e_reg+5,y
-    adc w2e_ps+1
-    sta PS_PTR1
-    lda w2e_ps+2
-    adc #0
-    sta PS_PTR2
-    lda e_base
-    clc
-    adc e_k
-    jsr vid_spat_i
-    inc e_k
-    lda e_k
-    cmp e_reg
-    bne @p
     rts
 .endproc
 
@@ -550,3 +1663,7 @@ sale_y: .byte <-21, <-12, <-21, <-12
 vel_x:  .byte 48, 32, <-48, <-32
 registros:
     W2E_REGISTROS
+tea_pos:
+    W2E_TEA_POS
+tea_reg:
+    W2E_TEA_REG

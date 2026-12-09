@@ -23,7 +23,7 @@
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
 .exportzp y_prio, y_hunde
-.export y_agacha
+.export y_agacha, y_mpack
 
 ; --- Estados ---
 E_NORMAL = 0                ; de pie, corriendo, saltando o cayendo
@@ -243,10 +243,12 @@ m_py:     .res 1
     sta y_est
     lda #T_MUERTE
     sta y_t
-    lda #2                  ; ¿cae hacia delante o se apoya en la lanza?: al azar
-    sta TIM_LATCH
-    lda TIM_USEC0
-    and #1
+    lda #1                  ; le quedan vidas: se apoya en la lanza y se
+    ldx y_vidas             ; arrodilla; era la última: cae tendida
+    cpx #2
+    bcs @var
+    lda #0
+@var:
     sta y_mvar
 @fin:
     rts
@@ -267,8 +269,9 @@ m_py:     .res 1
 ; La muerte (2026-12-05): tras el dibujo de herida se ve MUERTE.ANI (tools/muerte.py;
 ; desde la fase PSRAM P3 sus patrones están en la PSRAM, en muerte_ps, y sus
 ; tablas en MANI, copiadas al arrancar). Cada frame son hasta 13
-; sprites sueltos (0-12; los enemigos empiezan en el 13). Dos secuencias, al
-; azar: A cae hacia delante; C se apoya en la lanza y se arrodilla.
+; sprites sueltos (0-12; mientras dura, los enemigos empiezan en el 13). Dos
+; secuencias: C (se apoya en la lanza y se arrodilla) si le quedan vidas; A (cae
+; hacia delante y queda tendida) al perder la última.
 ; Los patrones se copian al búfer que no se ve (patrones 0-12 o 232-244) y el
 ; OAM cambia de tile en el VBLANK, como en anim_pon.
 .proc leer                  ; A = siguiente byte del registro del frame

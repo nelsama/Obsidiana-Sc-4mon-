@@ -436,20 +436,23 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     jmp abre
 .endproc
 
-; Los tiles animados de la pantalla (A = 0: el mapa; A = n: la historia), en
-; el hueco 0.
+; Los tiles animados de la pantalla: A = 0, el mapa (hueco 0); A = n, la
+; página n de la historia, su grupo Y (Hn.AN1 o Hn.AN2, en el hueco Y).
 .proc carga_anim_menu
     tax
     beq @mapa
     ora #'0'
     sta n_han+1
+    tya
+    clc
+    adc #'1'
+    sta n_han+5
     lda #<n_han
     ldx #>n_han
-    bne @pon
+    jmp carga_anim
 @mapa:
     lda #<n_man
     ldx #>n_man
-@pon:
     ldy #0
     jmp carga_anim
 .endproc

@@ -60,7 +60,9 @@ class Pagina:
         self.pal = pal                           # 4 paletas de 3 (la 3: 2 + fondo)
         self.T = {}                              # nombre -> filas
         self.p = [[None] * 40 for _ in range(30)]
-        self.anim = None
+        self.anim = []                          # (primer tile, fases, frames)
+        self.color = None                        # (entrada de paleta, 16 colores)
+        self.juntados = []                       # píxeles cambiados al juntar tiles
 
     def tile(self, nombre, filas):
         assert len(filas) == 8 and all(len(f) == 8 for f in filas), nombre
@@ -237,7 +239,7 @@ def pagina1():
         for c in cols:
             pg.bitmap(nombre, g, f, c, 1)
     if cambian:
-        pg.anim = (cambian[0][0], [sum((t[p] for n, t in cambian), []) for p in range(4)], 8)
+        pg.anim = [(cambian[0][0], [sum((t[p] for n, t in cambian), []) for p in range(4)], 8)]
     pg.texto(PAGINAS[0])
     return pg, None
 
@@ -378,7 +380,7 @@ def pagina3():
     for f in (12, 13):
         for c in range(40):
             pg.pon(f, c, "AGUA%d" % ((c + f) % 2), 3)
-    pg.anim = ("AGUA0", menu.agua(("AGUA0", "AGUA1"), True), 6)     # (corre de lado, como un río)
+    pg.anim = [("AGUA0", menu.agua(("AGUA0", "AGUA1"), True), 6)]     # (corre de lado, como un río)
     pg.texto(PAGINAS[2])
     return pg, (152, 64)                         # Yara en la orilla
 
@@ -387,26 +389,120 @@ def todas():
     return [pagina1(), pagina2(), pagina3()]
 
 
+# ------------------------------------------------------------ interludio 1 -> 2
+def desde_escenas(fases, lineas, grupos):
+    """Página a partir de la ilustración aprobada (tools/propuesta_interludio1:
+    una Escena por fase). Las celdas que cambian se reparten en grupos de
+    animación: grupos = función (fila de la celda, nº de secuencia) -> grupo."""
+    esc = fases[0]
+    pg = Pagina([list(p) for p in esc.pal])
+
+    def celda(e, f, c):
+        return tuple("".join(e.g[f * 8 + y][c * 8:c * 8 + 8]) for y in range(8))
+    fijas, anim = [], {}
+    for f in range(15):
+        for c in range(40):
+            sec = tuple(celda(e, f, c) for e in fases)
+            if all(set(r) == {"0"} for t in sec for r in t):
+                continue
+            if len(set(sec)) == 1:
+                fijas.append((f, c, sec[0]))
+            else:
+                anim.setdefault(sec, []).append((f, c))
+    por_grupo = {}
+    for k, (sec, celdas) in enumerate(anim.items()):
+        por_grupo.setdefault(grupos(celdas[0][0], k), []).append((sec, celdas))
+    for g in sorted(por_grupo):                  # sus tiles, seguidos
+        nombres = []
+        for k, (sec, celdas) in enumerate(por_grupo[g]):
+            n = "A%d_%d" % (g, k)
+            pg.tile(n, list(sec[0]))
+            nombres.append(n)
+            for f, c in celdas:
+                pg.pon(f, c, n, esc.tp[f][c])
+        filas = [[r for sec, _ in por_grupo[g] for r in sec[fase]] for fase in range(len(fases))]
+        pg.anim.append((nombres[0], filas, 7))
+    # si no caben en 128 tiles, se juntan los fijos que menos se distinguen
+    libres = 128 - len(pg.T) - len({ch for l in lineas for ch in l if ch in TILDES})
+    cambia = {}
+    while True:
+        usos = {}
+        for f, c, t in fijas:
+            t = cambia.get(t, t)
+            usos[t] = usos.get(t, 0) + 1
+        if len(usos) <= libres:
+            break
+        ts = list(usos)
+        d, _, a, b = min((sum(p != q for x, y in zip(a, b) for p, q in zip(x, y)), usos[b], a, b)
+                         for i, a in enumerate(ts) for b in ts[i + 1:])
+        a, b = (a, b) if usos[a] >= usos[b] else (b, a)
+        for k, v in list(cambia.items()):
+            if v == b:
+                cambia[k] = a
+        cambia[b] = a
+        pg.juntados.append(d)
+    fijas = [(f, c, cambia.get(t, t)) for f, c, t in fijas]
+    ya = {}
+    for f, c, t in fijas:
+        if t not in ya:
+            ya[t] = "F%d" % len(ya)
+            pg.tile(ya[t], list(t))
+        pg.pon(f, c, ya[t], esc.tp[f][c])
+    pg.texto(lineas)
+    return pg
+
+
+def interludio():
+    import propuesta_interludio1 as pr
+    brillo = [0x753, 0x753, 0x753, 0x864, 0x975, 0xA85, 0xC95, 0xDA6,
+              0xEB6, 0xFC7, 0xFC7, 0xEB6, 0xFC7, 0xFD8, 0xFC7, 0xEB6]
+    p1 = desde_escenas([pr.pagina1(brillo[0])], pr.TEXTOS[0], None)
+    p1.color = (1 * 4 + 3, brillo)               # los grabados se encienden
+    # el fuego, en dos grupos (28 tiles de golpe no caben en el VBLANK)
+    p2 = desde_escenas([pr.pagina2(k, 0xEA6) for k in range(4)], pr.TEXTOS[1],
+                       lambda fila, k: k // 14)
+    p2.color = (0 * 4 + 3, [0xEA6, 0xFC7, 0xEA6, 0xD95] * 4)    # la luz en Yara
+    p3 = desde_escenas([pr.pagina3(k) for k in range(8)], pr.TEXTOS[2],
+                       lambda fila, k: int(fila >= 11))         # antorchas y agua
+    for k, p in enumerate((p1, p2, p3)):
+        if p.juntados:
+            print("interludio %d: %d tiles juntados, %d píxeles como mucho"
+                  % (k + 1, len(p.juntados), max(p.juntados)))
+    return [p1, p2, p3]
+
+
 def escribe(inc):
-    """H1.CHR/H1.PAN... en output/sd y, en inc, lo que necesita src/menu.s:
-    N_PAGINAS, si la página trae animación (Hn.AN1) y dónde va Yara (o 0)."""
+    """H1.CHR/H1.PAN... en output/sd (las 3 del comienzo y las 3 del
+    interludio 1 -> 2) y, en inc, lo que necesita src/menu.s: N_PAGINAS, N_INTER,
+    cuántos grupos de animación trae cada página (Hn.AN1, Hn.AN2), dónde va Yara
+    (o 0) y el color que cambia en cada una (entrada de paleta y 16 colores)."""
     import tiles_anim
     os.makedirs("output/sd", exist_ok=True)
-    out = ["; Generado por tools/historia.py", "N_PAGINAS = %d" % len(PAGINAS)]
-    anims, ys = [], []
-    for k, (pg, yara) in enumerate(todas()):
+    inter = interludio()
+    out = ["; Generado por tools/historia.py", "N_PAGINAS = %d" % len(PAGINAS),
+           "N_INTER = %d" % len(inter)]
+    anims, ys, entradas, tablas, colores = [], [], [], [], []
+    for k, (pg, yara) in enumerate(todas() + [(p, None) for p in inter]):
         open("output/sd/H%d.CHR" % (k + 1), "wb").write(pg.chr_())
         pan = pg.pan()
-        if pg.anim:
-            primero, fases, frames = pg.anim
-            open("output/sd/H%d.AN1" % (k + 1), "wb").write(
+        assert len(pg.anim) <= 2
+        for g, (primero, fases, frames) in enumerate(pg.anim):
+            open("output/sd/H%d.AN%d" % (k + 1, g + 1), "wb").write(
                 tiles_anim.binario(pg.indices()[primero], fases, frames))
         open("output/sd/H%d.PAN" % (k + 1), "wb").write(pan)
-        anims.append("1" if pg.anim else "0")
+        anims.append(str(len(pg.anim)))
         ys.append(yara or (0, 0))
-    out.append("hist_anim: .byte " + ", ".join(anims))
-    out.append("hist_yara_x: .byte " + ", ".join(str(x) for x, y in ys))
-    out.append("hist_yara_y: .byte " + ", ".join(str(y) for x, y in ys))
+        entradas.append(pg.color[0] if pg.color else 0)
+        tablas.append(len(colores) * 2 if pg.color else 0)
+        if pg.color:
+            assert len(pg.color[1]) == 16
+            colores += pg.color[1]
+    assert len(colores) * 2 <= 256
+    for nombre, v in (("hist_anim", anims), ("hist_yara_x", [x for x, y in ys]),
+                      ("hist_yara_y", [y for x, y in ys]), ("hist_col_i", entradas),
+                      ("hist_col_t", tablas)):
+        out.append("%s: .byte %s" % (nombre, ", ".join(str(x) for x in v)))
+    out.append("hist_colores: .word " + ", ".join("$%03X" % c for c in colores))
     open(inc, "w").write("\n".join(out) + "\n")
 
 
@@ -417,4 +513,4 @@ if __name__ == "__main__":
     carpeta = sys.argv[1] if len(sys.argv) > 1 else "output"
     for k, (pg, yara) in enumerate(todas()):
         pg.vista(os.path.join(carpeta, "historia%d.png" % (k + 1)), yara)
-        print("página", k + 1, len(pg.T), "tiles", "(animados: %d)" % (len(pg.anim[1][0]) // 8) if pg.anim else "")
+        print("página", k + 1, len(pg.T), "tiles", "(animados: %d)" % sum(len(a[1][0]) // 8 for a in pg.anim) if pg.anim else "")

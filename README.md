@@ -7,10 +7,11 @@ Plataformas de acción con scroll lateral para una **placa casera con un 6502
 en FPGA** (fpga-6502-16k), escrito entero en
 **ensamblador ca65**.
 
-**Yara**, una amazona armada con una lanza de obsidiana, es la última
+**Yara**, una amazona armada con una azagaya, cree ser la última
 superviviente de su aldea. Los soldados enmascarados de un imperio la
-incendiaron y se llevaron la lanza sagrada; Yara la recupera y los persigue
-río arriba, a través de la selva, hasta el campamento del Cazador.
+incendiaron y se llevaron la Lanza de Obsidiana, la reliquia de su pueblo;
+Yara los persigue río arriba, a través de la selva, hasta el campamento del
+Cazador.
 
 <p>
   <img src="graficos/personajes/yara/corre.gif" alt="Yara corriendo" height="160">
@@ -47,8 +48,8 @@ empalizada) o mientras llama a sus perros. Tiene barra de vida.
 va abriendo, partida guardada en la SD, música a tres voces por escena y efectos (SID), efectos de
 golpe y tiles animados (fuego, agua, lianas).
 
-**Detalles:** la muerte de Yara es una de dos al azar (cae hacia delante, o se apoya en la
-lanza y se arrodilla), hecha con sprites sueltos sobre un esqueleto; las pantallas se
+**Detalles:** al perder una vida, Yara se apoya en la lanza y se arrodilla; al perder la
+última, cae tendida (dos muertes hechas con sprites sueltos sobre un esqueleto); las pantallas se
 funden a negro entre sí (hardware `FADE`), con destello blanco al vencer al Cazador.
 
 ## Por hacer

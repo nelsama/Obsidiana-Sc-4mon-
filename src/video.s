@@ -9,7 +9,7 @@
 .import sol_ps
 .importzp cam_x
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
-.export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat, vid_spat_ps
+.export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat_ps
 .export x5, spr_so, spr_x8, vid_colores, vid_spat_i
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
 .zeropage
@@ -28,7 +28,7 @@ v_a:     .res 1
 vq_n:    .res 1             ; celdas pendientes (máx. VQ_MAX)
 pq_n:    .res 1             ; colores pendientes
 t0:      .res 1
-vp:      .res 2             ; origen de vid_spat
+vp:      .res 2             ; temporal de anim_pon
 v_n:     .res 1             ; (franja)
 .bss
 ; Los sprites se escriben directo en la OAM sombra (OAM_X...). Auxiliares:
@@ -804,7 +804,8 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
 .endproc
 
 ; La fase siguiente, en los patrones (se ven: sólo dentro del VBLANK).
-; Los datos vienen del puerto: ~45 ciclos por fila de tile.
+; Los datos vienen del puerto: ~35 ciclos por fila de tile (desenrollado por
+; tiles: con bucle, el agua del 2-1 costaba 1 ms).
 .proc anima
     lda #0
     jsr an_pon              ; cabecera
@@ -850,24 +851,33 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
     lda an_p+2
     adc #0
     sta PS_PTR2
-    ldy #0
-@f: tya
-    clc
-    adc an_lo
-    sta VID_ADDR_LO
+    ldx an_hi               ; X = parte alta del plano 0
     lda an_hi
-    sta VID_ADDR_HI
+    ora #$20
+    tay                     ; Y = la del plano 1
+@t:                          ; un tile (las filas vienen de 8 en 8)
+.repeat 8, f
+    lda an_lo
+    ora #f
+    sta VID_ADDR_LO
+    stx VID_ADDR_HI
     lda PS_DATA             ; plano 0
     sta VID_DATA
-    lda an_hi
-    ora #$20                ; plano 1
-    sta VID_ADDR_HI
-    lda PS_DATA
+    sty VID_ADDR_HI
+    lda PS_DATA             ; plano 1
     sta VID_DATA
-    iny
-    cpy an_n
-    bne @f
-    rts
+.endrepeat
+    lda an_lo
+    clc
+    adc #8
+    sta an_lo
+    lda an_n
+    sec
+    sbc #8
+    sta an_n
+    beq @r
+    jmp @t
+@r: rts
 .endproc
 
 ; Puerto = an_p + A.
@@ -917,10 +927,15 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
     rts
 .endproc
 
-; Escribe ya el patrón de sprite A (0-63) con los 16 bytes de (vp): 8 del
-; plano 0 y 8 del plano 1. Sin cola: sólo para patrones que ningún sprite está
-; usando (doble búfer de anim.s). Destruye X e Y.
-.proc vid_spat
+; El patrón de sprite A desde el puerto de la PSRAM (PS_DATA, ya apuntando a
+; él: 8 filas del plano 0 y 8 del 1). Para la caché de Yara, su muerte y el
+; sol. La VRAM de patrones es de palabras: el plano 0 se queda en un latch y la
+; palabra se escribe con el plano 1, así que hay que escribir cada fila con sus
+; dos planos seguidos: por eso el patrón se lee antes a spat_buf (escribir los
+; 8 planos 0 y luego los 8 planos 1 dejaba el plano 0 de la fila 7 en todas).
+; Desenrollado: con bucles, los 8 patrones de Yara eran 2,7 ms del frame.
+; Destruye X e Y.
+.proc vid_spat_ps
     tax
     asl
     asl
@@ -932,60 +947,31 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
     lsr
     lsr
     lsr
-    sta v_hi                ; bit 8 de la dirección
-    ldy #0
-@f: tya
-    ora v_lo
-    sta VID_ADDR_LO
-    lda v_hi
     ora #AREA_SPAT0
-    sta VID_ADDR_HI
-    lda (vp),y
+    tax                     ; X = parte alta del plano 0
+    ora #$20
+    tay                     ; Y = la del plano 1
+.repeat 16, k
+    lda PS_DATA
+    sta spat_buf+k
+.endrepeat
+.repeat 8, f
+    lda v_lo
+    ora #f
+    sta VID_ADDR_LO
+    stx VID_ADDR_HI
+    lda spat_buf+f
     sta VID_DATA
-    lda v_hi
-    ora #AREA_SPAT0+$20     ; plano 1
-    sta VID_ADDR_HI
-    tya
-    clc
-    adc #8
-    tay
-    lda (vp),y
+    sty VID_ADDR_HI
+    lda spat_buf+8+f
     sta VID_DATA
-    tya
-    sec
-    sbc #7                  ; siguiente fila
-    tay
-    cpy #8
-    bne @f
+.endrepeat
     rts
 .endproc
 
-; Como vid_spat, pero los 16 bytes vienen del puerto de la PSRAM (PS_DATA, ya
-; apuntando al patrón: 8 filas del plano 0 y 8 del 1). Para la caché de Yara y
-; su muerte (fase PSRAM P3). Destruye X e Y. La VRAM de patrones es de palabras:
-; el plano 0 se queda en un latch y la palabra se escribe con el plano 1, así
-; que hay que escribir cada fila con sus dos planos seguidos (vid_spat): por eso
-; el patrón se lee antes a spat_buf (escribir los 8 planos 0 y luego los 8
-; planos 1 dejaba el plano 0 de la fila 7 en todas).
-.proc vid_spat_ps
-    pha
-    ldy #0                  ; los 16 bytes (plano 0 y plano 1) a spat_buf
-@l: lda PS_DATA
-    sta spat_buf,y
-    iny
-    cpy #16
-    bne @l
-    lda #<spat_buf
-    sta vp
-    lda #>spat_buf
-    sta vp+1
-    pla
-    jmp vid_spat            ; (fila a fila, cada plano 0 con su plano 1)
-.endproc
-
 ; El patrón de sprite A con los 16 bytes del puerto ya entrelazados (fila 0:
-; plano 0 y plano 1; fila 1: ...): sin búfer, menos de la mitad que
-; vid_spat_ps. Para los enemigos del mundo 2 (W2.ENE). Destruye X e Y.
+; plano 0 y plano 1; fila 1: ...): sin búfer, algo menos que vid_spat_ps.
+; Para los enemigos del mundo 2 (W2.ENE). Destruye X e Y.
 .proc vid_spat_i
     tax
     asl

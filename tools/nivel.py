@@ -74,7 +74,8 @@ OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
 PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
-ENEMIGOS_W2 = {"a": 8}                  # arquero de las cornisas (mundo2.s)
+ENEMIGOS_W2 = {"a": 8, "t": 11, "c": 14,    # arquero, portador y carcelero (mundo2.s)
+               "m": 15, "p": 16, "v": 17}  # murciélago, piraña y culebra de agua
 
 
 def simbolos(ruta):
@@ -246,6 +247,21 @@ def tabla_w2(mts):
     return tabla, idx
 
 
+def separa_w2(ruta, enemigos):
+    """Lo que cabe en una pantalla del mundo 2 (20 columnas): uno de la escolta
+    solo, o dos bestias (17 sprites y dos canales de cuadros); entre dos de la
+    escolta, 28 columnas o más (el segundo no aparece mientras viva el otro)."""
+    escolta = {ENEMIGOS_W2[k] for k in "atc"}
+    cols = [(c, t in escolta) for t, c, _ in enemigos]      # (ya ordenados)
+    for k, (c, e) in enumerate(cols):
+        for c2, e2 in cols[k + 1:]:
+            minimo = 28 if e and e2 else 20 if e or e2 else 0
+            assert c2 - c >= minimo, "%s: enemigos en las cols %d y %d (mínimo %d)" % (ruta, c, c2, minimo)
+        if not e:
+            cerca = [c2 for c2, e2 in cols[k:] if not e2 and c2 - c < 20]
+            assert len(cerca) <= 2, "%s: tres bestias en una pantalla: cols %s" % (ruta, cerca)
+
+
 def construye_w2(ruta, idx):
     import templo
     filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
@@ -280,6 +296,7 @@ def construye_w2(ruta, idx):
             m[r][c] = idx[n]
     assert len(enemigos) <= 32, len(enemigos)
     enemigos.sort(key=lambda e: e[1])
+    separa_w2(ruta, enemigos)
     return ancho, ini, m, enemigos
 
 

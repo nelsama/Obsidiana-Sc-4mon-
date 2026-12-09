@@ -1,4 +1,4 @@
-"""Fase 2: motor base. Uso: python tools/probar_motor.py output
+"""Fase 2: motor base. Uso: python tools/probar_motor.py output/sinenemigos
 
 Comprueba arranque, HUD, banda fija, scroll, espejo y animación de Yara,
 pausa del vídeo dentro del VBLANK, tiempos y salida al monitor.
@@ -8,6 +8,7 @@ import sys
 import time
 
 import emu
+import yara_dbg as Y
 
 DIR = sys.argv[1] if len(sys.argv) > 1 else "output"
 DBG = {}
@@ -22,9 +23,7 @@ def carga():
         m = re.search(r'name="(\w+)".*val=0x([0-9A-F]+).*type=lab', l)
         if l.startswith("sym") and m:
             DBG[m[1]] = int(m[2], 16)
-    emu.joy_release()
-    emu.post_run(DIR + "/obsidian.bin")
-    emu.espera_programa()
+    Y.carga(DIR)            # (espera a que acabe la pantalla de carga)
 
 
 def v(n, k=1):

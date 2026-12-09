@@ -127,7 +127,7 @@ $(G)/templo.json: tools/templo.py
 	python tools/templo.py datos $@
 
 # Los enemigos del mundo 2: W2.ENE (cuadros), W2S.CHR (sprites) y w2ene.inc.
-$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/carcelero.py tools/muerte.py $(G)/gfx.inc
+$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/antorchero.py tools/carcelero.py tools/bestias2.py tools/muerte.py $(G)/gfx.inc
 	@mkdir -p $(G) output/sd
 	python tools/w2ene.py output/sd/W2.ENE output/sd/W2S.CHR $(G)/w2ene.inc
 
@@ -147,7 +147,7 @@ output/sd/LIANA.ANM: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
 $(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
 	python tools/menu.py $@
 
-$(G)/historia.inc: tools/historia.py src/hardware.s tools/menu.py tools/gfx.py tools/tiles_anim.py $(G)/yara.txt gfx/paletas.txt
+$(G)/historia.inc: tools/historia.py src/hardware.s tools/menu.py tools/gfx.py tools/tiles_anim.py tools/propuesta_interludio1.py $(G)/yara.txt gfx/paletas.txt
 	python tools/historia.py $@
 
 # Música y efectos (aprobados el 2026-11-30): MUSICA.SND va a la SD y

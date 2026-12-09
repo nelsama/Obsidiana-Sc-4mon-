@@ -260,6 +260,39 @@ ESTRELLAS = [["........",
               "........"]]
 
 
+HUECOS_TAB = list(range(53, 63)) + list(range(245, 256))    # libres en el 1-5
+
+
+def tablilla(giro, brillo):
+    """La tablilla que suelta al caer, 16x16 (paleta s1, bronce): giro 0 de
+    frente, 1 inclinada, 2 de canto; brillo: columna del destello o -1."""
+    g = [["0"] * 16 for _ in range(16)]
+    ancho = (12, 8, 3)[giro]
+    x0 = 8 - ancho // 2
+    for y in range(2, 15):
+        for x in range(x0, x0 + ancho):
+            if giro == 0 and (x - x0) + (y - 2) < 2:
+                continue                         # esquina rota
+            borde = x in (x0, x0 + ancho - 1) or y in (2, 14)
+            v = "1" if borde else "2"
+            if giro == 0 and not borde:
+                if (y in (5, 6) and 4 <= x <= 11 and x % 2 == 0) or (y == 9 and 4 <= x <= 11) \
+                        or (y, x) in ((11, 5), (11, 6), (12, 5), (11, 10), (12, 9), (12, 10), (12, 11)):
+                    v = "1"                      # los grabados, en miniatura
+                if y == 3 and x - x0 < ancho - 1:
+                    v = "3"
+            if giro == 1 and not borde and x == x0 + 1:
+                v = "3"
+            g[y][x] = v
+    if brillo >= 0:
+        for y in range(2, 15):
+            x = brillo - (y - 2) // 2
+            for dx in (0, 1):
+                if 0 <= x + dx < 16 and g[y][x + dx] == "2":
+                    g[y][x + dx] = "3"
+    return ["".join(r) for r in g]
+
+
 def exporta(base_frames):
     """Devuelve (patrones {índice: filas}, líneas de build/cazador.inc)."""
     pats, frames = {}, []
@@ -297,6 +330,19 @@ def exporta(base_frames):
     out.append("estrella_dy: .byte %s" % ",".join(str(v & 255) for v in dy))
     out.append(".endmacro")
     sprites = {v: list(k) for k, v in pats.items()}
+    tab, cuadros = {}, []                        # la tablilla: 5 cuadros de 2x2
+    for giro, brillo in ((0, -1), (1, -1), (2, -1), (0, 9), (0, 15)):
+        f = tablilla(giro, brillo)
+        for ty in (0, 8):
+            for tx in (0, 8):
+                t = tuple(r[tx:tx + 8] for r in f[ty:ty + 8])
+                if t not in tab:
+                    tab[t] = HUECOS_TAB[len(tab)]
+                    sprites[tab[t]] = list(t)
+                cuadros.append(tab[t])
+    out.append(".macro TAB_FRAMES")
+    out.append("  .byte %s" % ",".join(str(v) for v in cuadros))
+    out.append(".endmacro")
     for k, f in enumerate(ESTRELLAS):
         sprites[T_ESTRELLA + k] = [r.replace(".", "0") for r in f]
     return sprites, out
