@@ -11,7 +11,8 @@
 .import x5
 .import carga_menu, carga_anim_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
-.export titulo, mapa, historia, interludio
+.import mundo
+.export titulo, mapa, historia, interludio, interludio2
 .exportzp progreso, p_visto, N_NIV_W1   ; (N_NIV_W1: la música del jefe, main.s)
 
 COL_CURSOR = 12
@@ -39,6 +40,14 @@ m_col:  .res 1              ; el color que cambia: entrada, tabla y contador
 m_tab:  .res 1
 m_cnt:  .res 1
 m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
+m_w2:   .res 1              ; el mapa en pantalla: 0 mundo 1, $80 mundo 2
+m_prog: .res 1              ; niveles superados del mundo del mapa
+m_tmh:  .res 1              ; tiles de los nodos: superado, abierto y cerrado
+m_tma:  .res 1
+m_tmc:  .res 1
+m_cf:   .res 1              ; la celda del camino que se dibuja: fila, columna y tile
+m_cc:   .res 1
+m_ct:   .res 1
 .code
 
 ; Título: devuelve A = 0 (nueva partida), 1 (continuar: la partida guardada
@@ -115,29 +124,64 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 ; Mapa del mundo 1: Yara elige entre los niveles abiertos (los superados y el
 ; siguiente). Devuelve el elegido en niv_num.
 .proc mapa
+    ldx #0                  ; el mapa del mundo en curso (el 2 con sus tiles,
+    stx m_w2                ; su pantalla y sus nodos: MENU2.CHR, MAPA2.PAN)
+    lda progreso
+    ldy mundo
+    cpy #2
+    bne @w1
+    lda #$80                ; (bit 7 = mundo 2)
+    sta m_w2
+    lda progreso
+    sec
+    sbc #N_NIV_W1           ; (progreso: N_NIV_W1 + n = el 2-n superado)
+    bcs @w1
+    lda #0
+@w1:sta m_prog
+    lda #TM_NODO_HECHO
+    sta m_tmh
+    lda #TM_NODO_ABIERTO
+    sta m_tma
+    lda #TM_NODO_CERRADO
+    sta m_tmc
     lda #<n_mapa
     ldx #>n_mapa
     ldy #0
+    bit m_w2
+    bpl @pan1
+    lda #TM2_NODO_HECHO
+    sta m_tmh
+    lda #TM2_NODO_ABIERTO
+    sta m_tma
+    lda #TM2_NODO_CERRADO
+    sta m_tmc
+    lda #<n_mapa2
+    ldx #>n_mapa2
+    ldy #$FF
+@pan1:
     jsr pantalla
     ldx #N_NODOS - 1        ; nodos: superado, abierto o cerrado
 @n: stx m_sel
-    lda #TM_NODO_CERRADO
-    cpx progreso
+    lda m_tmc
+    cpx m_prog
     bcc @hecho
     bne @pon
     cpx #N_NIV_W1           ; (el siguiente, si existe)
     bcs @pon
-    lda #TM_NODO_ABIERTO
+    lda m_tma
     bne @pon
 @hecho:
-    lda #TM_NODO_HECHO
+    lda m_tmh
 @pon:
     jsr nodo
     ldx m_sel
     dex
     bpl @n
     lda #0
-    jsr carga_anim_menu     ; el río fluye (MAPA.AN1)
+    ldy m_w2
+    beq @an
+    lda #$FF
+@an:jsr carga_anim_menu     ; el río fluye (MAPA.AN1; el agua del 2, MAPA2.AN1)
     ldx #0                  ; los tramos del camino ya vistos
 @t: cpx p_visto
     bcs @nuevos
@@ -156,7 +200,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     jsr fundido_a_vista
 @tn:
     lda p_visto             ; los tramos nuevos se dibujan paso a paso
-    cmp progreso
+    cmp m_prog
     bcs @listo
     cmp #N_NIV_W1 - 1       ; (sólo hacia niveles que existen; el último
     bcs @listo              ; es el campamento del Cazador, el 1-5)
@@ -166,7 +210,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     inc p_visto
     bne @tn
 @listo:
-    lda progreso            ; y salta al último abierto
+    lda m_prog              ; y salta al último abierto
     jsr a_sel
     jsr elige
 @bucle:
@@ -175,7 +219,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     and #J_RIGHT|J_UP
     beq @izq
     lda m_sel               ; al siguiente, si está abierto
-    cmp progreso
+    cmp m_prog
     bcs @fire
     cmp #N_NIV_W1 - 1
     bcs @fire
@@ -208,6 +252,12 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 .proc interludio
     lda #N_PAGINAS + 1
     ldx #N_PAGINAS + N_INTER + 1
+    bne paginas
+.endproc
+
+.proc interludio2          ; interludio 2 -> 3: la señal, el volcán y el General
+    lda #N_PAGINAS + N_INTER + 1
+    ldx #N_PAGINAS + N_INTER + N_INTER2 + 1
     bne paginas
 .endproc
 
@@ -299,18 +349,38 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 ; dibujada); con C = 1, celda a celda por la cola, con un chasquido cada una.
 .proc tramo
     ror m_modo              ; (bit 7 = C; m_t es el contador de quien llama)
+    bit m_w2
+    bmi @i2
     lda tramo_ini+1,x
     sta m_n
     lda tramo_ini,x
+    jmp @c
+@i2:lda tramo2_ini+1,x
+    sta m_n
+    lda tramo2_ini,x
 @c: cmp m_n
     bcs @fin
     sta m_i
     tay
-    ldx tramo_celdas,y      ; fila, columna, tile
+    bit m_w2
+    bmi @c2
+    lda tramo_celdas,y      ; fila, columna, tile
+    sta m_cf
     lda tramo_celdas+1,y
-    jsr dir_v
-    ldy m_i
+    sta m_cc
     lda tramo_celdas+2,y
+    jmp @cel
+@c2:lda tramo2_celdas,y
+    sta m_cf
+    lda tramo2_celdas+1,y
+    sta m_cc
+    lda tramo2_celdas+2,y
+@cel:
+    sta m_ct
+    ldx m_cf
+    lda m_cc
+    jsr dir_v
+    lda m_ct
     bit m_modo
     bmi @cola
     jsr vid_celda
@@ -513,12 +583,7 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 ; Nodo m_sel con los 4 tiles desde A (ya hay pantalla: directo a la VRAM).
 .proc nodo
     sta m_x
-    ldx m_sel
-    lda nodos_col,x
-    sta m_c
-    lda nodos_fila,x
-    tax
-    lda m_c
+    jsr pos_nodo            ; A = columna, X = fila
     jsr dir_v
     lda m_x
     jsr vid_celda
@@ -546,13 +611,12 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
 
 ; Yara sobre el nodo m_sel y su nombre abajo («1-n  NOMBRE»).
 .proc elige
-    ldx m_sel
-    lda nodos_col,x         ; x = col * 8, y = (fila + 1) * 8 - 16
+    jsr pos_nodo            ; x = col * 8, y = (fila + 1) * 8 - 16
     asl
     asl
     asl
     pha
-    lda nodos_fila,x
+    txa
     asl
     asl
     asl
@@ -565,7 +629,8 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     ldx #27                 ; nombre: fila 27, columnas 2-23
     lda #2
     jsr dir_v
-    lda #'1'
+    lda mundo               ; «m-n  NOMBRE»
+    ora #'0'
     jsr letra
     lda #'-'
     jsr letra
@@ -578,10 +643,16 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     lda #' '
     jsr letra
     ldx m_sel
+    bit m_w2
+    bmi @n2
     lda nombres_lo,x
     sta m_p
     lda nombres_hi,x
-    sta m_p+1
+    jmp @np
+@n2:lda nombres2_lo,x
+    sta m_p
+    lda nombres2_hi,x
+@np:sta m_p+1
     ldy #0
     sty m_c
 @c: ldy m_c
@@ -599,6 +670,23 @@ m_pelo: .res 1              ; baldosas de pelo de Yara (yara_en)
     jsr letra
     jmp @blanco
 @fin:
+    rts
+.endproc
+
+; El nodo m_sel del mapa en pantalla: A = columna, X = fila.
+.proc pos_nodo
+    ldx m_sel
+    bit m_w2
+    bmi @w2
+    ldy nodos_fila,x
+    lda nodos_col,x
+    jmp @r
+@w2:ldy nodos2_fila,x
+    lda nodos2_col,x
+@r: pha
+    tya
+    tax
+    pla
     rts
 .endproc
 
@@ -656,6 +744,7 @@ pelo_tabla = YANI + N_FRAMES * 11
 n_titulo: .byte "TITULO.PAN", 0
 txt_cont: .byte "CONTINUAR", 0
 n_mapa:   .byte "MAPA.PAN", 0
+n_mapa2:  .byte "MAPA2.PAN", 0
 n_hpan:   .byte "H?.PAN", 0
 .include "historia.inc"     ; N_PAGINAS, anim_h1 (las llamas), Yara
 nodos_fila: NODOS_FILA
@@ -668,3 +757,4 @@ nom5: NOMBRE_5
 nombres_lo: .lobytes nom1, nom2, nom3, nom4, nom5
 nombres_hi: .hibytes nom1, nom2, nom3, nom4, nom5
 .include "menu_anim.inc"    ; los tramos del camino
+.include "menu2.inc"        ; el mapa del mundo 2 (tools/menu2.py)

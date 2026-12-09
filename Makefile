@@ -158,6 +158,9 @@ output/sd/LIANA.ANM: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
 $(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
 	python tools/menu.py $@
 
+$(G)/menu2.inc: tools/menu2.py tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt $(G)/yara.txt
+	python tools/menu2.py $@
+
 $(G)/historia.inc: tools/historia.py src/hardware.s tools/menu.py tools/gfx.py tools/tiles_anim.py tools/propuesta_interludio1.py $(G)/yara.txt gfx/paletas.txt
 	python tools/historia.py $@
 
@@ -176,7 +179,7 @@ $(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memor
 
 $(B)/player.o $(B)/carga.o: $(G)/muerte.inc
 
-$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc $(G)/templo.inc
+$(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $(G)/yara_lanza.inc $(G)/menu.inc $(G)/menu2.inc $(G)/historia.inc $(G)/cazador.inc $(G)/efectos.inc $(G)/templo.inc
 	@mkdir -p $(B) $(O)
 	$(CA65) -t none --cpu 6502 $(DEF) -I src -I $(G) -g -o $@ $<
 

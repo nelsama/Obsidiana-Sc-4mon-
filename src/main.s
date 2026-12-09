@@ -9,7 +9,7 @@
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
-.import sal_init, sal_frame, tab_frame, tab_dibuja, interludio
+.import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
 .import niv_carga, cam_init, cam_sigue, niv_tapa
@@ -145,37 +145,38 @@ con_ram:
 @templo:
     lda #2
     sta mundo
+    lda #0
+    sta p_visto             ; (el camino del mapa del mundo 2, aún sin tramos)
     lda #1
     sta niv_num
-    bne @w2                 ; (siempre)
+    jsr jugar               ; el 2-1: se llega caminando, sin mapa
+    bcs @gano1
+    jmp @titulo             ; (fin de partida: al título)
+@gano1:
+    lda #N_NIV_W1+1         ; (progreso: 6 = 2-1 superado ... 10 = 2-5 superado)
+    jsr gana
+    jmp @mapa2
 @sigue_w2:                  ; progreso = N_NIV_W1 + n: el 2-n está superado
     lda #2
     sta mundo
     lda progreso
     sec
     sbc #N_NIV_W1
-    cmp #5
-    bcc @sig
-    lda #4                  ; el último ya superado: se repite el 2-5
-@sig:
-    clc
-    adc #1
-    sta niv_num
-@w2:
-    jsr jugar               ; el nivel 2-n (aún sin mapa del mundo 2)
+    sta p_visto             ; (su camino, ya dibujado)
+@mapa2:
+    jsr mapa                ; niv_num = el 2-n elegido
+    jsr jugar
     bcs @gano2
     jmp @titulo             ; (fin de partida: al título)
 @gano2:
     lda niv_num
     clc
-    adc #N_NIV_W1           ; (progreso: 6 = 2-1 superado ... 10 = 2-5 superado)
+    adc #N_NIV_W1
     jsr gana
     lda niv_num
     cmp #5
-    beq @fin_w2
-    inc niv_num
-    bne @w2                 ; (siempre)
-@fin_w2:
+    bne @mapa2
+    jsr interludio2         ; vencida la Serpiente: la señal, el volcán y el General
     jmp @titulo
 .endif
 

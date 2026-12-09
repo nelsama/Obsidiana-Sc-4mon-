@@ -421,10 +421,16 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     pha
     tya
     beq @menu
+    cmp #$FF
+    beq @menu2
     ora #'0'                ; (el programa está en RAM: se cambia el dígito)
     sta n_hchr+1
     lda #<n_hchr
     ldx #>n_hchr
+    bne @lee
+@menu2:
+    lda #<n_menu2           ; el mapa del mundo 2
+    ldx #>n_menu2
     bne @lee
 @menu:
     lda #<n_menu
@@ -442,6 +448,8 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 .proc carga_anim_menu
     tax
     beq @mapa
+    cmp #$FF
+    beq @mapa2
     ora #'0'
     sta n_han+1
     tya
@@ -450,6 +458,11 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     sta n_han+5
     lda #<n_han
     ldx #>n_han
+    jmp carga_anim
+@mapa2:
+    lda #<n_man2
+    ldx #>n_man2
+    ldy #0
     jmp carga_anim
 @mapa:
     lda #<n_man
@@ -1020,6 +1033,7 @@ pal_hoja: .byte 5, 6, 7
 n_cchr: .byte "CARGA.CHR", 0
 n_liana: .byte "LIANA.ANM", 0
 n_man:  .byte "MAPA.AN1", 0
+n_man2: .byte "MAPA2.AN1", 0
 n_sky:  .byte "W2.SKY", 0
 n_sol:  .byte "W2.SOL", 0
 n_ene:  .byte "W2.ENE", 0
@@ -1033,6 +1047,7 @@ n_muerte: .byte "MUERTE.ANI", 0
 n_chr: .byte "W1.CHR", 0
 n_spr: .byte "W1S.CHR", 0
 n_menu: .byte "MENU.CHR", 0
+n_menu2: .byte "MENU2.CHR", 0
 n_hchr: .byte "H?.CHR", 0
 n_sav:  .byte "OBSIDIAN.SAV", 0
 .ifdef PUERTAS

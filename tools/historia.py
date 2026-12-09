@@ -471,6 +471,31 @@ def interludio():
     return [p1, p2, p3]
 
 
+def interludio2():
+    """Interludio 2 -> 3 (tools/propuesta_interludio2: la señal, el volcán, el General)."""
+    import propuesta_interludio2 as pr
+    pulso = [0x253, 0x253, 0x264, 0x375, 0x486, 0x597, 0x6A8, 0x6B9, 0x7CA, 0x6B9, 0x6A8,
+             0x597, 0x486, 0x375, 0x264, 0x253]
+    lava = [0xC30, 0xD41, 0xE52, 0xF63, 0xF74, 0xF63, 0xE52, 0xD41]
+    luz = [0xEC7, 0xFD8, 0xEC7, 0xDB6]
+    # 1 la señal: el jade late (entrada 1*4+3, la paleta 1); se pinta con la antorcha fija
+    p1 = desde_escenas([pr.pagina1(pulso[0], 0x865)], pr.TEXTOS[0], None)
+    p1.color = (1 * 4 + 3, pulso)
+    # 2 el volcán: la lava es un color y las antorchas son tiles por fases
+    p2 = desde_escenas([pr.pagina2(lava[0], k) for k in range(4)], pr.TEXTOS[1],
+                       lambda fila, k: 0)
+    p2.color = (0 * 4 + 3, [lava[k % 8] for k in range(16)])
+    # 3 el General: la luz de la lava es un color y las chispas, tiles por fases
+    p3 = desde_escenas([pr.pagina3(luz[0], 3 * k) for k in range(4)], pr.TEXTOS[2],
+                       lambda fila, k: 0)
+    p3.color = (0 * 4 + 3, [luz[k % 4] for k in range(16)])
+    for k, p in enumerate((p1, p2, p3)):
+        if p.juntados:
+            print("interludio 2 -> 3, página %d: %d tiles juntados, %d píxeles como mucho"
+                  % (k + 1, len(p.juntados), max(p.juntados)))
+    return [p1, p2, p3]
+
+
 def escribe(inc):
     """H1.CHR/H1.PAN... en output/sd (las 3 del comienzo y las 3 del
     interludio 1 -> 2) y, en inc, lo que necesita src/menu.s: N_PAGINAS, N_INTER,
@@ -479,10 +504,11 @@ def escribe(inc):
     import tiles_anim
     os.makedirs("output/sd", exist_ok=True)
     inter = interludio()
+    inter2 = interludio2()
     out = ["; Generado por tools/historia.py", "N_PAGINAS = %d" % len(PAGINAS),
-           "N_INTER = %d" % len(inter)]
+           "N_INTER = %d" % len(inter), "N_INTER2 = %d" % len(inter2)]
     anims, ys, entradas, tablas, colores = [], [], [], [], []
-    for k, (pg, yara) in enumerate(todas() + [(p, None) for p in inter]):
+    for k, (pg, yara) in enumerate(todas() + [(p, None) for p in inter + inter2]):
         open("output/sd/H%d.CHR" % (k + 1), "wb").write(pg.chr_())
         pan = pg.pan()
         assert len(pg.anim) <= 2

@@ -1250,6 +1250,27 @@ bot que vence al jefe: la frase sale centrada con la fanfarria.
 - 1-4: de 7 a 14 enemigos (perro col 15, soldado 56 al final de la isla,
   arqueros 95/119/157, soldado 106, perro 150).
 
+**Mapa del mundo 2 e interludio 2 → 3 (2026-12-09, a revisar en la placa).**
+- Mapa: `tools/menu2.py` (a partir de `propuesta_mapa2.py`, pero con tiles: 79)
+  escribe `MENU2.CHR`, `MAPA2.PAN`, `MAPA2.AN1` (el agua se desliza) y
+  `build/menu2.inc` (nodos, nombres «LA ORILLA, LOS CANALES, LAS GALERIAS, LA MESETA,
+  LA SERPIENTE» y las 58 celdas del camino). `menu.s` (`mapa`) sirve a los dos
+  mundos según `mundo` (`m_w2`, `m_prog` = niveles del mundo superados). El 2-1 se
+  entra caminando y sin mapa; al superarlo, mapa → nivel → mapa hasta el 2-5. Se
+  elige el nivel con el mapa, y continuar abre el mapa en el último abierto.
+- Interludio 2 → 3 (`historia.py`, `interludio2`, páginas H7-H9): la señal, el
+  volcán y el General, tras vencer a la Serpiente; después, al título (aún no hay
+  mundo 3). Sólo late un color por página (jade, lava, luz de la lava; las
+  antorchas y las chispas, 4 fases: la propuesta tenía 16 y 12) y las chispas van
+  con un solo grupo de tiles.
+- `OBSIDIAN.DAT` sube a 154 KB: el arranque tarda más y `probar_menu.py`, que no
+  espera a que termine, falla si se lanza sin pausa tras `Y.carga` (36 OK con 3 s
+  de pausa). Habría que esperar al título en `yara_dbg.carga`.
+- Probado en el emulador: continuar con progreso 6 → mapa del mundo 2 con el 2-2
+  elegido; superar el 2-2 (Yara fantasma) → mapa con el 2-3 abierto y el camino
+  dibujado; interludio 2 → 3 por separado (tres páginas). Sin probar: el camino
+  entero 2-1 → 2-5 → interludio, y la placa.
+
 **Mundo 2, nivel 2-4: diseño (2026-12-09, a revisar).**
 `niveles/w2l4.txt`, 150 columnas, «las cámaras de la meseta»: 0-32 antecámara con
 colmillos y carcelero (col 20); 33-62 meseta una fila más alta (losa Z col 38,
