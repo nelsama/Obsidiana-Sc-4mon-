@@ -1,0 +1,19 @@
+; Templo 2-4 (las cámaras de la meseta). 150 columnas.
+; Leyenda del mundo 2 en tools/nivel.py. Tramos: 0-32 antecámara con colmillos (col 12) y
+; carcelero (c, col 20); 33-62 meseta una fila más alta (losa de presión Z, col 38,
+; portador t, col 50, colmillos col 56); 63-74 descenso; 75-95 canal de cinco losas que
+; se hunden y una culebra (v, col 85); 96-149 sala final con colmillos (cols 103, 120),
+; arquero en la cornisa (a, col 108), murciélago (m, col 135) y la puerta (E, 142-144).
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+......................................................................................................................................................
+.......................j.................j................j........................j.......j..............SS........j.........................EEE...C.
+....................................M.Z.........x.t.........M...............................................a.................................EEE...C.
+P.....M........f....c.....M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x...........M...............f......m......EEE...C.
+SSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..HH.SSSSSSSWWSSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..........v..........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
