@@ -5,7 +5,7 @@
 .include "gfx.inc"
 .include "templo.inc"
 .import col_t, col_p, snd_frame
-.export vid_gfx, vid_anim, vid_w2, vid_sol
+.export vid_gfx, vid_anim, vid_w2, vid_sol, vid_tiembla
 .import sol_ps
 .importzp cam_x
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
@@ -57,6 +57,7 @@ vc_lo:  .res 1              ; vid_col: dirección de la fila donde empieza y su
 vc_hi:  .res 1              ; índice en col_t (mundo 1: fila 3; mundo 2: la 15)
 vc_x:   .res 1
 v_w2:   .res 1              ; 1 = mundo 2 en pantalla (cielo, tabla y sol)
+v_tiem: .res 1              ; frames de temblor del suelo que quedan
 v_t:    .res 1              ; frames (nubes y onda del agua)
 v_nub:  .res 2              ; deriva de las nubes
 v_ucam: .res 2              ; cámara con que se escribió la tabla
@@ -111,6 +112,7 @@ sol_b:  .res 1              ; y su búfer (0 / 2)
 .proc vid_init
     lda #0
     sta v_w2
+    sta v_tiem
     sta LS_CTRL             ; sin tabla de scroll por línea
     sta vc_hi
     sta vc_x
@@ -298,6 +300,12 @@ x5: .repeat NSPR, i
     .byte i * 5
     .endrepeat
 .code
+
+; A = frames de temblor del suelo (la banda de juego se sacude en X).
+.proc vid_tiembla
+    sta v_tiem
+    rts
+.endproc
 
 ; Espera el comienzo de un VBLANK (si ya se está dentro, el siguiente).
 .proc vid_frame
@@ -541,7 +549,11 @@ x5: .repeat NSPR, i
     bne @todo
     inc v_nub+1
     jmp @todo
-@c: lda cam_x
+@c: lda v_tiem            ; temblor: se reescribe cada frame (y una más al acabar)
+    beq @s
+    dec v_tiem
+    jmp @todo
+@s: lda cam_x
     cmp v_ucam
     bne @todo
     lda cam_x+1
@@ -579,9 +591,34 @@ x5: .repeat NSPR, i
     ldy v_q+1
     lda #80/8
     jsr franja
-    ldx cam_x
-    lda cam_x+1
-    and #$07
+    lda v_tiem              ; el suelo tiembla: +-1..5 px, alternando y a menos
+    clc
+    adc #3
+    lsr
+    lsr
+    sta t0
+    lda v_tiem
+    lsr
+    bcc @mas
+    lda #0
+    sec
+    sbc t0
+    sta t0
+@mas:
+    lda t0                  ; (con signo)
+    clc
+    adc cam_x
+    tax
+    lda t0
+    and #$80
+    beq @pos
+    lda #$FF
+@pos:
+    adc cam_x+1
+    bpl @tv
+    ldx #0                  ; (en el borde izquierdo no se pasa de 0)
+    lda #0
+@tv:and #$07
     tay
     lda #104/8
     jsr franja

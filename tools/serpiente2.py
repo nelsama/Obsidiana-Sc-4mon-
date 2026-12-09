@@ -220,5 +220,14 @@ def cuerpo_patrones():
     return [[r.replace(".", "0") for r in p] for p in (PLACA, PLACA_B, COLA)]
 
 
+POLVO = (("..2332..", ".233332.", "23333332", "23333332", "23333332", "23333332", ".233332.", "..2222.."),
+         ("..2..2..", ".2.33.2.", "2.3333.2", "23333332", "2.3333.2", ".2.33.2.", "..2..2..", "2..22..2"))
+
+
+def polvo_patrones():
+    """El polvo del impacto (8x8, al doble, en el bronce): una nube y otra más abierta y rala."""
+    return [[r.replace(".", "0") for r in p] for p in POLVO]
+
+
 def cuerpo_filas():
     return cuerpo_patrones()[0]

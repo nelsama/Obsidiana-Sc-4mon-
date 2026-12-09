@@ -1207,6 +1207,17 @@ $7460 y `MUS_MAX` $7E0 (MUSICA.SND, 1.986 B). Probado: la pista 5 suena en el 2-
 sonido, Yara, objetos y enemigos, bien. Sin margen en YANI/MANI: si crecen esas
 tablas, hay que volver a repartir.
 
+**Jefe del mundo 2, paso 5: polvo del impacto (2026-12-09, en el emulador).** Al
+clavarse la cabeza (embestida), dos nubes de polvo en bronce (patrones 243-244,
+SCALE2X) salen a los lados y suben 14 frames; usan los sprites 30-31 (el sol),
+que en el 2-5 no se dibuja (`sol_nivel` en `main.s`). `polvo` en `trampas.s`.
+
+**Jefe del mundo 2, paso 6: golpe pesado (2026-12-09).** Al clavarse la cabeza
+suena `FX_IMPACTO` (19: ruido grave que baja, 48 frames, voz 1, prioridad 7;
+antes se usaba el agudo `FX_EN_HERIDO`) y el suelo tiembla: `vid_tiembla`
+(`video.s`) sacude en X la banda de juego de la tabla de scroll por línea,
++-1..5 px alternando y a menos durante 22 frames (los sprites no tiemblan).
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

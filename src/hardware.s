@@ -87,6 +87,7 @@ FX_PERRO      = 15
 FX_FIN        = 16
 FX_SELLO      = 17
 FX_PUERTA     = 18
+FX_IMPACTO    = 19              ; la Serpiente de piedra al caer: un golpe grave y largo
 N_FX          = 19
 ; Canciones (MUSICA.SND, tools/musica.py), en este orden:
 PISTA_HISTORIA = 0          ; título, historia y mapa

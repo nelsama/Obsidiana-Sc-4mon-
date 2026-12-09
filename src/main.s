@@ -150,6 +150,20 @@ con_ram:
     jmp @titulo
 .endif
 
+; El sol del templo (sprites 30-31), salvo en la arena de la Serpiente (2-5):
+; ahí esos sprites son el polvo del impacto (trampas.s).
+.proc sol_nivel
+    lda mundo
+    cmp #2
+    bne @sol
+    lda niv_num
+    cmp #5
+    bne @sol
+    rts
+@sol:
+    jmp vid_sol
+.endproc
+
 ; Partida nueva: sin jade ni sellos, vidas a tope.
 .proc partida_nueva
     jsr obj_init
@@ -208,7 +222,7 @@ con_ram:
     ldx y_wx+1
     jsr cam_init
     jsr jug_dibuja
-    jsr vid_sol
+    jsr sol_nivel
     ldx #0                  ; la llegada al templo (2-1): Yara entra caminando
     lda mundo
     cmp #2
@@ -308,7 +322,7 @@ bucle:
     jsr jug_dibuja
     jsr act_dibuja
     jsr tab_dibuja
-    jsr vid_sol             ; (mundo 2)
+    jsr sol_nivel           ; (mundo 2)
     jsr hud_frame
     jsr spr_prepara
 .ifdef DEPURA

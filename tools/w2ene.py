@@ -58,6 +58,8 @@ FL_SALP = 0x0B              # paleta del agua
 MAX_SPR = 17
 P_SERPC = 240               # el segmento de cuerpo de la Serpiente (8x8, se dibuja al doble)
 FL_SERPC = 0x02 | 0x10      # cuero y SCALE2X (los anillos pares)
+P_POLVO = 243               # el polvo del impacto de la Serpiente: 2 patrones (nube y nube abierta)
+FL_POLVO = 0x01 | 0x10      # bronce y SCALE2X
 FL_SERPC2 = 0x08 | 0x10     # carmesí y SCALE2X (los impares)
 
 
@@ -206,6 +208,7 @@ def main(salida, spr, inc):
     extra += b"".join(bytes([1, P_ESTAL + k]) + b for k, b in enumerate(clavo))
     extra += b"".join(bytes([1, P_SALP + k]) + b for k, b in enumerate(salp))
     extra += cuerpo
+    extra += b"".join(bytes([1, P_POLVO + k]) + planos(f) for k, f in enumerate(serpiente.polvo_patrones()))
     open(spr, "wb").write(base[:i] + extra + base[i:])
 
     with open(inc, "w") as f:
@@ -215,7 +218,7 @@ def main(salida, spr, inc):
         f.write("P_FLECHA2 = %d\n" % P_FLECHA)
         f.write("P_ESTAL = %d\nFL_ESTAL = $%02X\n" % (P_ESTAL, FL_ESTAL))
         f.write("P_SALP = %d\nFL_SALP = $%02X\n" % (P_SALP, FL_SALP))
-        f.write("P_SERPC = %d\nFL_SERPC = $%02X\nFL_SERPC2 = $%02X\n" % (P_SERPC, FL_SERPC, FL_SERPC2))
+        f.write("P_SERPC = %d\nFL_SERPC = $%02X\nFL_SERPC2 = $%02X\nP_POLVO = %d\nFL_POLVO = $%02X\n" % (P_SERPC, FL_SERPC, FL_SERPC2, P_POLVO, FL_POLVO))
         f.write(".macro W2E_SERP_REG\n    .word %s\n.endmacro\n" % ",".join(str(v) for v in pos[serp0:serp0 + 9]))
         for n, v in zip(("FL_COLA", "FL_PUNTA", "FL_DIAG"), fl_flags):
             f.write("%s = $%02X\n" % (n, v))

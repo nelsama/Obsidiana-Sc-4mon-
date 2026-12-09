@@ -6,7 +6,7 @@
 .include "hardware.s"
 .include "nivel.inc"
 .include "w2ene.inc"
-.import niv_mt, cambia, snd_play, jug_dano, vid_spat_i, sal_inicia
+.import vid_tiembla, niv_mt, cambia, snd_play, jug_dano, vid_spat_i, sal_inicia
 .import a_tipo, a_ori, a_xf, a_t, a_est, a_izq, a_vx, a_y, a_xl, a_xh, a_yf, a_vy, a_vida, a_anim
 .import w2e_ps, x5, sl_fin
 .importzp o_col, o_fil, y_suelo, y_wx, y_wy, k0, k1, k2, sl, sx, i, j_vida
@@ -60,6 +60,8 @@ s_ax:     .res 2            ; cuerpo: acumulador y base
 s_ay:     .res 2
 s_k:      .res 1
 s_w:      .res 1
+s_polvo:  .res 1            ; el polvo del impacto: frames que le quedan
+s_px:     .res 1            ; y la X de la cabeza al caer
 s_nx:     .res 1            ; el cuello
 s_ny:     .res 1
 s_ro:     .res 2            ; registro del cuadro (desplazamiento)
@@ -71,6 +73,7 @@ emb_x:    .res 1            ; X de la embestida
     lda #0
     sta tr_ck
     sta s_muerta
+    sta s_polvo
     lda #$FF
     sta s_cuadro
     lda #BUF_A
@@ -972,7 +975,13 @@ CUERPO_Y = 168
     sta a_est,x
     lda #100
     sta a_t,x
-    lda #FX_EN_HERIDO       ; (el golpe contra el suelo)
+    lda #14                 ; el polvo del golpe, a los lados de la cabeza
+    sta s_polvo
+    lda a_xl,x
+    sta s_px
+    lda #22                 ; tiembla el suelo
+    jsr vid_tiembla
+    lda #FX_IMPACTO         ; y suena grave y pesado
     jmp snd_play
 @q: rts
 @clavada:
@@ -1032,6 +1041,8 @@ serp_reg: W2E_SERP_REG
     beq @ok
     rts
 @ok:
+    jsr polvo
+    ldx i
     ldy a_est,x             ; cuadro: pose * 3 + fase
     lda pose_est,y
     sta k0
@@ -1215,6 +1226,54 @@ serp_reg: W2E_SERP_REG
 .endproc
 
 ola: .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
+; El polvo del impacto: dos nubes (sprites 30 y 31, los del sol, que en esta
+; arena no se usa) que se abren y suben; apagadas, fuera de la pantalla.
+.proc polvo
+    lda s_polvo
+    beq @off
+    dec s_polvo
+    lda #14
+    sec
+    sbc s_polvo             ; edad 1..14
+    sta k0
+    lda s_px                ; izquierda: X de la cabeza - 4 - edad
+    sec
+    sbc #4
+    sec
+    sbc k0
+    sta OAM_X + 30 * 5
+    lda s_px                ; derecha: cabeza + 30 + edad
+    clc
+    adc #30
+    clc
+    adc k0
+    sta OAM_X + 31 * 5
+    lda k0
+    lsr
+    sta k1
+    lda #168
+    sec
+    sbc k1
+    sta OAM_Y + 30 * 5
+    sta OAM_Y + 31 * 5
+    lda k0
+    cmp #8
+    lda #P_POLVO
+    bcc @p
+    lda #P_POLVO+1
+@p: sta OAM_T + 30 * 5
+    sta OAM_T + 31 * 5
+    lda #FL_POLVO
+    sta OAM_F + 30 * 5
+    sta OAM_F + 31 * 5
+    rts
+@off:
+    lda #SPR_OFF
+    sta OAM_Y + 30 * 5
+    sta OAM_Y + 31 * 5
+    rts
+.endproc
+
 subida: .byte 2, 3, 4, 5, 6, 7, 8      ; cuánto del camino en Y lleva el segmento k (de 8)
 
 ; Copia el cuadro A (0-8) de la cabeza al búfer que no se ve y lo hace visible.

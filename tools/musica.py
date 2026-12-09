@@ -360,6 +360,7 @@ def efectos(aco):
         "FIN": E(0, 7, "sierra", 2, 10, 8, 11, m("A3"), 90, desliza=-0.08),
         "SELLO": E(0, 6, "tri", 0, 8, 8, 8, m("E5"), 28, arp=(0, 7, 12, 16), arp_frames=3, acordes=aco),
         "PUERTA": C(0, 6, 0x81, 0x0B, 0x00, 0x0500, -0x0008, 40),
+        "IMPACTO": C(1, 7, 0x81, 0x09, 0x00, 0x0C00, -0x0028, 48),
     }
     fx = constantes("FX_")
     n = fx.pop("N_FX" if "N_FX" in fx else "", None)
