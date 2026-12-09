@@ -1233,6 +1233,12 @@ ella con recorte exacto. Sólo se apagan a mano los sprites que caerían en la
 franja de 232-239 (sin PRIO). La base del cuerpo (`s_by`) arranca a 216 y sigue
 al cuello a 112 px hasta quedar en 168, así no hay segmentos flotando a medias.
 
+**Jefe del mundo 2, paso 8: mensaje de fin de nivel (2026-12-09).** `salida.s`
+leía la frase del 2-5 fuera de la tabla (índice 9 de `t_ini`, que sólo tenía 6
+frases). Ahora hay 10 entradas: 2-2 a 2-4 vacías (aún no existen) y la del 2-5,
+«LA SERPIENTE CAYO. EL CAMINO SIGUE» (cabe en las 40 columnas). Comprobado con el
+bot que vence al jefe: la frase sale centrada con la fanfarria.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

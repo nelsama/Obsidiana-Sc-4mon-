@@ -331,5 +331,6 @@ txt:
     .byte "HUMO RIO ARRIBA: EL CAMPAMENTO"
     .byte "LA TABLILLA TIENE EL SELLO DEL IMPERIO"
     .byte "CADENAS EN EL BARRO: SIGUEN CERCA"
+    .byte "LA SERPIENTE CAYO. EL CAMINO SIGUE"        ; 2-5 (los 2-2 a 2-4 aun no tienen)
 t_ini:
-    .byte 0, 35, 61, 93, 123, 161, 194
+    .byte 0, 35, 61, 93, 123, 161, 194, 194, 194, 194, 228
