@@ -26,6 +26,10 @@ ifeq ($(TEMPLO),1)
 V := $(V)templo
 DEF += -D TEMPLO=1
 endif
+ifeq ($(JEFE2),1)
+V := $(V)jefe2
+DEF += -D TEMPLO=1 -D JEFE2=1
+endif
 ifeq ($(PRUEBA),1)
 V := $(V)prueba
 DEF += -D PRUEBA=1
@@ -119,6 +123,9 @@ output/sd/W1L4.CHR: $(G)/rio.json $(G)/gfx.inc tools/chr_nivel.py
 # frames del jefe (W1L5.CHR, build/cazador.inc).
 $(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc gfx/tiles.txt gfx/metatiles.txt
 	python tools/campamento.py $(G)/campamento.json $(G)/cazador.inc
+output/sd/W2L5.CHR: tools/barra2.py tools/chr_nivel.py output/sd/W2.CHR
+	python tools/barra2.py output/sd/W2.CHR $@
+
 output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
 	python tools/chr_nivel.py output/sd/W1.CHR $(G)/campamento.json $@
 
@@ -127,7 +134,7 @@ $(G)/templo.json: tools/templo.py
 	python tools/templo.py datos $@
 
 # Los enemigos del mundo 2: W2.ENE (cuadros), W2S.CHR (sprites) y w2ene.inc.
-$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/antorchero.py tools/carcelero.py tools/bestias2.py tools/muerte.py $(G)/gfx.inc
+$(G)/w2ene.inc output/sd/W2.ENE: tools/w2ene.py tools/arquero2.py tools/antorchero.py tools/carcelero.py tools/bestias2.py tools/muerte.py tools/serpiente.py $(G)/gfx.inc
 	@mkdir -p $(G) output/sd
 	python tools/w2ene.py output/sd/W2.ENE output/sd/W2S.CHR $(G)/w2ene.inc
 
@@ -174,7 +181,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 output/sd/CARGA.CHR: tools/pantalla_carga.py
 	python tools/pantalla_carga.py chr $@
 
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

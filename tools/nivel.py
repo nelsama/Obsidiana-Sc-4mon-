@@ -84,6 +84,7 @@ OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
 PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
+T_TRAMPA_SERP = 25                         # la Serpiente de piedra (jefe del mundo 2: letra Q)
 T_TRAMPA_ESTAL = 24                        # la estalactita (cuelga de una cornisa)
 T_TRAMPA_HUNDE = 23                        # la losa que se hunde (sobre el agua)
 T_TRAMPA_PLACA, T_TRAMPA_BOCA = 21, 22      # la losa de presión y la boca de dardos
@@ -293,6 +294,10 @@ def construye_w2(ruta, idx):
                 assert r >= 6, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
             if ch == "P":
                 ini = (c, r)
+                continue
+            if ch == "Q":                       # la Serpiente de piedra: nace al empezar el nivel
+                trampas.append((T_TRAMPA_SERP, c, r))
+                g[r][c] = "."
                 continue
             if ch in ENEMIGOS_W2:
                 enemigos.append((ENEMIGOS_W2[ch], c, r))

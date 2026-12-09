@@ -22,9 +22,9 @@
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
 .export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
-.export w2_clase
+.export w2_clase, a_vida
 .exportzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl
-.exportzp act_n
+.exportzp act_n, j_vida
 
 MAX_ACT = 8
 T_SOLDADO = 1
@@ -1052,6 +1052,8 @@ j_fin:
 @l: lda a_tipo,x
     cmp #T_JEFE
     beq @si
+    cmp #T_SERP             ; (la Serpiente: tipo del mundo 2)
+    beq @si
     dex
     bpl @l
     lda #0
@@ -1258,6 +1260,13 @@ j_fin:
     cmp #4                  ; AG_ABAJO (player.s)
     bcs @fin
 @da:
+    lda a_tipo,x            ; la Serpiente aturdida, retirándose o muriendo no daña
+    cmp #T_SERP
+    bne @dn
+    lda a_est,x
+    cmp #S_CLAVADA
+    bcs @fin
+@dn:
     lda yizq                ; 1: Yara a la izquierda, el golpe viene de la derecha
     jsr jug_dano
     ldx i
@@ -1500,6 +1509,37 @@ j_fin:
 ; Hiere a la casilla i: retrocede, o muere (humo) si no le queda vida.
 .proc hiere
     ldx i
+    lda a_tipo,x
+    cmp #T_SERP             ; la Serpiente sólo se deja herir aturdida (clavada)
+    bne @nserp
+    lda a_est,x
+    cmp #S_CLAVADA
+    bne @para
+    lda #0
+    jsr chispa
+    ldx i
+    dec a_vida,x
+    lda a_vida,x
+    sta j_vida              ; (por si Yara pierde una vida)
+    beq @smuere
+    lda #FX_EN_HERIDO
+    jsr snd_play
+    ldx i
+    lda #S_RETIRA
+    sta a_est,x
+    lda #24
+    sta a_t,x
+    rts
+@smuere:
+    lda #FX_EN_MUERE
+    jsr snd_play
+    ldx i
+    lda #S_MUERE
+    sta a_est,x
+    lda #90
+    sta a_t,x
+    rts
+@nserp:
     lda a_tipo,x            ; el Cazador sólo se deja herir mareado o silbando
     cmp #T_JEFE             ; (8-9): lo demás lo para con el machete (si no, se
     bne @dano               ; le mataba a lanzazos mientras apuntaba)
@@ -2049,16 +2089,17 @@ chispa_tab: .byte EF_GOLPE1, EF_GOLPE2, EF_GOLPE3, EF_BLOQUEO1, EF_BLOQUEO2, EF_
 soldado_tab: .byte EF_SOLDADO1, EF_SOLDADO2, EF_SOLDADO3, EF_SOLDADO4, EF_SOLDADO5, EF_SOLDADO6
 perro_tab:   .byte EF_PERRO1, EF_PERRO2, EF_PERRO3, EF_PERRO4
 ; por tipo (0 nada, soldado, perro, arquero, flecha, humo, jefe)
-vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1, 2, 1, 1, 3, 1, 1, 2, 1, 1    ; (la chispa no viene de la lista)
-caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0, 3, 3, 2, 3, 2, 1, 0, 4, 0
-caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7, 9, 9, 11, 10, 11, 13, 24, 8, 0
-caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27, 2, 3, 4, 2, 8, 10, 16, 0, 0
-caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29, 31, 13, 15, 31, 20, 22, 28, 15, 0
+vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1, 2, 1, 1, 3, 1, 1, 2, 1, 1, VIDA_SERP    ; (la chispa no viene de la lista)
+caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0, 3, 3, 2, 3, 2, 1, 0, 4, 0, 0
+caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7, 9, 9, 11, 10, 11, 13, 24, 8, 0, 31
+caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27, 2, 3, 4, 2, 8, 10, 16, 0, 0, 0
+caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29, 31, 13, 15, 31, 20, 22, 28, 15, 0, 23
 ; mundo 2, por tipo desde T_W2: 1 de la escolta, 2 no se golpea, 4 se rompe al dar
 w2_clase:  .byte C_ESCOLTA, C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE|C_ROMPE
            .byte C_ESCOLTA, C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE
            .byte C_ESCOLTA, 0, 0, 0
            .byte C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE   ; la estalactita y sus trozos
+           .byte 0                                  ; la Serpiente de piedra
 ; frame del jefe por estado (0-10); andando alterna con CAZ_CAMINA
 fase_estrella: .byte 0, 5, 11  ; (las 3 repartidas en la vuelta)
     ESTRELLAS_VUELTA

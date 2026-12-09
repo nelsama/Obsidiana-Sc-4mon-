@@ -83,6 +83,9 @@ con_ram:
     ; Variantes de prueba (TEMPLO=1: directa al 2-1, con sus archivos): directas al nivel. Superado, otra vez con las
     ; mismas vidas y jade; fin de partida, partida nueva.
     lda #1
+.ifdef JEFE2
+    lda #5                  ; JEFE2=1: directa al santuario de la Serpiente (2-5)
+.endif
     sta niv_num
 @nueva_p:
     jsr partida_nueva
@@ -139,7 +142,11 @@ con_ram:
     sta mundo
     lda #1
     sta niv_num
-    jsr jugar               ; el 2-1 (superado o no, de momento, al título)
+    jsr jugar               ; el 2-1
+    bcc @titulo             ; (fin de partida: al título)
+    lda #5                  ; superado: el santuario de la Serpiente de piedra
+    sta niv_num             ; (de momento, tras el 2-1: aún no hay mapa del mundo 2)
+    jsr jugar
     jmp @titulo
 .endif
 

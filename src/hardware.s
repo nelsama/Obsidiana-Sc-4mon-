@@ -192,6 +192,17 @@ T_PIRANA   = 16
 T_CULEBRA  = 17
 T_ESTAL    = 18             ; la estalactita cayendo
 T_ESTAL2   = 19             ; y sus trozos (sólo se ven)
+T_SERP     = 20             ; la Serpiente de piedra (actor del mundo 2; no es un tipo de la lista)
+VIDA_SERP  = 6
+; sus estados (a_est)
+S_ACECHA   = 0
+S_ATRAS    = 1
+S_EMBISTE  = 2
+; (el 3 es A_HERIDO en actors.s: choques lo trata aparte)
+S_CLAVADA  = 4              ; aturdida: es lo único que se hiere
+S_RETIRA   = 5
+S_MUERE    = 6
+T_TRAMPA_SERP = 25          ; en la lista del nivel: nace la Serpiente (letra Q)
 T_TRAMPA_ESTAL = 24
 T_TRAMPA_HUNDE = 23
 T_TRAMPA_PLACA = 21

@@ -18,7 +18,7 @@
 .import w2e_ps
 .importzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl, px, py, cam_x, cam_cols, y_wx, y_wy, frames
 .export w2_init, w2_piensa, w2_dibuja
-.import tr_init
+.import tr_init, w2_serp_piensa, w2_serp_dibuja
 
 MAX_ACT = 8
 A_PATRULLA = 0
@@ -110,7 +110,10 @@ t_n:      .res 1            ; y los sprites que le quedan
 @r: rts
 @fl:cmp #T_ESTAL
     bcc @fh
-    jmp estal
+    cmp #T_SERP             ; la Serpiente la lleva el módulo de las trampas
+    bne @es
+    jmp w2_serp_piensa
+@es:jmp estal
 @fh:jmp flecha
 .endproc
 
@@ -1099,7 +1102,10 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     lda a_tipo,x
     cmp #T_ESTAL
     bcc @np0
-    jmp dibuja_estal
+    cmp #T_SERP
+    bne @de
+    jmp w2_serp_dibuja
+@de:jmp dibuja_estal
 @np0:
     cmp #T_PIRANA
     bne @np

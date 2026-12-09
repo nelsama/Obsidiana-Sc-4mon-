@@ -1151,6 +1151,39 @@ caída y rotura comprobadas en un mapa de prueba (118 -> 128, trozos, fin); no
 se ha cruzado en su sitio real con un bot. Con esto, las 4 trampas del mundo 2
 están hechas.
 
+**Jefe del mundo 2, paso 1: la arena (2026-12-09, en el emulador).** El arte y
+el combate de la Serpiente de piedra son los de `tools/propuesta_jefe2.py`
+(cabeza 32x24 con 3 poses y 3 fases de daño, 8 segmentos de cuerpo con SCALE2X,
+20 sprites; acecha, embiste, se clava aturdida, Yara la hiere y se retira).
+Hecho: el nivel `niveles/w2l5.txt` («TEMPLO 2-5»: 20 columnas, suelo a los lados
+y una poza de 6 columnas, sin enemigos) y la entrada: tras el 2-1 el juego
+normal pasa al 2-5 (no hay mapa del mundo 2) y `make JEFE2=1` va directo a él.
+Carga y se ve bien. Quedan: cuadros de la Serpiente en `W2.ENE` (20 sprites:
+el máximo de enemigos es 17, pero en la arena no hay otros), su IA y su vida,
+la barra de vida, el fin del nivel al vencerla y la música.
+
+**Jefe del mundo 2, paso 2: la Serpiente de piedra (2026-12-09, en el emulador).**
+Letra `Q` en `w2l5.txt` (entrada 25 de la lista, `T_TRAMPA_SERP`): `serp_nace`
+crea el actor `T_SERP` (20) si no está vencida. Su código va en el módulo de
+las trampas (`OVL3`, ahora 2,2 KB) y se llama desde `w2_piensa`/`w2_dibuja` por
+dos puentes en la RAM (`w2_serp_piensa/dibuja`, ponen el banco y lo devuelven).
+Cabeza: 12 sprites de 8x8, 9 cuadros en `W2.ENE` (pose x fase de daño, de
+`tools/serpiente.py`: piedra en el hierro, ojo y colmillos en el bronce,
+lengua y grietas en el carmesí), copiados de golpe al búfer 18/87 al cambiar de
+cuadro. Cuerpo: 7 sprites 16x16 (patrón 240 con SCALE2X) en una curva de la
+poza al cuello (el sprite 30-31 es el sol: no caben 8). Ciclo (`a_est`, estados
+`S_*`): acecha sobre Yara, se echa atrás abriendo la boca, embiste donde estaba
+Yara, queda clavada aturdida 100 frames (sólo entonces la hiere la lanza:
+`hiere`), se retira; 6 de vida, 3 fases (acecha menos cuanto más herida).
+Vencida parpadea 90 frames y llama a `sal_inicia`. Barra de vida: `act_jefe`
+también la cuenta y `W2L5.CHR` trae los tiles 254-255. Probado con un bot: la
+vence en ~45 s y se acaba el nivel; la embestida hiere; enemigos y niveles, bien.
+Cuidado: `S_CLAVADA` no puede ser 3 (= `A_HERIDO`, `choques` lo trata aparte).
+Cambios sobre la propuesta: cuerpo de 7 segmentos sin banda de oro, y la
+Serpiente no tiene aún música propia ni polvo del impacto. Pendiente: pulir el
+arte del cuerpo, su mensaje de fin de nivel (hoy el de la selva), el
+daño guardado entre vidas (sí: `j_vida`) y la placa.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.
