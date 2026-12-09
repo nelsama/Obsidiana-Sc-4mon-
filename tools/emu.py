@@ -80,6 +80,14 @@ def sube_datos(bin_path):
                 if _subidos.get(n) != datos:
                     sd_escribe(n, datos)
                     _subidos[n] = datos
+            # las variantes de prueba llevan su propio almacén (el módulo del
+            # mundo 2 depende de cada compilación): junto al .BIN
+            propio = os.path.join(d, "OBSIDIAN.DAT")
+            if os.path.exists(propio):
+                datos = open(propio, "rb").read()
+                if _subidos.get("OBSIDIAN.DAT") != datos:
+                    sd_escribe("OBSIDIAN.DAT", datos)
+                    _subidos["OBSIDIAN.DAT"] = datos
             return
 
 

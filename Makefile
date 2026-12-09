@@ -52,7 +52,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd
+	@python tools/almacen.py output/sd $(BIN).ovl $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT)
 	@ls -l $(BIN)
 
 # Yara: piernas por esqueleto -> frames compuestos -> caché de patrones.

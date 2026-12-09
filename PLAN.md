@@ -1067,6 +1067,16 @@ sueltos flotando (lo vio el usuario). Pruebas de jefe (ahora llega
 hasta el 2-1), Yara, enemigos, menú, salida, objetos, niveles, PSRAM y río,
 bien. Falta la placa.
 
+**Espacio de código (2026-12-09).** El módulo del mundo 2 (`OVL2`, 3.258 B)
+ya no va dentro del `.BIN`: ld65 escribe su imagen aparte (`obsidian.bin.ovl`,
+`config/obsidiana.cfg`) y `tools/almacen.py` la mete en `OBSIDIAN.DAT` como
+`W2.OVL`; `carga_modulo` la copia de la PSRAM a la ventana `$E000`. Como el
+módulo depende de cada compilación, las variantes de prueba escriben su propio
+`output/<variante>/OBSIDIAN.DAT` y `emu.sube_datos` lo sube en su lugar.
+`OBSIDIAN.BIN`: 18.264 B (era 21.517; ~3,7 KB libres de 21.952). Probado:
+menú, enemigos, recorrido del 2-1 (7,0 ms, ningún VBLANK tarde); el arranque
+mide 9,5 s (pasaba ya de los 6 s).
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

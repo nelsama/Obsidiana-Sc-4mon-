@@ -30,7 +30,7 @@
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export w2e_ps
-.import __OVL2_LOAD__, __OVL2_RUN__, __OVL2_SIZE__
+.import __OVL2_RUN__, __OVL2_SIZE__
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -506,28 +506,26 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ; (sigue en carga_modulo)
 .endproc
 
-; El módulo de los enemigos del templo (segmento OVL2, dentro del .BIN) a la
-; ventana de la PSRAM, donde se ejecuta. Se copia por páginas.
+; El módulo de los enemigos del templo (segmento OVL2, W2.OVL en el almacén) a
+; la ventana de la PSRAM, donde se ejecuta. Se copia por páginas.
 .proc carga_modulo
+    lda #<n_ovl
+    ldx #>n_ovl
+    jsr abre
     lda #BANCO_OVL
     sta BK_WIN_LO
     lda #0
     sta BK_WIN_HI
-    lda #<__OVL2_LOAD__
-    sta c_nom
-    lda #>__OVL2_LOAD__
-    sta c_nom+1
     lda #<__OVL2_RUN__
     sta c_dst
     lda #>__OVL2_RUN__
     sta c_dst+1
     ldx #>(__OVL2_SIZE__ + 255)
     ldy #0
-@b: lda (c_nom),y
+@b: lda PS_DATA
     sta (c_dst),y
     iny
     bne @b
-    inc c_nom+1
     inc c_dst+1
     dex
     bne @b
@@ -1006,6 +1004,7 @@ n_man:  .byte "MAPA.AN1", 0
 n_sky:  .byte "W2.SKY", 0
 n_sol:  .byte "W2.SOL", 0
 n_ene:  .byte "W2.ENE", 0
+n_ovl:  .byte "W2.OVL", 0
 n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0
