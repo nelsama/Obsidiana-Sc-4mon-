@@ -30,7 +30,7 @@
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export w2e_ps
-.import __OVL2_RUN__, __OVL2_SIZE__
+.import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -67,6 +67,7 @@ c_txt: .res 2               ; textos
 c_y:   .res 1
 niv_num: .res 1             ; nivel del mundo (1..N_NIV_W1)
 .bss
+ovl_bk: .res 1              ; banco de la ventana al copiar un módulo
 mundo: .res 1               ; mundo en curso (1-3; se pone en main al arrancar)
 n_lvl: .res 12              ; "WmLn.LVL" (o "PRUEBA.LVL", "PUERTAS.LVL")
 a_ofs: .res 3               ; el archivo hallado por busca: desplazamiento
@@ -506,13 +507,32 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ; (sigue en carga_modulo)
 .endproc
 
-; El módulo de los enemigos del templo (segmento OVL2, W2.OVL en el almacén) a
-; la ventana de la PSRAM, donde se ejecuta. Se copia por páginas.
+; Los módulos del templo, que se ejecutan en la ventana de la PSRAM: el de los
+; enemigos (segmento OVL2, W2.OVL en el almacén) en el banco BANCO_OVL y el de
+; las trampas (OVL3, W2.OVT) en el BANCO_TRA. Se copian por páginas.
 .proc carga_modulo
+    lda #BANCO_OVL          ; enemigos
+    sta ovl_bk
     lda #<n_ovl
     ldx #>n_ovl
     jsr abre
-    lda #BANCO_OVL
+    ldx #>(__OVL2_SIZE__ + 255)
+    jsr copia_ovl
+    lda #<n_ovt             ; trampas: banco BANCO_TRA
+    ldx #>n_ovt
+    jsr abre
+    lda #BANCO_TRA
+    sta ovl_bk
+    ldx #>(__OVL3_SIZE__ + 255)
+    jsr copia_ovl
+    lda #BANCO_OVL          ; (y el de los enemigos se queda en la ventana)
+    sta BK_WIN_LO
+    rts
+.endproc
+
+; El puerto está en el archivo; lo copia a la ventana, banco ovl_bk, X páginas.
+.proc copia_ovl
+    lda ovl_bk
     sta BK_WIN_LO
     lda #0
     sta BK_WIN_HI
@@ -520,7 +540,6 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     sta c_dst
     lda #>__OVL2_RUN__
     sta c_dst+1
-    ldx #>(__OVL2_SIZE__ + 255)
     ldy #0
 @b: lda PS_DATA
     sta (c_dst),y
@@ -1005,6 +1024,7 @@ n_sky:  .byte "W2.SKY", 0
 n_sol:  .byte "W2.SOL", 0
 n_ene:  .byte "W2.ENE", 0
 n_ovl:  .byte "W2.OVL", 0
+n_ovt:  .byte "W2.OVT", 0
 n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0

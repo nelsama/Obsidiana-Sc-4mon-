@@ -1105,9 +1105,19 @@ col 24. Cambios de arte respecto a lo aprobado: sin el estado «medio» de los
 colmillos (no cabían los tiles: quedan 3 libres) y el ojo de la boca en rojo
 ladrillo (el oro de la propuesta no está en las paletas del fondo); el dardo
 no tiene su sprite propio. `obsidian.bin.ovl` 3.935 de 4.096 B: para la
-losa que se hunde y la estalactita hará falta repartir el módulo o ampliar
-la ventana. Pruebas: enemigos, objetos, niveles, Yara y el recorrido del 2-1
+losa que se hunde y la estalactita hizo falta repartir el módulo (ver más abajo). Pruebas: enemigos, objetos, niveles, Yara y el recorrido del 2-1
 (7,8 ms, ningún VBLANK tarde), bien.
+
+**El módulo del mundo 2, repartido en dos (2026-12-09).** Para dar sitio a las
+trampas que faltan, el código de las trampas (`src/trampas.s`, segmento
+`OVL3`, `W2.OVT` en el almacén, 677 B) ya no comparte banco con el de los
+enemigos (`mundo2.s`, `OVL2`, `W2.OVL`, 3.258 B de 4.096): `carga_modulo` copia
+cada uno a su banco de la ventana `$E000` (`BANCO_OVL` = 8, `BANCO_TRA` = 9) y
+`w2_trampas` (en la RAM, la llama `act_frame`) pone el banco de las trampas,
+las lleva y vuelve a poner el de los enemigos. Cada módulo tiene ahora sitio
+de sobra (3,4 KB libres en el de las trampas). `OBSIDIAN.BIN`: 18.354 B.
+Probado: colmillos, losa y dardos, enemigos, objetos, niveles y el recorrido del
+2-1 (8,1 ms: el 48 %, ningún VBLANK tarde).
 
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a

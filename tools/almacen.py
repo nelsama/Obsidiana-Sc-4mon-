@@ -1,8 +1,8 @@
 """El almacén: todos los datos del juego en un solo archivo, OBSIDIAN.DAT, que
 el juego copia entero a la PSRAM al arrancar (carga.s, fase PSRAM P2).
 
-Uso: python tools/almacen.py output/sd [W2.OVL [salida.DAT]]
-(W2.OVL lo escribe ld65 junto al .BIN y depende de cada compilación: por eso
+Uso: python tools/almacen.py output/sd [salida.DAT [W2.OVL [W2.OVT]]]
+(W2.OVL y W2.OVT los escribe ld65 junto al .BIN y depende de cada compilación: por eso
  se añade aquí y las variantes de prueba escriben su propio .DAT.)
 
 Junta los archivos de output/sd (salvo OBSIDIAN.BIN, OBSIDIAN.DAT y las
@@ -25,14 +25,14 @@ PRIMERO = "CARGA.CHR"
 TROZO = 4096
 
 
-def main(carpeta, ovl=None, salida=None):
+def main(carpeta, salida=None, *ovls):
     nombres = sorted(n for n in os.listdir(carpeta)
                      if n.upper() not in FUERA and not n.upper().endswith(".SAV")
                      and os.path.isfile(os.path.join(carpeta, n)))
     nombres.sort(key=lambda n: n.upper() != PRIMERO)      # (sort es estable)
     datos = [open(os.path.join(carpeta, n), "rb").read() for n in nombres]
-    if ovl:                                     # el módulo del mundo 2 (de esta compilación)
-        nombres.append("W2.OVL")
+    for n, ovl in zip(("W2.OVL", "W2.OVT"), ovls):     # los módulos del mundo 2 (de esta compilación)
+        nombres.append(n)
         datos.append(open(ovl, "rb").read())
     assert len(nombres) <= 255, len(nombres)
     pos = 1 + ENTRADA * len(nombres)
@@ -55,4 +55,4 @@ def main(carpeta, ovl=None, salida=None):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:])

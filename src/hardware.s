@@ -194,6 +194,7 @@ T_TRAMPA_PLACA = 21
 T_TRAMPA_BOCA = 22
 T_TRAMPA   = 20             ; desde aquí no son enemigos: son trampas (w2_trampas)
 BANCO_OVL  = 8              ; banco de la ventana para el módulo ($008000)
+BANCO_TRA  = 9              ; y para el de las trampas ($009000)
 BK_WIN_LO = $C060           ; banco de la ventana $E000-$EFFF
 BK_WIN_HI = $C061
 PS_PTR0  = $C063            ; puntero del puerto (22 bits)

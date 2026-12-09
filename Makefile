@@ -41,7 +41,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -52,7 +52,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(BIN).ovl $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT)
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3
 	@ls -l $(BIN)
 
 # Yara: piernas por esqueleto -> frames compuestos -> caché de patrones.
