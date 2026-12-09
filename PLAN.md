@@ -1135,6 +1135,22 @@ en el mapa real, enemigos, objetos, niveles, losa y dardos y el recorrido
 (8,2 ms, ningún VBLANK tarde); la losa en su sitio del 2-1 no se ha cruzado
 con un bot. Falta: la estalactita.
 
+**Trampas del mundo 2, paso 4: la estalactita (2026-12-09, en el emulador).**
+Letra `K` (cuelga de una `S`/`C` y con aire debajo). Tipo 24 de la lista; hasta 4.
+Cambios respecto a lo aprobado (1x2 metatiles): es un solo metatile de 16x16
+(la punta queda a 32 px del suelo, para que Yara pase de pie por debajo) y no
+hay polvo ni piedrecitas. `estalactita` (trampas.s): cuelga hasta que el centro
+de Yara está a menos de 20 px por debajo; tiembla 24 frames (parpadea en verde,
+paleta f1); se suelta: deja el muñón (`EST_M`, la mitad de arriba) y crea un
+actor `T_ESTAL` (18, un clavo de 8x16: 2 patrones, 126-127, bronce) que acelera
+y da daño si toca a Yara (`choques`); al dar en el suelo pasa a `T_ESTAL2` (19)
+y salta en 3 trozos 14 frames. Una sola vez por nivel. 4 tiles de fondo (quedan 2
+libres). 2-1: `K` en la fila 7, col 103, junto al murciélago. Pruebas: enemigos
+(42 %), objetos, niveles, losa y dardos y recorrido (8,2 ms, 0 VBLANK tarde);
+caída y rotura comprobadas en un mapa de prueba (118 -> 128, trozos, fin); no
+se ha cruzado en su sitio real con un bot. Con esto, las 4 trampas del mundo 2
+están hechas.
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

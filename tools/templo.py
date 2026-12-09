@@ -505,6 +505,26 @@ def boca_grid(estado):
     return g
 
 
+def est_grid(w=16, h=16, ancho=7.8):
+    """La estalactita (tools/trampas2.py): w x h px, ancha arriba (pegada a la
+    cornisa) y acabada en punta. Piedra: 1 contorno, 2 cuerpo, 3 luz."""
+    c = (w - 1) / 2
+    g = [[0] * w for _ in range(h)]
+    for y in range(h):
+        mitad = ancho * (1 - y / (h + .5)) ** .85
+        for x in range(w):
+            d = abs(x - c)
+            if d > mitad:
+                continue
+            v = 1 if (d > mitad - 1.1 and y > 1) else 2
+            if v == 2 and x == int(c - mitad * .45) and y > 2:
+                v = 3
+            elif v == 2 and (x * 3 + y * 5) % 11 == 0 and y > 1:
+                v = 1
+            g[y][x] = v
+    return g
+
+
 def hunde_grid():
     """Los 32 x 16 px de la losa que se hunde: dos sillares con borde y, tallada
     en la mitad de abajo, una serpiente enroscada (la de tools/trampas2.py)."""
@@ -578,6 +598,10 @@ def juego():
             if e and k == 1:                         # el ojo (tile 2 del metatile) en el oro
                 ts[2] = (ts[2][0], 2)
             colm["BOCA%d_%d" % (e, k)] = ts
+    e = corta16(est_grid(), 0)                       # la estalactita: colgada, temblando (f1)
+    colm["EST"] = e                                  # y el muñón que deja (su mitad de arriba)
+    colm["EST_T"] = [(t[0], 1) for t in e]
+    colm["EST_M"] = [e[0], e[1], vacio, vacio]
     for n, pis in (("PLACA", 0), ("PLACA_P", 1)):    # la losa de presión
         ts = corta16(losa_grid(pis), 0)
         if pis:
@@ -854,6 +878,8 @@ PROPS2 = {"SILLAR_TOPE": "S", "SILLAR": "S", "SILLAR_GRIETA": "S",
           # la boca de dardos (3 estados x 4) y la losa de presión (arriba, pisada)
           **{"BOCA%d_%d" % (e, k): "-" for e in range(2) for k in range(4)},
           "PLACA": "S", "PLACA_P": "S",
+          # la estalactita (EST, EST_T, EST_M consecutivos: el código los suma)
+          "EST": "-", "EST_T": "-", "EST_M": "-",
           # la losa que se hunde: entera y agrietada (como la entera, en el rojo de f2)
           "HUNDE_I": "S", "HUNDE_D": "S", "HUNDEA_I": "S", "HUNDEA_D": "S"}
 ANIMADOS = ("AGUA", "AGUA2", "HONDA", "ORILLA_I", "ORILLA_D", "HUNDIDO", "HUNDIDO_G")
@@ -880,6 +906,8 @@ def nombre_celda(g, r, c):
         return "HUNDE_D" if k % 2 else "HUNDE_I"
     if ch == "Z":                   # la losa de presión
         return "PLACA"
+    if ch == "K":                   # la estalactita (cuelga de la celda de arriba)
+        return "EST"
     if ch == "B":                   # la boca de dardos: un bloque de 2x2 B
         r0, c0 = r, c
         while r0 > 0 and g[r0 - 1][c] == "B":

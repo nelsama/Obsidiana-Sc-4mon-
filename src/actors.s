@@ -1221,6 +1221,8 @@ j_fin:
     beq @fin
     cmp #T_CHISPA
     beq @fin
+    cmp #T_ESTAL2           ; los trozos de la estalactita: sólo se ven
+    beq @fin
     jsr caja                ; k0..k1 = X izq./der. de la caja (8 bits relativos
     lda a_est,x             ; a la pantalla), sy/k2 = Y arriba/abajo
     cmp #A_HERIDO
@@ -2047,15 +2049,16 @@ chispa_tab: .byte EF_GOLPE1, EF_GOLPE2, EF_GOLPE3, EF_BLOQUEO1, EF_BLOQUEO2, EF_
 soldado_tab: .byte EF_SOLDADO1, EF_SOLDADO2, EF_SOLDADO3, EF_SOLDADO4, EF_SOLDADO5, EF_SOLDADO6
 perro_tab:   .byte EF_PERRO1, EF_PERRO2, EF_PERRO3, EF_PERRO4
 ; por tipo (0 nada, soldado, perro, arquero, flecha, humo, jefe)
-vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1, 2, 1, 1, 3, 1, 1, 2    ; (la chispa no viene de la lista)
-caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0, 3, 3, 2, 3, 2, 1, 0
-caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7, 9, 9, 11, 10, 11, 13, 24
-caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27, 2, 3, 4, 2, 8, 10, 16
-caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29, 31, 13, 15, 31, 20, 22, 28
+vidas_tab: .byte 0, 2, 1, 1, 1, 1, VIDA_JEFE, 0, 2, 1, 1, 2, 1, 1, 3, 1, 1, 2, 1, 1    ; (la chispa no viene de la lista)
+caja_x:    .byte 0, 3, 1, 3, 0, 0, 5, 0, 3, 0, 0, 3, 3, 2, 3, 2, 1, 0, 4, 0
+caja_w:    .byte 0, 9, 14, 9, 7, 0, 14, 0, 9, 15, 7, 9, 9, 11, 10, 11, 13, 24, 8, 0
+caja_y0:   .byte 0, 2, 20, 2, 27, 0, 2, 0, 8, 27, 27, 2, 3, 4, 2, 8, 10, 16, 0, 0
+caja_y1:   .byte 0, 31, 31, 31, 29, 0, 31, 0, 31, 29, 29, 31, 13, 15, 31, 20, 22, 28, 15, 0
 ; mundo 2, por tipo desde T_W2: 1 de la escolta, 2 no se golpea, 4 se rompe al dar
 w2_clase:  .byte C_ESCOLTA, C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE|C_ROMPE
            .byte C_ESCOLTA, C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE
            .byte C_ESCOLTA, 0, 0, 0
+           .byte C_SIN_GOLPE|C_ROMPE, C_SIN_GOLPE   ; la estalactita y sus trozos
 ; frame del jefe por estado (0-10); andando alterna con CAZ_CAMINA
 fase_estrella: .byte 0, 5, 11  ; (las 3 repartidas en la vuelta)
     ESTRELLAS_VUELTA

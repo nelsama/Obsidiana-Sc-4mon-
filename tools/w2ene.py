@@ -25,6 +25,7 @@ import arquero2  # noqa: E402
 import bestias2  # noqa: E402
 import carcelero  # noqa: E402
 import gfx  # noqa: E402
+import templo  # noqa: E402  (est_grid: el clavo de la estalactita)
 import muerte  # noqa: E402  (tiles(): la rejilla que menos sprites gasta)
 
 # paleta de sprite de cada material de la escolta (campo de FLAGS): s1 bronce,
@@ -49,6 +50,8 @@ PIE_B = {"MUR": -4, "PIR": -4, "CUL": -8, "PIR_CHAPOTEO": -20}
 P_FIJOS = list(range(39, 48)) + list(range(53, 63)) + list(range(105, 108))
 HUD = 24
 P_FLECHA = 36
+P_ESTAL = 126                # el clavo de la estalactita que cae: 2 patrones de 8x8
+FL_ESTAL = 0x01             # (bronce: el que más se parece a la piedra)
 P_SALP = 232                # la salpicadura de la piraña: 3 cuadros de 32x16 (8 patrones)
 FL_SALP = 0x0B              # paleta del agua
 MAX_SPR = 17
@@ -178,6 +181,8 @@ def main(salida, spr, inc):
                 fijos[b] = P_FIJOS[len(fijos)]
             tea += bytes([x & 255, y + HUD, FLAGS[material(f, f.m, x, y)], fijos[b]])
     assert len(tea) < 256
+    clavo = [[str(v) for v in f] for f in templo.est_grid(8, 16, 3.6)]
+    clavo = [planos([r for r in clavo[y:y + 8]]) for y in (0, 8)]
     salp = []                                   # la salpicadura de la piraña
     for k in range(3):
         f = salpicadura(k)
@@ -189,6 +194,7 @@ def main(salida, spr, inc):
         i += 18
     extra = b"".join(bytes([1, P_FLECHA + k]) + b for k, b in enumerate(fl))
     extra += b"".join(bytes([1, n]) + b for b, n in fijos.items())
+    extra += b"".join(bytes([1, P_ESTAL + k]) + b for k, b in enumerate(clavo))
     extra += b"".join(bytes([1, P_SALP + k]) + b for k, b in enumerate(salp))
     open(spr, "wb").write(base[:i] + extra + base[i:])
 
@@ -197,6 +203,7 @@ def main(salida, spr, inc):
         for n, k in inicio:
             f.write("%s = %d\n" % (n, k))
         f.write("P_FLECHA2 = %d\n" % P_FLECHA)
+        f.write("P_ESTAL = %d\nFL_ESTAL = $%02X\n" % (P_ESTAL, FL_ESTAL))
         f.write("P_SALP = %d\nFL_SALP = $%02X\n" % (P_SALP, FL_SALP))
         for n, v in zip(("FL_COLA", "FL_PUNTA", "FL_DIAG"), fl_flags):
             f.write("%s = $%02X\n" % (n, v))

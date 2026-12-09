@@ -47,6 +47,7 @@ c_otro:   .res 2            ; y el que se llena
 cc:       .res 1            ; canal en curso
 e_n:      .res 1            ; sprites del pendiente
 e_k:      .res 1
+e_p:      .res 1
 e_lote:   .res 1
 e_copia:  .res 1            ; frame en que ya se copió un lote
 t_bx:     .res 2            ; antorcha y fuego: X en pantalla de su esquina
@@ -107,8 +108,135 @@ t_n:      .res 1            ; y los sprites que le quedan
     lda #0
     sta a_tipo,x
 @r: rts
-@fl:jmp flecha
+@fl:cmp #T_ESTAL
+    bcc @fh
+    jmp estal
+@fh:jmp flecha
 .endproc
+
+; La estalactita que cae (T_ESTAL): acelera hasta dar en suelo y entonces se
+; rompe (T_ESTAL2, 14 frames de trozos); si da en Yara, daño (en choques).
+.proc estal
+    lda a_tipo,x
+    cmp #T_ESTAL2
+    beq @trozos
+    lda a_vy,x
+    clc
+    adc #6
+    cmp #96
+    bcc @v
+    lda #96
+@v: sta a_vy,x
+    jsr mueve_y
+    lda #4
+    jsr px_act
+    lda a_y,x
+    clc
+    adc #16
+    sta py
+    jsr prop
+    ldx i
+    and #P_SOLIDO
+    beq @r
+    lda #T_ESTAL2
+    sta a_tipo,x
+    lda #14
+    sta a_t,x
+@r: rts
+@trozos:
+    dec a_t,x
+    bne @r
+    lda #0
+    sta a_tipo,x
+    rts
+.endproc
+
+; El clavo (2 patrones) o, roto, sus 3 trozos saltando.
+.proc dibuja_estal
+    lda a_tipo,x
+    cmp #T_ESTAL2
+    beq @trozos
+    lda a_y,x
+    clc
+    adc #24
+    bcs @r
+    sta sy
+    lda sx
+    clc
+    adc #4
+    sta sx
+    bcc @a
+    inc sx+1
+@a: lda #0
+    sta k1
+    lda #P_ESTAL
+    ldy #FL_ESTAL
+    jsr sprite
+    lda sy
+    clc
+    adc #8
+    sta sy
+    lda #P_ESTAL+1
+    ldy #FL_ESTAL
+    jmp sprite
+@trozos:
+    lda sx
+    clc
+    adc #4
+    sta t_bx
+    lda sx+1
+    adc #0
+    sta t_bx+1
+    lda #14
+    sec
+    sbc a_t,x
+    sta e_k                 ; k = 0..13
+    tay
+    lda trozo_dy,y
+    clc
+    adc a_y,x
+    clc
+    adc #32
+    sta sy
+    lda e_k                 ; a la izquierda (volteado), al centro y a la derecha
+    eor #$FF
+    clc
+    adc #1
+    ldy #P_ESTAL
+    ldx #1
+    jsr trozo
+    lda e_k
+    lsr
+    ldy #P_ESTAL+1
+    ldx #0
+    jsr trozo
+    lda e_k
+    ldy #P_ESTAL
+    ldx #0
+    jmp trozo
+@r: rts
+.endproc
+
+; Un trozo: A = desplazamiento en X (con signo) desde t_bx, Y = patrón, X = volteo.
+.proc trozo
+    stx k1
+    sty e_p
+    ldx #0
+    cmp #$80
+    bcc @p
+    dex
+@p: clc
+    adc t_bx
+    sta sx
+    txa
+    adc t_bx+1
+    sta sx+1
+    lda e_p
+    ldy #FL_ESTAL
+    jmp sprite
+.endproc
+
+trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
 
 ; Portador de antorcha: se acerca andando (sin salirse de su repisa) y, a
 ; media distancia, la prepara, la lanza en arco y saca otra. No lanza mientras
@@ -969,6 +1097,10 @@ t_n:      .res 1            ; y los sprites que le quedan
 @no:rts
 @ve:
     lda a_tipo,x
+    cmp #T_ESTAL
+    bcc @np0
+    jmp dibuja_estal
+@np0:
     cmp #T_PIRANA
     bne @np
     jsr salpica

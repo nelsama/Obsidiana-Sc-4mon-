@@ -6,7 +6,7 @@
 .include "hardware.s"
 .include "nivel.inc"
 .import niv_mt, cambia, snd_play, jug_dano
-.import a_tipo, a_ori, a_xf, a_t, a_est, a_izq, a_vx, a_y, a_xl, a_xh
+.import a_tipo, a_ori, a_xf, a_t, a_est, a_izq, a_vx, a_y, a_xl, a_xh, a_yf, a_vy
 .importzp o_col, o_fil, y_suelo, y_wx, y_wy, k0, k1, k2
 .export w2_trampas, tr_init
 
@@ -32,6 +32,9 @@ tr_i:     .res 1
 dt_st:    .res 4            ; por boca: estado y tiempo
 dt_t:     .res 4
 tr_h:     .res 1            ; losa que se hunde por la que va (0-3)
+tr_e:     .res 1            ; estalactita por la que va (0-3)
+es_st:    .res 4            ; por estalactita: 0 colgada, 1 tiembla, 2 caída
+es_t:     .res 4
 ls_st:    .res 4            ; por losa: estado y tiempo
 ls_t:     .res 4
 tr_xc:    .res 1            ; lo que pisa se mira (pisa): columna, fila y ancho - 1
@@ -49,6 +52,8 @@ tr_l:     .res 1            ; el metatile que le toca a la celda de arriba (izq.
     sta dt_t,x
     sta ls_st,x
     sta ls_t,x
+    sta es_st,x
+    sta es_t,x
     dex
     bpl @z
     rts
@@ -96,6 +101,7 @@ CUPO = 6
     lda #0
     sta tr_k
     sta tr_h
+    sta tr_e
     lda ACT_LISTA
     beq @fin
     sta tr_n
@@ -115,8 +121,13 @@ CUPO = 6
     beq @placa
     cmp #T_TRAMPA_HUNDE
     bcc @boca
+    bne @est
     jsr hunde
     inc tr_h
+    jmp @vuelve
+@est:
+    jsr estalactita
+    inc tr_e
     jmp @vuelve
 @placa:
     lda tr_c                ; la losa: se recuerda para su boca
@@ -498,6 +509,144 @@ CUPO = 6
     cmp #2
     bcs @no
     lda #0
+    rts
+@no:lda #1
+    rts
+.endproc
+
+; La estalactita (tr_c, tr_f = su metatile; un solo metatile de 16x16 que
+; cuelga de una cornisa): cuelga hasta que Yara pasa por debajo, tiembla 24
+; frames (parpadea en verde) y se suelta: deja el muñón y cae un clavo (un actor).
+.proc estalactita
+    ldx tr_e
+    cpx #4
+    bcc @v
+    rts
+@v: lda es_st,x
+    cmp #2
+    bcs @r                  ; ya caída
+    cmp #1
+    beq @tiembla
+    jsr debajo
+    bne @r
+    ldx tr_e
+    lda #1
+    sta es_st,x
+    lda #24
+    sta es_t,x
+@r: rts
+@tiembla:
+    dec es_t,x
+    beq @suelta
+    lda es_t,x
+    and #2
+    beq @n
+    lda #MT_EST+1
+    bne @p
+@n: lda #MT_EST
+@p: ldx tr_c
+    ldy tr_f
+    jmp tr_pon
+@suelta:
+    lda #2
+    sta es_st,x
+    lda #MT_EST+2
+    ldx tr_c
+    ldy tr_f
+    jsr tr_pon
+    ldy #MAX_ACT-1
+@l: lda a_tipo,y
+    beq @si
+    dey
+    bpl @l
+    rts
+@si:
+    lda #T_ESTAL
+    sta a_tipo,y
+    lda #$FF
+    sta a_ori,y
+    lda #0
+    sta a_xf,y
+    sta a_yf,y
+    sta a_t,y
+    sta a_est,y
+    sta a_vy,y
+    sta a_vx,y
+    sta a_izq,y
+    lda tr_f                ; arriba del clavo: 6 px bajo la cornisa (fila * 16 + 6)
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #6
+    sta a_y,y
+    lda tr_c                ; X = columna * 16
+    sta k0
+    lda #0
+    sta k1
+    asl k0
+    rol k1
+    asl k0
+    rol k1
+    asl k0
+    rol k1
+    asl k0
+    rol k1
+    lda k0
+    sta a_xl,y
+    lda k1
+    sta a_xh,y
+    rts
+.endproc
+
+; ¿Pasa Yara bajo la estalactita (tr_c, tr_f)? A = 0 sí, 1 no: su centro a menos
+; de 20 px del de ella y los pies por debajo de la punta.
+.proc debajo
+    lda tr_c
+    sta k0
+    lda #0
+    sta k1
+    asl k0
+    rol k1
+    asl k0
+    rol k1
+    asl k0
+    rol k1
+    asl k0
+    rol k1
+    lda y_wx
+    sec
+    sbc k0
+    sta k0
+    lda y_wx+1
+    sbc k1
+    beq @p                  ; a su derecha: 0..19
+    cmp #$FF
+    bne @no
+    lda k0                  ; a su izquierda: -20..-1
+    cmp #<-20
+    bcc @no
+    bcs @y
+@p: lda k0
+    cmp #20
+    bcs @no
+@y: lda tr_f                ; los pies (y_wy + 32) por debajo de la punta (fila * 16 + 16)
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc #16
+    sta k1
+    lda y_wy
+    clc
+    adc #32
+    bcs @si
+    cmp k1
+    bcc @no
+    beq @no
+@si:lda #0
     rts
 @no:lda #1
     rts
