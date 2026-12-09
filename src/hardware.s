@@ -87,6 +87,8 @@ FX_PERRO      = 15
 FX_FIN        = 16
 FX_SELLO      = 17
 FX_PUERTA     = 18
+FX_SILBIDO    = 20              ; el Cazador llama a los perros: un silbido agudo que sube
+FX_GOLPE      = 21              ; un golpe seco y pesado: el jefe recibe un impacto
 FX_IMPACTO    = 19              ; la Serpiente de piedra al caer: un golpe grave y largo
 N_FX          = 19
 ; Canciones (MUSICA.SND, tools/musica.py), en este orden:

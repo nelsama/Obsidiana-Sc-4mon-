@@ -361,6 +361,8 @@ def efectos(aco):
         "SELLO": E(0, 6, "tri", 0, 8, 8, 8, m("E5"), 28, arp=(0, 7, 12, 16), arp_frames=3, acordes=aco),
         "PUERTA": C(0, 6, 0x81, 0x0B, 0x00, 0x0500, -0x0008, 40),
         "IMPACTO": C(1, 7, 0x81, 0x09, 0x00, 0x0C00, -0x0028, 48),
+        "SILBIDO": E(1, 5, "tri", 2, 0, 15, 6, m("C7"), 44, desliza=0.18),
+        "GOLPE": C(1, 6, 0x81, 0x08, 0x00, 0x2400, -0x0190, 16),
     }
     fx = constantes("FX_")
     n = fx.pop("N_FX" if "N_FX" in fx else "", None)

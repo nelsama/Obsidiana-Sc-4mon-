@@ -36,6 +36,7 @@ m_p     = $F0               ; lectura de cabeceras, órdenes y patrones
 m_i     = $F2               ; instrumento (o la tabla de patrones)
 
 .bss
+s_row:  .res 13             ; la fila del efecto que empieza (snd_play)
 pista:  .res 1              ; $FF = sin música
 m_fp:   .res 1              ; frames por paso
 m_tic:  .res 1              ; frames hasta el siguiente paso
@@ -142,18 +143,29 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
     stx s_x
     sty s_y
     sta s_v
-    asl                     ; Y = A * 13
-    asl
-    sta s_t
-    asl
+    lda #<sfx               ; m_p = sfx + A * 13 (16 bits: con 20 efectos o más,
+    sta m_p                 ; A * 13 ya no cabe en un byte) y la fila, a s_row
+    lda #>sfx
+    sta m_p+1
+    ldx s_v
+    beq @cp
+@m: lda m_p
     clc
-    adc s_t
-    adc s_v
-    tay
-    ldx sfx,y               ; slot
+    adc #13
+    sta m_p
+    bcc @n
+    inc m_p+1
+@n: dex
+    bne @m
+@cp:ldy #12
+@c: lda (m_p),y
+    sta s_row,y
+    dey
+    bpl @c
+    ldx s_row               ; slot
     lda e_dur,x
     beq @si
-    lda sfx+1,y
+    lda s_row+1
     cmp e_pri,x
     bcs @prio
     jmp @no
@@ -165,37 +177,37 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
 @si:
     ldx s_v
     inc fx_n,x
-    ldx sfx,y
+    ldx s_row
     stx s_t
-    lda sfx+1,y
+    lda s_row+1
     sta e_pri,x
     lda voz_fx,x
     sta e_voz,x
-    lda sfx+2,y
+    lda s_row+2
     sta e_ctl,x
-    lda sfx+5,y
+    lda s_row+5
     sta e_fl,x
-    lda sfx+6,y
+    lda s_row+6
     sta e_fh,x
-    lda sfx+7,y
+    lda s_row+7
     sta e_dl,x
-    lda sfx+8,y
+    lda s_row+8
     sta e_dh,x
-    lda sfx+9,y
+    lda s_row+9
     sta e_dur,x
-    lda sfx+12,y
+    lda s_row+12
     sta e_not,x
     lda #0
     sta e_sl,x
     sta e_sh,x
     sta e_k,x
-    lda sfx+11,y
+    lda s_row+11
     lsr
     lsr
     lsr
     lsr
     sta e_aco,x
-    lda sfx+11,y
+    lda s_row+11
     and #15
     sta e_af,x
     sta e_kt,x
@@ -207,17 +219,17 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
     tax
     lda #0                  ; cierra el gate y lo vuelve a abrir
     sta SID+4,x
-    lda sfx+3,y
+    lda s_row+3
     sta SID+5,x
-    lda sfx+4,y
+    lda s_row+4
     sta SID+6,x
-    lda sfx+10,y
+    lda s_row+10
     asl
     asl
     asl
     asl
     sta SID+2,x
-    lda sfx+10,y
+    lda s_row+10
     lsr
     lsr
     lsr

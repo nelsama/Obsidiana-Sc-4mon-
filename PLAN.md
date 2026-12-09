@@ -1239,6 +1239,17 @@ frases). Ahora hay 10 entradas: 2-2 a 2-4 vacías (aún no existen) y la del 2-5
 «LA SERPIENTE CAYO. EL CAMINO SIGUE» (cabe en las 40 columnas). Comprobado con el
 bot que vence al jefe: la frase sale centrada con la fanfarria.
 
+**Sonidos del Cazador y dificultad del 1-4 (2026-12-09, a petición del usuario).**
+- `FX_SILBIDO` (20): triángulo agudo (C7) que sube 8 semitonos en 44 frames; lo
+  usa el Cazador al silbar (antes `FX_PERRO`, que sigue siendo el ladrido).
+- `FX_GOLPE` (21): ruido que cae de $2400, 16 frames, voz 1: al herirse el
+  Cazador (y la Serpiente) y cuando el Cazador se estrella; el chillido
+  `FX_EN_HERIDO` queda para soldados, perros y arqueros.
+- `snd_play` ya no usa `A * 13` en 8 bits (con 20 o más efectos se salía de
+  la página): suma 13 en 16 bits a `m_p` y copia la fila a `s_row`.
+- 1-4: de 7 a 14 enemigos (perro col 15, soldado 56 al final de la isla,
+  arqueros 95/119/157, soldado 106, perro 150).
+
 **48 sprites (2026-12-08).** Hardware, monitor v3.8.0 y emulador pasan de 32 a
 48 sprites; el juego, que sólo usa 0-31, sigue igual. Usarlos (más enemigos a
 la vez, los dos perros juntos) está sin decidir.

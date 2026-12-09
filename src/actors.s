@@ -820,7 +820,7 @@ J_TIRO    = 90              ; al atacar: desde aquí dispara; más cerca, embist
     bmi @est
     ora #$80
     sta a_dist,x
-    lda #FX_PERRO
+    lda #FX_SILBIDO         ; el silbido de llamar a los perros
     jsr snd_play
     lda #J_SILBA
     ldy #50
@@ -938,7 +938,7 @@ j_fin:
     inc a_anim,x
     rts
 @choca:
-    lda #FX_EN_HERIDO
+    lda #FX_GOLPE           ; se estrella: un golpe seco
     jsr snd_play
     lda #J_MAREADO          ; (~2,7 s: embiste de cerca y, si Yara lo salta,
     ldy #160                ; se estrella al otro lado: tiempo para cruzar)
@@ -1522,7 +1522,7 @@ j_fin:
     lda a_vida,x
     sta j_vida              ; (por si Yara pierde una vida)
     beq @smuere
-    lda #FX_EN_HERIDO
+    lda #FX_GOLPE           ; (la piedra recibe un golpe pesado)
     jsr snd_play
     ldx i
     lda #S_RETIRA
@@ -1567,7 +1567,11 @@ j_fin:
 @nj: plp
     beq @muere
     lda #FX_EN_HERIDO
-    jsr snd_play
+    ldy a_tipo,x
+    cpy #T_JEFE
+    bne @se
+    lda #FX_GOLPE           ; al Cazador le llega un golpe, no un chillido
+@se:jsr snd_play
     lda #A_HERIDO
     sta a_est,x
     lda #16
