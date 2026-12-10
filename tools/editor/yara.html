@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Yara completa — Editor de sprites</title>
+<style>
+  :root { --fondo:#1b1d22; --panel:#262a31; --borde:#3a3f48; --texto:#e6e8ec; --suave:#9aa1ad; --acento:#e0a43a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:13px/1.35 system-ui,Segoe UI,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:10px; align-items:center; padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--borde); flex-wrap:wrap; }
+  header h1 { font-size:14px; margin:0 8px 0 0; color:var(--acento); }
+  header a { color:var(--acento); }
+  main { flex:1; display:flex; min-height:0; }
+  .col { background:var(--panel); padding:8px; overflow:auto; }
+  #izq { width:190px; border-right:1px solid var(--borde); }
+  #der { width:300px; border-left:1px solid var(--borde); }
+  #centro { flex:1; overflow:auto; padding:10px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+  button, select, input { font:inherit; color:var(--texto); background:#323843; border:1px solid var(--borde); border-radius:4px; padding:3px 8px; }
+  button { cursor:pointer; } button:hover { background:#3d4452; } button.on { background:var(--acento); color:#111; border-color:var(--acento); }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--suave); margin:12px 0 5px; }
+  h2:first-child { margin-top:0; }
+  .grupo { padding:4px 8px; border-radius:3px; cursor:pointer; }
+  .grupo:hover { background:#323843; } .grupo.sel { background:#4a4230; outline:1px solid var(--acento); }
+  #tira { display:flex; gap:6px; flex-wrap:wrap; }
+  #tira canvas { image-rendering:pixelated; border:2px solid var(--borde); cursor:pointer; background:#b8cccf; }
+  #tira canvas.sel { border-color:var(--acento); }
+  #lienzo { image-rendering:pixelated; border:1px solid var(--borde); cursor:crosshair; background:#b8cccf; touch-action:none; }
+  .capa { padding:3px 6px; border-radius:3px; cursor:pointer; display:flex; justify-content:space-between; gap:6px; }
+  .capa:hover { background:#323843; } .capa.sel { background:#4a4230; outline:1px solid var(--acento); }
+  .capa small { color:var(--suave); }
+  .muestras { display:flex; gap:5px; flex-wrap:wrap; }
+  .muestra { width:38px; height:38px; border:3px solid transparent; border-radius:6px; cursor:pointer; position:relative; outline:1px solid var(--borde); }
+  .muestra.sel { border-color:var(--acento); }
+  .muestra span { position:absolute; left:3px; top:1px; font-size:11px; font-weight:bold; text-shadow:0 0 2px #000,0 0 2px #000; color:#fff; }
+  #estado { color:var(--suave); }
+  .nota { color:var(--suave); font-size:12px; margin-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Yara completa</h1>
+  <a href="index.html">← Editor de piezas</a>
+  <button id="guardar">Guardar (Ctrl+S)</button>
+  <button id="deshacer">Deshacer (Ctrl+Z)</button>
+  <label><input type="checkbox" id="lanza" checked> con la lanza en la mano</label>
+  <label>Zoom <input type="range" id="zoom" min="6" max="20" value="14"></label>
+  <span id="estado"></span>
+</header>
+<main>
+  <div class="col" id="izq"><h2>Movimientos</h2><div id="grupos"></div></div>
+  <div id="centro">
+    <div id="tira"></div>
+    <canvas id="lienzo"></canvas>
+    <div class="nota" id="pie"></div>
+  </div>
+  <div class="col" id="der">
+    <h2>Colores</h2>
+    <div class="muestras" id="muestras"></div>
+    <div class="nota">Clic izquierdo pinta, clic derecho borra. Teclas 0-6.</div>
+    <h2>Capas de este cuadro</h2>
+    <div id="capas"></div>
+    <div class="nota">Pulsa una capa para pintar sólo en ella. «Auto» pinta en la pieza que hay bajo el cursor (o, si no hay nada, en la capa elegida).</div>
+  </div>
+</main>
+<script src="formato.js"></script>
+<script src="yara.js"></script>
+</body>
+</html>

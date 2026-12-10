@@ -26,6 +26,10 @@ python tools/editor_sprites.py
 La lanza de Yara (`LANZA_V`, `LANZA_H` en `yara/animaciones.txt`) usa tres colores propios, `a`,
 `b` y `c` (los de la línea `arma` del archivo). En el editor son los colores 4, 5 y 6 (teclas 4-6).
 
+**Yara completa.** En el editor, el enlace «Yara completa →» (o `http://localhost:8765/yara.html`)
+muestra cada cuadro montado, por movimientos, y deja dibujar encima: el píxel va a la pieza original,
+en el archivo en que esté. Los colores son aproximados (el juego sombrea además el pelo).
+
 ## Retocar a mano lo que dibuja un script
 
 El arquero (`ARQ`), el portador (`POR`), el carcelero (`CAR`), el murciélago (`MUR`), la
