@@ -48,6 +48,7 @@ m_tmc:  .res 1
 m_cf:   .res 1              ; la celda del camino que se dibuja: fila, columna y tile
 m_cc:   .res 1
 m_ct:   .res 1
+m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara en el primer nivel)
 .code
 
 ; Título: devuelve A = 0 (nueva partida), 1 (continuar: la partida guardada
@@ -62,6 +63,7 @@ m_ct:   .res 1
     jsr yara_en
     lda #0
     sta m_sel
+    sta m_cam
     jsr sav_lee
     lda #0
     bcs @sin
@@ -196,7 +198,10 @@ m_ct:   .res 1
     bne @t
 @nuevos:
     lda p_visto             ; Yara donde estaba
-    jsr a_sel
+    ldx m_cam
+    beq @p1
+    lda #0                  ; (llegando del mapa del 1: en el primer nivel)
+@p1:jsr a_sel
     jsr elige
     jsr fundido_a_vista
 @tn:
@@ -212,8 +217,13 @@ m_ct:   .res 1
     bne @tn
 @listo:
     lda m_prog              ; y salta al último abierto
-    jsr a_sel
+    ldx m_cam
+    beq @p2
+    lda #0
+@p2:jsr a_sel
     jsr elige
+    lda #0
+    sta m_cam
 @bucle:
     jsr frame
     lda joy_new
@@ -242,7 +252,11 @@ m_ct:   .res 1
     bit m_w2                ; antes del primero del 2: de vuelta al mapa del 1
     bpl @fire
 @cambia:
-    lda #FX_SALTO
+    bit m_w2
+    bmi @fx
+    lda #$80                ; del mapa del 1 al del 2: Yara llegará al primer nivel
+    sta m_cam
+@fx:lda #FX_SALTO
     jsr snd_play
     jsr vid_negro
     lda #0                  ; niv_num = 0: cambio de mapa (main)
