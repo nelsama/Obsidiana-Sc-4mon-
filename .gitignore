@@ -8,3 +8,6 @@ __pycache__/
 
 # Los WAV de la música se regeneran con: python tools/musica.py --wav
 *.wav
+
+# Copias que deja el editor de sprites al guardar
+gfx/*.bak

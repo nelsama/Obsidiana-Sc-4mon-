@@ -1262,6 +1262,23 @@ el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suel
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
 
+**Editor de sprites (2026-12-10).** `python tools/editor_sprites.py` abre en el navegador
+(localhost:8765) un editor de los dibujos de `gfx/*.txt` (tiles.txt: bloques b/s/y;
+enemigos.txt, yara_partes.txt, animaciones.txt: bloques `parte`): píxel a píxel, 4 colores
+con las paletas de `paletas.txt` (se pueden editar y guardar), línea, rectángulo, relleno,
+selección rectangular con copiar/cortar/pegar/sellar, girar, voltear, mover, deshacer,
+vista ×1/×3/volteada, PNG, bloques nuevos/duplicados/redimensionados. Guarda sobre el
+mismo texto sin tocar lo que no entiende (comprobado byte a byte con
+`node tools/editor/probar_formato.js`) y deja `.bak`. No edita lo que genera código Python
+(arquero, soldados nuevos...): para eso se edita el script.
+
+**Arquero de rodillas, piernas (2026-12-10).** El pie de la pierna arrodillada se salía
+por la izquierda de los 16 px y la espinilla acostada parecía el zapato; las botas eran de
+hierro (la última fila de sprites usa esa paleta). Ahora: espinillas más cortas (`esp=6.2`
+en `carcelero.piernas`), pierna lejana con la rodilla adelantada (`RODILLA` en
+`arquero2.py`), botas de cuero (`greba="l"`), y retoques a mano del pie delantero (un píxel
+fuera, 2 filas más abajo, caña acortada). Aprobado por el usuario con ampliaciones.
+
 **Enemigos que entran por los lados (2026-12-10).** Soldados y perros «aparecían» a la
 vista, sobre todo tras perder una vida: la cámara salta al altar y `aparece` despertaba
 de golpe a todos los de la ventana (-32..352). Ahora, salvo en el primer fotograma de un

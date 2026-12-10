@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor de sprites — Obsidiana</title>
+<style>
+  :root { --fondo:#1b1d22; --panel:#262a31; --borde:#3a3f48; --texto:#e6e8ec; --suave:#9aa1ad; --acento:#e0a43a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--fondo); color:var(--texto); font:13px/1.35 system-ui,Segoe UI,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { display:flex; gap:10px; align-items:center; padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--borde); flex-wrap:wrap; }
+  header h1 { font-size:14px; margin:0 8px 0 0; color:var(--acento); }
+  main { flex:1; display:flex; min-height:0; }
+  .col { background:var(--panel); border-right:1px solid var(--borde); padding:8px; overflow:auto; }
+  #izq { width:230px; } #der { width:270px; border-right:0; border-left:1px solid var(--borde); }
+  #centro { flex:1; overflow:auto; padding:10px; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+  button, select, input { font:inherit; color:var(--texto); background:#323843; border:1px solid var(--borde); border-radius:4px; padding:3px 8px; }
+  button { cursor:pointer; } button:hover { background:#3d4452; } button.on { background:var(--acento); color:#111; border-color:var(--acento); }
+  button:disabled { opacity:.4; cursor:default; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--suave); margin:12px 0 5px; }
+  h2:first-child { margin-top:0; }
+  #lista { display:flex; flex-direction:column; gap:1px; }
+  #lista div { padding:3px 6px; border-radius:3px; cursor:pointer; display:flex; justify-content:space-between; gap:6px; }
+  #lista div:hover { background:#323843; } #lista div.sel { background:#4a4230; outline:1px solid var(--acento); }
+  #lista small { color:var(--suave); }
+  .fila { display:flex; gap:4px; flex-wrap:wrap; margin:3px 0; align-items:center; }
+  #lienzo { image-rendering:pixelated; border:1px solid var(--borde); cursor:crosshair; background:#000; touch-action:none; }
+  .muestras { display:flex; gap:6px; }
+  .muestra { width:48px; height:48px; border:3px solid transparent; border-radius:6px; cursor:pointer; position:relative; outline:1px solid var(--borde); }
+  .muestra.sel { border-color:var(--acento); }
+  .muestra span { position:absolute; left:3px; top:1px; font-size:11px; font-weight:bold; text-shadow:0 0 2px #000,0 0 2px #000; color:#fff; }
+  .deslizador { display:grid; grid-template-columns:16px 1fr 24px; gap:6px; align-items:center; margin:2px 0; }
+  .deslizador input { padding:0; width:100%; }
+  #estado { color:var(--suave); font-size:12px; min-height:16px; }
+  #vistas { display:flex; gap:14px; align-items:flex-end; }
+  #vistas canvas { image-rendering:pixelated; border:1px solid var(--borde); }
+  kbd { background:#323843; border:1px solid var(--borde); border-radius:3px; padding:0 4px; font-size:11px; }
+  label { color:var(--suave); }
+  .nota { color:var(--suave); font-size:12px; }
+  dialog { background:var(--panel); color:var(--texto); border:1px solid var(--borde); border-radius:8px; }
+  dialog::backdrop { background:#0008; }
+  dialog label { display:block; margin:6px 0 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Editor de sprites · Obsidiana</h1>
+  <select id="archivo" title="Archivo de gfx/"></select>
+  <button id="guardar" title="Ctrl+S">Guardar</button>
+  <button id="deshacer" title="Ctrl+Z">↶ Deshacer</button>
+  <button id="rehacer" title="Ctrl+Y">↷ Rehacer</button>
+  <button id="exportar" title="Guarda una imagen PNG del bloque">PNG del bloque</button>
+  <span id="estado"></span>
+</header>
+<main>
+  <div class="col" id="izq">
+    <h2>Bloques</h2>
+    <div id="lista"></div>
+    <div class="fila" style="margin-top:8px">
+      <button id="nuevo">Nuevo…</button><button id="duplicar">Duplicar</button>
+      <button id="propiedades">Propiedades…</button><button id="borrar">Borrar</button>
+    </div>
+    <p class="nota" id="notaArchivo"></p>
+  </div>
+  <div id="centro">
+    <div class="fila" id="herramientas"></div>
+    <canvas id="lienzo"></canvas>
+    <div id="vistas">
+      <div><div class="nota">tamaño real ×1</div><canvas id="v1"></canvas></div>
+      <div><div class="nota">×3</div><canvas id="v3"></canvas></div>
+      <div><div class="nota">×3 volteado (como sale mirando a la izquierda)</div><canvas id="v3f"></canvas></div>
+    </div>
+    <p class="nota">Botón izq.: dibuja con el color elegido · botón der.: borra (color 0) · <kbd>0</kbd>-<kbd>3</kbd> colores ·
+      <kbd>Ctrl+C/X/V</kbd> copiar/cortar/pegar la selección (o todo el bloque) · doble clic: selecciona la baldosa de 8×8 ·
+      <kbd>Esc</kbd> quita la selección</p>
+  </div>
+  <div class="col" id="der">
+    <h2>Colores (paleta de vista)</h2>
+    <div class="fila"><select id="paleta"></select><label><input type="checkbox" id="porFila"> por fila de baldosas</label></div>
+    <div class="muestras" id="muestras"></div>
+    <div id="editorColor">
+      <div class="deslizador"><span>R</span><input type="range" min="0" max="15" id="cr"><b id="vr"></b></div>
+      <div class="deslizador"><span>G</span><input type="range" min="0" max="15" id="cg"><b id="vg"></b></div>
+      <div class="deslizador"><span>B</span><input type="range" min="0" max="15" id="cb"><b id="vb"></b></div>
+      <div class="nota" id="hexColor"></div>
+      <button id="guardarPal">Guardar paletas.txt</button>
+    </div>
+    <h2>Fondo de la vista</h2>
+    <select id="fondoVista">
+      <option value="claro">Claro (se ve el contorno)</option>
+      <option value="tablero">Tablero (transparente)</option>
+      <option value="juego">Fondo del juego</option>
+      <option value="oscuro">Oscuro</option>
+    </select>
+    <h2>Selección / bloque entero</h2>
+    <div class="fila" id="transf"></div>
+    <div class="nota" id="notaSel"></div>
+    <h2>Zoom</h2>
+    <div class="fila"><input type="range" min="6" max="40" id="zoom" style="width:140px"><span id="zoomV"></span></div>
+    <label><input type="checkbox" id="rejilla" checked> rejilla de píxeles</label>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <h3 id="dlgTitulo" style="margin-top:0"></h3>
+    <label>Nombre</label><input id="dNombre" size="26">
+    <div id="dTipoFila"><label>Tipo</label>
+      <select id="dTipo"><option value="b">b — fondo</option><option value="s">s — sprite fijo</option><option value="y">y — caché de Yara</option><option value="parte">parte — pieza de animación</option></select></div>
+    <div id="dIdxFila"><label>Índice del primer patrón</label><input id="dIdx" type="number" min="0" max="511"></div>
+    <label id="dTamLabel">Tamaño en baldosas de 8×8 (ancho × alto)</label>
+    <div class="fila"><input id="dW" type="number" min="1" max="64" style="width:70px"> × <input id="dH" type="number" min="1" max="64" style="width:70px"> <span class="nota" id="dTamNota"></span></div>
+    <div id="dPalFila"><label>Paleta de cada fila de baldosas (p=…, un dígito por fila; vacío = sin p=)</label><input id="dPals" size="14"></div>
+    <div class="fila" style="margin-top:12px;justify-content:flex-end"><button value="cancel">Cancelar</button><button id="dOk" value="ok" class="on">Aceptar</button></div>
+  </form>
+</dialog>
+
+<script src="formato.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
