@@ -93,8 +93,18 @@
     if (!mat) mat = mats.l ? "l" : Object.keys(mats)[0];
     return css((mats[mat] || mats.b || [0, 0, 0])[v - 1]);
   }
+  // Colores del arma (líneas «arma RGB RGB RGB» del archivo): los píxeles a, b, c (valores 4, 5, 6).
+  function armaDe() {
+    let r = null;
+    if (F) F.items.forEach((it) => {
+      const g = !it.blk && /^arma\s+([0-9A-Fa-f]{3})\s+([0-9A-Fa-f]{3})\s+([0-9A-Fa-f]{3})/.exec(it.raw);
+      if (g) r = [parseInt(g[1], 16), parseInt(g[2], 16), parseInt(g[3], 16)];
+    });
+    return r;
+  }
   function colorPx(nombre, v, fondo) {
     if (v === 0) return fondo;
+    if (v >= 4) { const a = armaDe(); return css(a ? a[v - 4] : 0xFFF); }
     const p = P && P.pal[nombre];
     return css(p && p[v - 1] !== undefined ? p[v - 1] : 0);
   }
@@ -136,14 +146,16 @@
     const cont = $("muestras"); cont.innerHTML = "";
     const nombre = $("paleta").value;
     const mj = matsDe();
-    for (let c = 0; c < 4; c++) {
+    const nCol = armaDe() ? 7 : 4;
+    for (let c = 0; c < nCol; c++) {
       const d = document.createElement("div");
       d.className = "muestra" + (c === color ? " sel" : "");
       const col = c === 0 ? (P.pal.fondo ? css(P.pal.fondo[0]) : "#000")
+        : c >= 4 ? colorPx(nombre, c, "#000")
         : nombre === "juego" ? css((mj.l || [0, 0, 0])[c - 1]) : colorPx(nombre, c, "#000");
       d.style.background = col;
-      d.innerHTML = "<span>" + (c === 0 ? "0 ∅" : c) + "</span>";
-      d.title = c === 0 ? "Transparente (el color de fondo del juego, entrada 15)" : "Color " + c;
+      d.innerHTML = "<span>" + (c === 0 ? "0 ∅" : c >= 4 ? "abc"[c - 4] : c) + "</span>";
+      d.title = c === 0 ? "Transparente (el color de fondo del juego, entrada 15)" : c >= 4 ? "Arma (" + "abc"[c - 4] + "): el color viene de la línea «arma» del archivo" : "Color " + c;
       d.onclick = () => { color = c; dibujaMuestras(); sliders(); };
       cont.appendChild(d);
     }
@@ -152,6 +164,7 @@
   function valorColor(c) {
     const nombre = $("paleta").value === "juego" ? "s2" : $("paleta").value;
     if (c === 0) return P.pal.fondo ? P.pal.fondo[0] : 0;
+    if (c >= 4) { const a = armaDe(); return a ? a[c - 4] : 0; }
     return (P.pal[nombre] && P.pal[nombre][c - 1]) || 0;
   }
   function sliders() {
@@ -164,6 +177,7 @@
   function cambiaColor() {
     const v = ($("cr").value << 8) | ($("cg").value << 4) | +$("cb").value;
     const nombre = $("paleta").value === "juego" ? "s2" : $("paleta").value;
+    if (color >= 4) { estado("El color del arma se cambia en la línea «arma» del archivo, no aquí.", true); sliders(); return; }
     if (color === 0) { if (!P.pal.fondo) P.pal.fondo = [0]; P.pal.fondo[0] = v; }
     else {
       const p = P.pal[nombre];
@@ -555,7 +569,7 @@
     if (!F) return;
     try {
       await api("/api/archivo?n=" + encodeURIComponent(F.nombre), { method: "PUT", body: F_.escribir(F) });
-      F.items.forEach((i) => { if (i.blk) { i.cab = F_.cabecera(i); i.filas = i.px.map((f, y) => f.map((v) => (v ? v : (i.ceroFila[y] || i.cero))).join("")); i.cabSucio = false; i.pxSucio = false; } });
+      F.items.forEach((i) => { if (i.blk) { i.cab = F_.cabecera(i); i.filas = i.px.map((f, y) => f.map((v) => (v ? "0123abc"[v] : (i.ceroFila[y] || i.cero))).join("")); i.cabSucio = false; i.pxSucio = false; } });
       sucio = false; marcaSucio(); estado("Guardado " + F.nombre + " (copia anterior en .bak).");
     } catch (e) { estado("No se pudo guardar: " + e.message, true); }
   }
@@ -602,6 +616,7 @@
       return;
     }
     if (k >= "0" && k <= "3") { color = +k; dibujaMuestras(); return; }
+    if ((k === "4" || k === "5" || k === "6") && armaDe()) { color = +k; dibujaMuestras(); return; }
     if (k === "escape") { sel = null; if (herr === "pegar") herr = "lapiz"; montaHerramientas(); redibuja(); return; }
     const h = HERR.find((x) => x[2].toLowerCase() === k);
     if (h) { herr = h[0]; montaHerramientas(); redibuja(); }

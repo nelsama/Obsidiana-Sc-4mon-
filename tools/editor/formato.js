@@ -8,7 +8,9 @@
 (function (raiz) {
   const RE_A = /^([bsy])(\s+)(\w+)(\s+)(\d+)((?:\s+\d+x\d+|\s+p=\d+)*)(\s*#.*|\s*)$/;
   const RE_B = /^parte(\s+)(\w+)(\s+)(\d+)x(\d+)(\s*#.*|\s*)$/;
-  const PIX = /^[.0-3]+$/;
+  const PIX = /^[.0-3abc]+$/;       // a, b, c = los colores del arma (línea `arma` del archivo): valores 4, 5, 6
+  const VAL = (c) => (c === "." ? 0 : "abc".indexOf(c) >= 0 ? 4 + "abc".indexOf(c) : +c);
+  const CAR = "0123abc";
 
   function leer(texto, nombre) {
     const crlf = texto.indexOf("\r\n") >= 0;
@@ -34,7 +36,7 @@
       if (bl) {
         const filas = lineas.slice(i + 1, i + 1 + bl.h);
         if (filas.length === bl.h && filas.every((f) => f.length === bl.w && PIX.test(f))) {
-          bl.px = filas.map((f) => Array.from(f, (c) => (c === "." ? 0 : +c)));
+          bl.px = filas.map((f) => Array.from(f, VAL));
           bl.cab = l;                // cabecera original (se reescribe sólo si cambia)
           bl.filas = filas;          // y sus filas originales (algunos bloques usan 0 en vez de .)
           bl.cero = filas.some((f) => f.indexOf(".") >= 0) ? "." : (filas.some((f) => f.indexOf("0") >= 0) ? "0" : ".");
@@ -67,7 +69,7 @@
     f.items.forEach((it) => {
       if (!it.blk) { out.push(it.raw); return; }
       out.push(it.cabSucio ? cabecera(it) : it.cab);
-      if (it.pxSucio || it.cabSucio) it.px.forEach((fila, y) => out.push(fila.map((v) => (v ? String(v) : (it.ceroFila[y] || it.cero))).join("")));
+      if (it.pxSucio || it.cabSucio) it.px.forEach((fila, y) => out.push(fila.map((v) => (v ? CAR[v] : (it.ceroFila[y] || it.cero))).join("")));
       else it.filas.forEach((fila) => out.push(fila));
     });
     return out.join(f.crlf ? "\r\n" : "\n") + (f.finNL ? (f.crlf ? "\r\n" : "\n") : "");

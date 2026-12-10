@@ -23,6 +23,9 @@ python tools/editor_sprites.py
 | `enemigos/perro.txt`, `perro_frames.txt` | el perro del yelmo |
 | `objetos/ARQ.txt`... | cuadros de los sprites que dibuja un script, para retocarlos a mano (ver abajo) |
 
+La lanza de Yara (`LANZA_V`, `LANZA_H` en `yara/animaciones.txt`) usa tres colores propios, `a`,
+`b` y `c` (los de la línea `arma` del archivo). En el editor son los colores 4, 5 y 6 (teclas 4-6).
+
 ## Retocar a mano lo que dibuja un script
 
 El arquero (`ARQ`), el portador (`POR`), el carcelero (`CAR`), el murciélago (`MUR`), la
