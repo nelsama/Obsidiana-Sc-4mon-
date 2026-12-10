@@ -2,7 +2,7 @@
 frames para actors.s.
 
 Uso: python tools/enemigos.py ENTRADAS frames.txt salida.txt [vista.png]
-     ENTRADAS = piezas (gfx/enemigos.txt + build/piernas.txt) unidas con '+'
+     ENTRADAS = piezas (gfx/enemigos/piezas.txt + build/piernas.txt) unidas con '+'
 
 Salida (formato de tools/gfx.py): bloques 's E_n indice' desde BASE (los
 patrones 0-17 son de Yara y la lanza) y, como texto ensamblador entre las

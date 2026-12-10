@@ -125,7 +125,7 @@ def construye(nivel=1):
     anim_ids = [nuevos.pop(0) for _ in range(4)] if nivel == 2 else []   # (la tela, 2x2 tiles)
     tiles, nombrados = {}, {}
     animados.clear()
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     sim = {bl[1]: bl[2] for bl in b}
     F, P_ = sim["T_LEJOS_FONDO"], sim["T_LEJOS_PIE"]          # la pared lejana (f3)
     fondos = [[(F, 3), (F + 1, 3), (F, 3), (F + 1, 3)],          # fila 8: MURO

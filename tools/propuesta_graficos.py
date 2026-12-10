@@ -59,14 +59,14 @@ def escena(despues, fuego=None, fase=0, yara=("QUIETA1_L", 6 * 16)):
                 if v:
                     img[ty * 8 + y][tx * 8 + x] = color(p, v, despues, fuego)
     # la selva desde la columna 25 (los tiles del juego)
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     tiles, sim = {}, {}
     for tipo, nombre, idx, a, h, filas, pals in b:
         sim[nombre] = idx
         for ty in range(h):
             for tx in range(a):
                 tiles[idx + ty * a + tx] = [f[tx * 8:tx * 8 + 8] for f in filas[ty * 8:ty * 8 + 8]]
-    mts = A.nivel.lee_metatiles("gfx/metatiles.txt", sim)
+    mts = A.nivel.lee_metatiles("gfx/fondo/metatiles.txt", sim)
     ind = {nn: k for k, (nn, *_r) in enumerate(mts)}
     ancho, ini, m, en = A.nivel.construye("niveles/w1l1.txt", ind)
     for r in range(13):
@@ -198,4 +198,4 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuesta_mejoras")
+    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/mejoras")

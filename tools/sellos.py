@@ -1,5 +1,5 @@
 """Dibuja los sellos de piedra, la losa de las puertas y los iconos del HUD y
-los escribe en gfx/tiles.txt (reemplaza cada bloque por su nombre).
+los escribe en gfx/fondo/tiles.txt (reemplaza cada bloque por su nombre).
 
   T_SELLOS      3 sellos de 16x16 (sol, luna, serpiente): un disco con el
                 símbolo tallado. Bloque de 6x2 tiles: el sello k ocupa las
@@ -85,7 +85,7 @@ bloques = [
     ("b T_SELLO_HUD 250 4x1 p=2", ["".join(m[y] for m in (mini(None), mini("sol"), mini("luna"),
                                                             mini("serp"))) for y in range(8)]),
 ]
-ruta = "gfx/tiles.txt"
+ruta = "gfx/fondo/tiles.txt"
 s = open(ruta, encoding="utf-8").read()
 if "# Sellos de piedra" not in s:
     i = s.index("# ======================= HUD")

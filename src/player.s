@@ -1631,7 +1631,7 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     bne @corre              ; >= 1 px/frame: correr
     cmp #$40
     bcs @camina             ; >= 0,25: caminar
-    ; reposo: 8 pasos, 6 frames de vídeo cada uno (gfx/yara_frames.txt: el
+    ; reposo: 8 pasos, 6 frames de vídeo cada uno (gfx/yara/frames.txt: el
     ; busto se retrasa un solo paso al bajar y al subir)
     lda y_aterr             ; recién aterrizada y parada: amortigua (SJ6, SJ7)
     beq @quieta

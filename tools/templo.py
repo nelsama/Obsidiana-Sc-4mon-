@@ -829,7 +829,7 @@ def lee_mapa(ruta):
 
 SUELO_AGUA = 11                                  # la superficie (fila del nivel)
 T_ANIM, N_TANIM = 192, 16                        # los tiles animados del agua
-HUD_TILES = [150, 151, 152, 153, 250, 251, 252, 253]   # (gfx/tiles.txt)
+HUD_TILES = [150, 151, 152, 153, 250, 251, 252, 253]   # (gfx/fondo/tiles.txt)
 T_SOL = 245                                      # patrones de sprite del sol (4: doble búfer)
 N_SOL = 196                                      # recortes del sol, cada 2 px
 OSCURO = 0x123                                   # fondo del HUD
@@ -867,7 +867,7 @@ def opaco(t):
     return (tuple(f.replace("0", "3") for f in pat), pal)
 
 
-# propiedades de cada metatile del mundo 2 (como en gfx/metatiles.txt)
+# propiedades de cada metatile del mundo 2 (como en gfx/fondo/metatiles.txt)
 PROPS2 = {"SILLAR_TOPE": "S", "SILLAR": "S", "SILLAR_GRIETA": "S",
           "HUNDIDO": "S", "HUNDIDO_G": "S", "MUSGO": "-", "CAPITEL": "S",
           "FUSTE": "S", "BASA": "S", "LOSA": "A", "TOCON": "-",

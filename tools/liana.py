@@ -1,13 +1,13 @@
 """Fases de la liana mecida por el viento (video.s las copia en el VBLANK).
 
-Lee los bloques T_LIANA (cuerpo) y T_LIANA_FIN (punta) de gfx/tiles.txt y
+Lee los bloques T_LIANA (cuerpo) y T_LIANA_FIN (punta) de gfx/fondo/tiles.txt y
 los balancea de lado a lado: en cada fase el cuerpo entero se corre
 round(sen) px (-1..1) y la punta, más suelta, hasta 2 px en su última fila.
 (Una onda que bajara por la liana se veía girar: el usuario quería un
 vaivén suave, como con un poco de viento.) Cada fase son las 16 filas (cuerpo
 y punta); el archivo, en el formato de tools/tiles_anim.py.
 
-Uso: python tools/liana.py gfx/tiles.txt output/sd/LIANA.ANM
+Uso: python tools/liana.py gfx/fondo/tiles.txt output/sd/LIANA.ANM
 """
 import math
 import sys

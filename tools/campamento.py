@@ -92,14 +92,14 @@ def fondo():
     filas = ["." * COLS] * 11 + ["#" * COLS] * 2
     tmp = "build/_campo.txt"
     open(tmp, "w", encoding="utf-8").write("\n".join(filas) + "\n")
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     tiles, sim = {}, {}
     for tipo, nombre, idx, a, h, f, pals in b:
         sim[nombre] = idx
         for ty in range(h):
             for tx in range(a):
                 tiles[idx + ty * a + tx] = [r[tx * 8:tx * 8 + 8].replace(".", "0") for r in f[ty * 8:ty * 8 + 8]]
-    mts = nivel.lee_metatiles("gfx/metatiles.txt", sim)
+    mts = nivel.lee_metatiles("gfx/fondo/metatiles.txt", sim)
     ind = {n: k for k, (n, *_r) in enumerate(mts)}
     _, _, m, _ = nivel.construye(tmp, ind)
     os.remove(tmp)

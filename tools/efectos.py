@@ -231,4 +231,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1].endswith(".txt"):
         print("efectos: %d patrones; en_frames hasta %d bytes" % exporta(*sys.argv[1:3]))
     else:
-        main(sys.argv[1] if len(sys.argv) > 1 else "graficos/efectos_propuesta")
+        main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/efectos")

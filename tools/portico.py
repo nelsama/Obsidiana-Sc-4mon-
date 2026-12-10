@@ -1,5 +1,5 @@
 """Dibuja el pórtico de salida (48x48, paleta f2) y lo escribe como bloque
-T_PORTAL de gfx/tiles.txt (6x6 tiles). Uso: python tools/portico.py [vista.png]
+T_PORTAL de gfx/fondo/tiles.txt (6x6 tiles). Uso: python tools/portico.py [vista.png]
 """
 import sys
 
@@ -77,7 +77,7 @@ for x0 in (0, 34):
     rect(x0 + 13, 44, x0 + 13, 47, "1")
 
 bloque = ["b T_PORTAL 178 6x6 p=222222"] + ["".join(f) for f in g]
-ruta = "gfx/tiles.txt"
+ruta = "gfx/fondo/tiles.txt"
 s = open(ruta, encoding="utf-8").read()
 cab = "# Pórtico de salida (f2), 48x48. Lo genera tools/portico.py.\n"
 if "b T_PORTAL" in s:

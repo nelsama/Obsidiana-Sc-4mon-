@@ -248,4 +248,4 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuesta_mundo2/antorchero")
+    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/mundo2/antorchero")

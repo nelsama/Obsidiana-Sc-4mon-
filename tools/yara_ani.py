@@ -1,4 +1,4 @@
-"""Convierte los frames de Yara (gfx/yara_frames.txt) en la caché de
+"""Convierte los frames de Yara (gfx/yara/frames.txt) en la caché de
 animación del juego: patrones de 8x8 sin repetir y una línea 'f' por frame,
 en el formato de tools/gfx.py.
 

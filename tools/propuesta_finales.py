@@ -180,9 +180,9 @@ def antorcha(L, x0, y0, fase=0, humo=True):
 
 def puerta(L, x0, y0, fase=0):
     """La gran puerta de los tres sellos, abierta (48x48): el marco de piedra
-    del pórtico (bloque T_PORTAL de gfx/tiles.txt), las dos hojas hundidas
+    del pórtico (bloque T_PORTAL de gfx/fondo/tiles.txt), las dos hojas hundidas
     en las jambas y, por el hueco, el río de noche y la otra orilla."""
-    lineas = open("gfx/tiles.txt", encoding="utf-8").read().splitlines()
+    lineas = open("gfx/fondo/tiles.txt", encoding="utf-8").read().splitlines()
     i = next(k for k, l in enumerate(lineas) if l.startswith("b T_PORTAL"))
     g = [list(l.strip()) for l in lineas[i + 1:i + 49]]
     for y in range(48):
@@ -255,14 +255,14 @@ def hoguera(L, x0, y0, fase=0):
 def selva(ruta_nivel, cols, sin_portico=True):
     """Las últimas 'cols' columnas del nivel (filas 3-12) con los tiles del
     juego; devuelve la imagen y la columna del pórtico (E) en ella."""
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     tiles, sim = {}, {}
     for tipo, nombre, idx, a, h, filas, pals in b:
         sim[nombre] = idx
         for ty in range(h):
             for tx in range(a):
                 tiles[idx + ty * a + tx] = [f[tx * 8:tx * 8 + 8] for f in filas[ty * 8:ty * 8 + 8]]
-    mts = nivel.lee_metatiles("gfx/metatiles.txt", sim)
+    mts = nivel.lee_metatiles("gfx/fondo/metatiles.txt", sim)
     ind = {nn: k for k, (nn, *_r) in enumerate(mts)}
 
     class Ind(dict):                              # (los metatiles del río: vacíos)
@@ -380,4 +380,4 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuesta_finales")
+    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/finales")

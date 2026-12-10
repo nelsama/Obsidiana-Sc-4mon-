@@ -181,11 +181,11 @@ def main(carpeta):
     os.makedirs(carpeta, exist_ok=True)
     fondo = gfx.rgb(0x011)
     hierba, suelo = gfx.rgb(0x163), gfx.rgb(0x211)
-    cfg = animar.lee("gfx/animaciones.txt")
+    cfg = animar.lee("gfx/yara/animaciones.txt")
     yara = animar.compone(cfg, [c for c in [x for x in cfg["anims"] if x[0] == "TRENZA_QUIETA"][0][2][0]
                                 if c[0] != "LANZA_V"])
     yrgb = animar.a_rgb(cfg, yara)
-    viejo = [l.strip() for l in open("gfx/enemigos.txt", encoding="utf-8")]
+    viejo = [l.strip() for l in open("gfx/enemigos/piezas.txt", encoding="utf-8")]
     i = viejo.index("parte PERRO_A 16x13")
     perro_viejo = viejo[i + 1:i + 14]
     pal_vieja = (0x111, 0x653, 0xA98)
@@ -252,4 +252,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--exporta":
         exporta(sys.argv[2], sys.argv[3])
     else:
-        main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuesta_perro")
+        main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/perro")

@@ -3,7 +3,7 @@
 
 Uso: python tools/agachar.py salida.txt
 
-El cuerpo de pie (cabeza, trenza, torso de gfx/animaciones.txt) baja 5 px y
+El cuerpo de pie (cabeza, trenza, torso de gfx/yara/animaciones.txt) baja 5 px y
 las piernas, con el esqueleto de tools/piernas.py, se doblan en cuclillas con
 los pies en el suelo. La estocada: recoge el brazo (TORSO_ATRAS) y lo lanza
 adelante (TORSO_ADELANTE) con la lanza a la altura del lomo de un perro;

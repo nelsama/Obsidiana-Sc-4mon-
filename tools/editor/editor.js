@@ -549,7 +549,7 @@
       llenaSelectorPaleta("s1");
       const s = $("archivo"); s.innerHTML = "";
       lista.filter((n) => n !== "paletas.txt").forEach((n) => { const o = document.createElement("option"); o.value = n; o.textContent = n; s.appendChild(o); });
-      s.value = lista.includes("tiles.txt") ? "tiles.txt" : s.options[0].value;
+      s.value = lista.includes("fondo/tiles.txt") ? "fondo/tiles.txt" : s.options[0].value;
       dibujaMuestras();
       await cargaArchivo(s.value);
     } catch (e) { estado("No se pudo abrir (¿está en marcha tools/editor_sprites.py?): " + e.message, true); }

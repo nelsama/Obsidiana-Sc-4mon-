@@ -327,7 +327,7 @@ def torso_b(espada="baja"):
 
 # ------------------------------------------------------------ frames
 def frames(var):
-    """(nombre, capas): cabeza, torso y piernas como en gfx/enemigos_frames.txt."""
+    """(nombre, capas): cabeza, torso y piernas como en gfx/enemigos/frames.txt."""
     cab, tor = (cabeza_a, torso_a) if var == "A" else (cabeza_b, torso_b)
     partes = {}
 
@@ -513,7 +513,7 @@ def main(carpeta):
 # ------------------------------------------------------------ exporta
 # Para tools/enemigos.py: las partes (build/soldado.txt, formato de
 # tools/animar.py) y las líneas de frames (build/soldado_frames.txt, formato
-# de gfx/enemigos_frames.txt). Nombres de los frames del juego:
+# de gfx/enemigos/frames.txt). Nombres de los frames del juego:
 NOMBRES = {"ANDA%d" % (k + 1): "SOLDADO%d" % (k + 1) for k in range(N_PASO)}
 NOMBRES.update({"GUARDIA": "SOLDADO_GUARDIA", "GOLPE": "SOLDADO_GOLPE",
                 "RECUPERA": "SOLDADO_RECUPERA", "HERIDO": "SOLDADO_HERIDO",
@@ -544,4 +544,4 @@ if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1].endswith(".txt"):
         exporta(sys.argv[1], sys.argv[2])
     else:
-        main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuesta_soldado")
+        main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/soldado")

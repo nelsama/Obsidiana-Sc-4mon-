@@ -1,6 +1,6 @@
 """Convierte un nivel en ASCII al formato del juego.
 
-Uso: python tools/nivel.py gfx/metatiles.txt build/gfx.inc salida.inc NIVEL.txt...
+Uso: python tools/nivel.py gfx/fondo/metatiles.txt build/gfx.inc salida.inc NIVEL.txt...
 
 Cada nivel es una rejilla de 13 filas de metatiles (16x16). Leyenda:
     .  aire: se decora solo según la fila (copa, selva lejana, muro, sotobosque)

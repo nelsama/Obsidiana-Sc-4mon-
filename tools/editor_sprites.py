@@ -3,10 +3,10 @@
 
 Uso:   python tools/editor_sprites.py [puerto]        (por defecto, 8765)
 
-Sirve tools/editor/ en http://localhost:PUERTO/ y lee y escribe los archivos de
-gfx/*.txt (tiles.txt, enemigos.txt, paletas.txt...). Al guardar deja la versión
-anterior en gfx/NOMBRE.txt.bak (sólo la primera vez en cada ejecución). Sólo
-atiende a este equipo (127.0.0.1) y sólo toca archivos .txt de gfx/.
+Sirve tools/editor/ en http://localhost:PUERTO/ y lee y escribe los archivos .txt de
+gfx/ y sus carpetas (fondo/tiles.txt, enemigos/piezas.txt, paletas.txt...). Al guardar
+deja la versión anterior en NOMBRE.txt.bak (sólo la primera vez en cada ejecución).
+Sólo atiende a este equipo (127.0.0.1) y sólo toca archivos .txt dentro de gfx/.
 
 Después de editar, regenerar el juego como siempre con make.
 """
@@ -28,10 +28,13 @@ respaldados = set()
 
 
 def ruta_gfx(nombre):
-    """Ruta de gfx/NOMBRE.txt, o None si el nombre no vale."""
-    if not nombre or os.path.basename(nombre) != nombre or not nombre.endswith(".txt"):
+    """Ruta de gfx/CARPETA/NOMBRE.txt (nombre relativo con /), o None si no vale."""
+    if not nombre or not nombre.endswith(".txt") or "\\" in nombre:
         return None
-    return os.path.join(GFX, nombre)
+    partes = nombre.split("/")
+    if any(p in ("", ".", "..") or ":" in p for p in partes):
+        return None
+    return os.path.join(GFX, *partes)
 
 
 class Atiende(http.server.BaseHTTPRequestHandler):
@@ -55,8 +58,12 @@ class Atiende(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         if url.path == "/api/archivos":
-            self.responde(200, json.dumps(sorted(f for f in os.listdir(GFX) if f.endswith(".txt"))),
-                          "application/json")
+            lista = []
+            for d, _, fs in os.walk(GFX):
+                for f in fs:
+                    if f.endswith(".txt"):
+                        lista.append(os.path.relpath(os.path.join(d, f), GFX).replace(os.sep, "/"))
+            self.responde(200, json.dumps(sorted(lista)), "application/json")
         elif url.path == "/api/archivo":
             ruta = self.nombre()
             if not ruta or not os.path.isfile(ruta):

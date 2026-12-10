@@ -451,7 +451,7 @@ def wavs(carpeta):
 
 def main(a):
     if a and a[0] == "--wav":
-        wavs(a[1] if len(a) > 1 else "graficos/propuesta_musica")
+        wavs(a[1] if len(a) > 1 else "graficos/propuestas/musica")
         return
     snd, sfx, fx, aco, base = datos()
     escribe_inc(a[0], snd, sfx, aco)

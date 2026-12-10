@@ -234,10 +234,10 @@ _TILES = None
 
 
 def tile(img, col, fila, nombre, pal, k=0):
-    """Un tile de gfx/tiles.txt en la celda (col, fila), con su paleta fN."""
+    """Un tile de gfx/fondo/tiles.txt en la celda (col, fila), con su paleta fN."""
     global _TILES
     if _TILES is None:
-        _TILES = {b[1]: b for b in gfx.lee_tiles("gfx/tiles.txt")[0]}
+        _TILES = {b[1]: b for b in gfx.lee_tiles("gfx/fondo/tiles.txt")[0]}
     filas = _TILES[nombre][5]
     pal1 = gfx.lee_paletas("gfx/paletas.txt")
     for r in range(8):
@@ -575,4 +575,4 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuesta_mundo2")
+    main(sys.argv[1] if len(sys.argv) > 1 else "graficos/propuestas/mundo2")

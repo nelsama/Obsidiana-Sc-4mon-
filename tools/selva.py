@@ -1,5 +1,5 @@
 """Genera tiles de la selva que conviene dibujar con reglas y no a mano, y
-los escribe en gfx/tiles.txt (reemplaza cada bloque por su nombre):
+los escribe en gfx/fondo/tiles.txt (reemplaza cada bloque por su nombre):
 
   T_COPA_B      borde inferior de la copa, 64x16 (8x2 tiles, 4 metatiles que se
                 alternan por columna): racimos de hojas que cuelgan a
@@ -89,7 +89,7 @@ def pon(s, cab, filas):
     return s[:i] + "\n" + bloque + "\n" + s[i:]
 
 
-ruta = "gfx/tiles.txt"
+ruta = "gfx/fondo/tiles.txt"
 s = open(ruta, encoding="utf-8").read()
 for cab, filas in (copa_borde(), lejos(), lejos_alto()):
     assert all(len(f) == len(filas[0]) for f in filas), cab

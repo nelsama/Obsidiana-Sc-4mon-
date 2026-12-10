@@ -3,8 +3,11 @@ const fs = require("fs"), path = require("path");
 const F = require("./formato.js");
 const dir = path.join(__dirname, "..", "..", "gfx");
 let mal = 0;
-for (const n of fs.readdirSync(dir).filter((x) => x.endsWith(".txt"))) {
-  const t = fs.readFileSync(path.join(dir, n), "utf8");
+const todos = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() ? todos(path.join(d, e.name)) : e.name.endsWith(".txt") ? [path.join(d, e.name)] : []);
+for (const ruta of todos(dir)) {
+  const n = path.relative(dir, ruta).split(path.sep).join("/");
+  const t = fs.readFileSync(ruta, "utf8");
   if (n === "paletas.txt") {
     const p = F.leerPaletas(t);
     const ok = F.escribirPaletas(p) === t;

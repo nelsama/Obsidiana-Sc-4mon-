@@ -158,7 +158,7 @@ def vista(ruta, fase=0):
                     img[y0 + y][x0 + x] = gfx.rgb(PAL[p * 4 + int(c)])
 
     # la selva del 1-1 actual, desde la columna 26 (tiles reales del juego)
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     tiles = {}
     sim = {}
     for tipo, nombre, idx, a, h, filas, pals in b:
@@ -166,7 +166,7 @@ def vista(ruta, fase=0):
         for ty in range(h):
             for tx in range(a):
                 tiles[idx + ty * a + tx] = [f[tx * 8:tx * 8 + 8] for f in filas[ty * 8:ty * 8 + 8]]
-    mts = nivel.lee_metatiles("gfx/metatiles.txt", sim)
+    mts = nivel.lee_metatiles("gfx/fondo/metatiles.txt", sim)
     ind = {n: k for k, (n, *_r) in enumerate(mts)}
     ancho, ini, m, en = nivel.construye("niveles/w1l1.txt", ind)
     X0 = 25
@@ -481,14 +481,14 @@ def vista_tiles(ruta, variante):
                 v = int(pat[y][x])
                 if v:
                     img[ty * 8 + y][tx * 8 + x] = gfx.rgb(PAL[pal * 4 + v])
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     tiles, sim = {}, {}
     for tipo, nombre, idx, a, h, filas, pals in b:
         sim[nombre] = idx
         for ty in range(h):
             for tx in range(a):
                 tiles[idx + ty * a + tx] = [f[tx * 8:tx * 8 + 8] for f in filas[ty * 8:ty * 8 + 8]]
-    mts = nivel.lee_metatiles("gfx/metatiles.txt", sim)
+    mts = nivel.lee_metatiles("gfx/fondo/metatiles.txt", sim)
     ind = {nn: k for k, (nn, *_r) in enumerate(mts)}
     ancho, ini, m, en = nivel.construye("niveles/w1l1.txt", ind)
     for r in range(13):

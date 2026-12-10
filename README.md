@@ -124,9 +124,11 @@ La partida se guarda en `OBSIDIAN.SAV` al superar cada nivel.
 src/        el juego en ca65 (vídeo, carga de la SD, Yara, enemigos, objetos,
             jefe, menús, sonido)
 tools/      generadores de gráficos, niveles y animaciones, y las pruebas
-gfx/        gráficos fuente (tiles, paletas, piezas de Yara y enemigos)
+gfx/        gráficos fuente en texto (ver gfx/LEEME.md): paletas, fondo/, yara/,
+            enemigos/ y archivo/ (lo que ya no se usa)
 niveles/    los niveles en ASCII (ver la leyenda en tools/nivel.py)
-graficos/   galería de personajes y propuestas de arte
+graficos/   imágenes generadas: personajes/ (galería), propuestas/ (arte por
+            aprobar o aprobado, una carpeta por tema) y juego/ (capturas)
 config/     mapa de memoria para ld65
 PLAN.md     el plan del juego por fases y su estado
 ```

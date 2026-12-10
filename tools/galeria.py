@@ -7,7 +7,7 @@ Sale de los datos que de verdad usa el juego (no de las propuestas viejas):
     la lanza en la mano (frames _L);
   - enemigos: build/enemigos.txt y build/enemigos.inc (soldado, arquero,
     perro, flecha y humo);
-  - la lanza arrojadiza: gfx/tiles.txt (S_LANZA);
+  - la lanza arrojadiza: gfx/fondo/tiles.txt (S_LANZA);
   - El Cazador (jefe del mundo 1, propuesta): tools/cazador.py.
 Con las paletas de gfx/paletas.txt, sobre el color de fondo del juego, a
 escala 4. Cada animación: una hoja PNG con sus frames en fila y un GIF.
@@ -146,7 +146,7 @@ ENEMIGOS = [("soldado_anda", ("SOLDADO1", "SOLDADO2", "SOLDADO3", "SOLDADO4", "S
 
 
 def lanza():
-    b, _ = gfx.lee_tiles("gfx/tiles.txt")
+    b, _ = gfx.lee_tiles("gfx/fondo/tiles.txt")
     for tipo, nombre, idx, a, h, filas, pals in b:
         if nombre == "S_LANZA":
             return rejilla([f.replace(".", "0") for f in filas], [pals[0] if pals else 3])

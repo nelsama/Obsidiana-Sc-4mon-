@@ -1,7 +1,7 @@
 """Propuesta de la pantalla de carga (2026-12-07): la Lanza de Obsidiana se
 enciende de la contera a la punta mientras OBSIDIAN.DAT pasa a la PSRAM.
 
-Uso: python tools/pantalla_carga.py graficos/propuesta_carga
+Uso: python tools/pantalla_carga.py graficos/propuestas/carga
      python tools/pantalla_carga.py chr output/sd/CARGA.CHR
 
 El segundo escribe CARGA.CHR para el juego (carga.s): el almacén lo pone el

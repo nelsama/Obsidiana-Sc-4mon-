@@ -33,7 +33,7 @@ hundidos, hasta la fortaleza del volcán.
     por eso Yara va al templo. La 1.ª página del interludio es la tablilla en
     primer plano, con los grabados encendiéndose a la luz del fuego.
   - Arte del interludio aprobado el 2026-12-06 (`tools/propuesta_interludio1.py`
-    → `graficos/propuesta_interludio1/`): 1 la tablilla (grabados que se
+    → `graficos/propuestas/interludio1/`): 1 la tablilla (grabados que se
     encienden: un color de la paleta 1), 2 Yara de perfil junto a la hoguera
     con la tablilla y las jaulas vacías (fuego en tiles por fases), 3 la
     columna de cautivas y soldados con antorchas ante el sol, entrando en el
@@ -92,7 +92,7 @@ hundidos, hasta la fortaleza del volcán.
   fortaleza; el General de la máscara las tiene. Final: Yara lo vence y las
   libera; con la Lanza vuelven a la selva.
   - Arte del interludio 2 → 3 aprobado el 2026-12-06
-    (`tools/propuesta_interludio2.py` → `graficos/propuesta_interludio2/`):
+    (`tools/propuesta_interludio2.py` → `graficos/propuestas/interludio2/`):
     1 la señal: a la salida del templo, la luna y las tres trenzas del pueblo
     pintadas con jade en una estela y un cordón con cuentas en un nicho (una
     cautiva la dejó; el jade late: un color), 2 Yara de espaldas a contraluz
@@ -102,7 +102,7 @@ hundidos, hasta la fortaleza del volcán.
     sombra, brasas por ojos, colmillos, hombreras con púas; la luz de la lava
     parpadea (un color) y suben chispas (fases). Tiles: 106+1, 121+3, 125+3.
   - Arte del final aprobado el 2026-12-06 (`tools/propuesta_final.py` →
-    `graficos/propuesta_final/`): 1 la máscara del General partida en dos
+    `graficos/propuestas/final/`): 1 la máscara del General partida en dos
     sobre el basalto, con la Lanza clavada (lava en las grietas: un color),
     2 las cautivas salen de la fortaleza al amanecer y Yara las mira pasar;
     cadenas rotas en primer plano (el sol sube: un color), 3 las canoas bajan
@@ -123,9 +123,9 @@ rebote del busto al moverse; nada explícito.
 16×32, trenza larga castaña, bikini y botas en castaño oscuro (comparten
 color con el pelo), piel en dos tonos sin contorno. Estilo inspirado en una
 hoja de referencia del usuario, con dibujo propio. Fuente:
-`gfx/animaciones.txt` (cabeza, peinados, torsos) y `tools/piernas.py`
+`gfx/yara/animaciones.txt` (cabeza, peinados, torsos) y `tools/piernas.py`
 (piernas por esqueleto: caminar y correr de 8 frames). Vista previa con
-`python tools/animar.py gfx/animaciones.txt+build/piernas.txt output/animaciones`.
+`python tools/animar.py gfx/yara/animaciones.txt+build/piernas.txt output/animaciones`.
 Hechos: reposo (4), caminar (8), correr (8), salto (4, del primer diseño).
 Faltan en este estilo: golpe, lanzar, rodar, trepar, herida, muerte y la
 lanza en la mano (vertical) como sprite.
@@ -472,7 +472,7 @@ Nombres 8.3 en mayúsculas.
      - [x] La lanza en la mano (aprobada el 2026-11-29): azagaya vertical
            dibujada dentro de los frames de Yara, en la mano de delante
            (`TORSO_LANZA` + `LANZA_V` en x = 17, colores de s0). La línea
-           `LANZA =` de `gfx/yara_frames.txt` da los 23 frames con versión
+           `LANZA =` de `gfx/yara/frames.txt` da los 23 frames con versión
            `_L` (reposo, caminar, correr, salto, caída, herida);
            `tools/yara_ani.py` los genera y la tabla `LANZA_FRAMES`, y
            `jug_dibuja` muestra la versión con lanza si `l_est` = 0 (`y_frame`
@@ -674,7 +674,7 @@ Nombres 8.3 en mayúsculas.
    - [x] Pulido de Yara (2026-11-30, lo pidió el usuario): el top era una
          mancha; ahora son dos copas separadas por una línea de piel y algo
          más de escote (variante D, 3 píxeles en los 4 torsos de
-         `gfx/animaciones.txt`). El reposo pasa de 4 dibujos de 13 frames a 8
+         `gfx/yara/animaciones.txt`). El reposo pasa de 4 dibujos de 13 frames a 8
          pasos de 6: el busto se retrasa sólo un paso al bajar y al subir y
          luego se asienta con el cuerpo (un dibujo nuevo, TRENZA_QUIETA 4).
          YARA.ANI: 62 frames, 228 patrones, 4.330 bytes.
@@ -727,7 +727,7 @@ Nombres 8.3 en mayúsculas.
            sigue en las otras dos.
          - `tools/sid_motor.py`: compilador, un modelo del motor frame a
            frame y un SID (con la curva del filtro del NetSID). Los WAV de
-           `graficos/propuesta_musica/` (`python tools/musica.py --wav`)
+           `graficos/propuestas/musica/` (`python tools/musica.py --wav`)
            salen de él; probar_sonido y probar_salida comprueban que las
            notas del juego son las del modelo.
          - Punteros de lectura en `$F0-$F3` (la página cero está llena: son
@@ -792,7 +792,7 @@ Nombres 8.3 en mayúsculas.
      2 tiles del mundo 2 (aprobados); 3 leyenda del templo en `nivel.py` y
      mapa `niveles/w2l1.txt`; 4 parallax y agua en `video.s`; 5 prueba en el
      emulador. Sin enemigos ni trampas (fase siguiente).
-     - Arte aprobado (`tools/templo.py vista` → `graficos/templo_juego/`):
+     - Arte aprobado (`tools/templo.py vista` → `graficos/juego/templo/`):
        cielo de atardecer a cam/4 (banco 1, paletas 4-7, 128 tiles; nubes a
        cam/6 con deriva), el volcán, la montaña de la Serpiente con las
        antorchas de la columna, la puerta del templo y la ciudad ahogada.
@@ -895,7 +895,7 @@ Nombres 8.3 en mayúsculas.
          `probar_rio`, `probar_yara` y `probar_enemigos` bien (peor frame
          46 %, igual que antes). Falta probarlo en la placa.
        - **Pantalla de carga aprobada (2026-12-07,
-         `tools/pantalla_carga.py` → `graficos/propuesta_carga/`):** la
+         `tools/pantalla_carga.py` → `graficos/propuestas/carga/`):** la
          Lanza de Obsidiana (30 x 3 tiles, 52 distintos) se enciende de la
          contera a la punta: el `.DAT` se carga en 15 trozos de 4 KB y tras
          cada uno cambia la paleta de dos columnas (apagada → encendida; las
@@ -1015,7 +1015,7 @@ Nombres 8.3 en mayúsculas.
          (OBSIDIAN.DAT, 93 KB); quedan unos 1.050 B de código. No están en el
          mapa del 2-1 (paso 5); se probaron puestas temporalmente. Pruebas de
          enemigos, jefe, Yara, objetos y niveles, bien.
-         GIF: `graficos/templo_juego/emulador_2-1_bestias.gif`.
+         GIF: `graficos/juego/templo/emulador_2-1_bestias.gif`.
        - **Paso 5 hecho (2026-12-08, en el emulador).** Mapa del 2-1 con
          todo: arqueros (cols 38 y 123), portador (71), piraña en el primer
          salto (col 13, centrada en el hueco de 2 columnas) y, entre el
@@ -1031,7 +1031,7 @@ Nombres 8.3 en mayúsculas.
          TEMPLO=1 FANTASMA=1`): peor frame 7.7 ms (46 %), ningún VBLANK
          tarde. Pruebas de enemigos, Yara, objetos, niveles y jefe, bien (la del
          jefe falló dos veces seguidas por su robot y pasó a la tercera).
-         GIF: `graficos/templo_juego/emulador_2-1_bestias_mapa.gif`.
+         GIF: `graficos/juego/templo/emulador_2-1_bestias_mapa.gif`.
          Culebra y carcelero quedan para el 2-2 en adelante.
 
 **Arreglo del Cazador (2026-12-07, lo vio el usuario).** Con los dos perros al
@@ -1187,7 +1187,7 @@ daño guardado entre vidas (sí: `j_vida`) y la placa.
 **Jefe del mundo 2, paso 3: arte nuevo de la Serpiente (2026-12-09, aprobado por
 el usuario, en el emulador).** La primera versión se veía robótica e infantil:
 `tools/serpiente2.py` (propuesta en `tools/propuesta_serp2.py`,
-`graficos/propuesta_serpiente/`) la sustituye (y borra `serpiente.py`): cabeza de
+`graficos/propuestas/serpiente/`) la sustituye (y borra `serpiente.py`): cabeza de
 reptil con cuenca oscura y ojo amarillo, colmillos y lengua, en marrón rojizo y
 naranja (cuero; bronce para ojo y colmillos; carmesí para grietas); cuerpo de
 placas con púa, anillos alternos cuero/carmesí, punta de cola más pequeña y una
@@ -1198,7 +1198,7 @@ Comprobado con un bot: la vence y acaba el nivel; enemigos, bien.
 
 **Jefe del mundo 2, paso 4: música (2026-12-09, en el emulador).** Pista nueva
 `PISTA_SERPIENTE` (5, `serpiente()` en `tools/musica.py`; WAV en
-`graficos/propuesta_musica/serpiente.wav`): Mi frigio dominante, `fp` 5, bajo de
+`graficos/propuestas/musica/serpiente.wav`): Mi frigio dominante, `fp` 5, bajo de
 sierra filtrado que repta (Mi-Fa) con bombo, timbal y charles, golpes de pulso
 espaciados con la caja y una melodía de 8 compases que se repite. `main.s` la
 pone en el 2-5. Para que cupiera (431 B más) se movió el mapa de la RAM:
@@ -1261,6 +1261,15 @@ tras la última franja se reescribe `LS_LINE` (agua) enseguida; el manual dice q
 el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suelo
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
+
+**Assets ordenados (2026-12-10).** `gfx/` en carpetas (ver `gfx/LEEME.md`): `paletas.txt`,
+`fondo/` (tiles, metatiles), `yara/` (animaciones, partes, frames), `enemigos/` (piezas,
+frames) y `archivo/` (lo que no usa nadie: animaciones_v1, pal_perro, propuestas).
+`graficos/` en `personajes/` (galería), `propuestas/` (una carpeta por tema, sin el prefijo
+`propuesta_`) y `juego/` (salto, templo, trenza). Se actualizaron todas las rutas (Makefile,
+tools, README, este plan) y el editor lista las subcarpetas. Comprobado: tras borrar
+`build/` y `output/sd`, `make` y `make REAL=1` dan los mismos SHA-1 que antes (83
+archivos). Los `niveles/` (wNlM.txt) y los scripts de `tools/` siguen donde estaban.
 
 **Editor de sprites (2026-12-10).** `python tools/editor_sprites.py` abre en el navegador
 (localhost:8765) un editor de los dibujos de `gfx/*.txt` (tiles.txt: bloques b/s/y;
@@ -1464,7 +1473,7 @@ Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
 - **Fase 2 (motor base):** hecha y probada en el emulador; falta la placa real.
   Binario: 3.009 B. `make prueba` ejecuta `tools/probar_motor.py` (20 pruebas).
   - Módulos: `main.s`, `video.s` y `input.s` (adaptados de DeathCanyon),
-    `hud.s`, `data.s`; gráficos en `gfx/tiles.txt` → `tools/gfx.py` (admite
+    `hud.s`, `data.s`; gráficos en `gfx/fondo/tiles.txt` → `tools/gfx.py` (admite
     bloques de AxH tiles).
   - Pantalla: HUD en las filas 1-2 (banda superior quieta en 0,0) y juego en
     las filas 3-28 con scroll X; el mapa da la vuelta a los 512 px.
@@ -1472,7 +1481,7 @@ Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
     (cabeza s0, cuerpo s1, piernas s2). Frames: quieta, correr ×4 (los de paso
     suben 1 px) y salto; comparten la cabeza y combinan brazos y piernas
     (24 patrones en total). En esta fase FIRE sólo muestra el frame de salto.
-  - Arte: `gfx/paletas.txt` (fuente única de las paletas) y `gfx/tiles.txt`
+  - Arte: `gfx/paletas.txt` (fuente única de las paletas) y `gfx/fondo/tiles.txt`
     con bloques, `p=` para la vista previa y líneas `f` de frames.
     `tools/gfx.py` genera `GFX_TABLA`, `PAL_TABLA` y `FRAME_TABLA` y la vista
     `output/vista.png`. Escena de prueba: selva de noche con niebla, árboles
@@ -1486,7 +1495,7 @@ Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
 - **Fase 3 (nivel y scroll):** hecha y probada en el emulador; falta la placa
   real. Binario: 4.685 B. `make prueba` ejecuta además `tools/probar_nivel.py`
   (16 pruebas, 36 en total).
-  - Metatiles en `gfx/metatiles.txt` (4 tiles, una paleta por tile y
+  - Metatiles en `gfx/fondo/metatiles.txt` (4 tiles, una paleta por tile y
     propiedades S/A/M/L). Niveles en ASCII en `niveles/*.txt`;
     `tools/nivel.py` decora solo el aire (copa, selva lejana, muro) y genera
     `build/nivel.inc` y `output/niveles/W1L1.LVL` (mismo formato que irá en
@@ -1515,7 +1524,7 @@ Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
     220 px o con ABAJO + FIRE.
   - `anim.s`: caché de 47 patrones (752 B en `ANI`) y doble búfer en los
     patrones de sprite 0-7 / 8-15. 12 frames. La caché viene de los
-    bloques `y` de `gfx/tiles.txt` (irá en `YARA.ANI`).
+    bloques `y` de `gfx/fondo/tiles.txt` (irá en `YARA.ANI`).
   - Nivel 1-1: pilar de ruinas de 4 bloques (col 44) más alto que el salto:
     se pasa clavando la lanza.
   - Controles provisionales: ARRIBA salta, FIRE golpea, ABAJO + FIRE lanza,
@@ -1527,8 +1536,8 @@ Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
     (los sprites de menor índice se ven delante).
 - **Yara nueva en el juego (2026-11-28):** 27 frames (reposo 4, caminar 8,
   correr 8, salto, caída, golpe 2, rodar 2, trepar), 146 patrones = 2.336 B de
-  caché. Cadena: `tools/piernas.py` -> `gfx/animaciones.txt` +
-  `gfx/yara_partes.txt` -> `gfx/yara_frames.txt` -> `tools/yara_ani.py` ->
+  caché. Cadena: `tools/piernas.py` -> `gfx/yara/animaciones.txt` +
+  `gfx/yara/partes.txt` -> `gfx/yara/frames.txt` -> `tools/yara_ani.py` ->
   `build/yara.txt` (bloques `y` y líneas `f`) -> `tools/gfx.py`. Todo lo hace
   `make`. Una sola paleta de sprite (s0); s1 y s2 quedan libres para enemigos.
   Caminar por debajo de 1 px/frame, correr desde ahí (conserva la fase del
@@ -1550,7 +1559,7 @@ Lo que el usuario revisará él mismo, en la placa, de lo hecho el 2026-12-09:
   - Yara: 4 corazones, 3 vidas, 90 frames de invulnerabilidad con parpadeo y
     retroceso; sin corazones salta hacia arriba, cae y pierde una vida; un
     pozo también. Sin vidas, partida nueva. HUD con corazones y vidas reales.
-  - Arte de enemigos con piezas (`gfx/enemigos.txt`, piernas del esqueleto)
+  - Arte de enemigos con piezas (`gfx/enemigos/piezas.txt`, piernas del esqueleto)
     -> `tools/enemigos.py` -> patrones fijos 18-55 (quedan 56-63 libres) y
     tabla `EN_FRAMES` ($FF = tile vacío, no gasta sprite). Paletas s1
     (bronce) y s2 (perro y humo).

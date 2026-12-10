@@ -13,7 +13,7 @@ contraria a la mano de arriba sube con el pie contra la liana.
 
 Escribe las partes ESPALDA, BRAZOS_k, PIERNAS_k y LIANA, y las animaciones
 TREPAR (con la liana, para las propuestas) y TREPAR_YARA (la del juego:
-gfx/yara_frames.txt), para tools/animar.py (marco de 24x32, la liana en el
+gfx/yara/frames.txt), para tools/animar.py (marco de 24x32, la liana en el
 centro, x 11-12: en el sprite, columnas 7-8, sobre la liana del metatile).
 Aprobada el 2026-11-30, frente a una versión de perfil.
 """

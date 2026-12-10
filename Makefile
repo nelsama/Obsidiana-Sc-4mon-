@@ -78,9 +78,9 @@ $(G)/agachar.txt: tools/agachar.py tools/piernas.py
 	@mkdir -p $(G)
 	python tools/agachar.py $@
 
-YARA_SRC = gfx/animaciones.txt+$(G)/piernas.txt+gfx/yara_partes.txt+$(G)/trepar.txt+$(G)/agachar.txt
-$(G)/yara.txt $(G)/yara_lanza.inc: gfx/animaciones.txt gfx/yara_partes.txt gfx/yara_frames.txt $(G)/piernas.txt $(G)/trepar.txt $(G)/agachar.txt tools/yara_ani.py tools/animar.py
-	python tools/yara_ani.py $(YARA_SRC) gfx/yara_frames.txt $@ output/yara_frames.png
+YARA_SRC = gfx/yara/animaciones.txt+$(G)/piernas.txt+gfx/yara/partes.txt+$(G)/trepar.txt+$(G)/agachar.txt
+$(G)/yara.txt $(G)/yara_lanza.inc: gfx/yara/animaciones.txt gfx/yara/partes.txt gfx/yara/frames.txt $(G)/piernas.txt $(G)/trepar.txt $(G)/agachar.txt tools/yara_ani.py tools/animar.py
+	python tools/yara_ani.py $(YARA_SRC) gfx/yara/frames.txt $@ output/yara_frames.png
 
 # Enemigos: piezas -> patrones fijos de la VRAM (18-63) y tabla de frames.
 # El soldado y el arquero (rediseño del 2026-11-30): tools/soldado.py, con
@@ -93,25 +93,25 @@ $(G)/soldado.txt $(G)/soldado_frames.txt: tools/soldado.py tools/piernas.py tool
 $(G)/perro.txt $(G)/perro_frames.txt: tools/perro.py tools/piernas.py
 	python tools/perro.py --exporta $(G)/perro.txt $(G)/perro_frames.txt
 
-$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos.txt gfx/enemigos_frames.txt $(G)/piernas.txt $(G)/soldado.txt $(G)/soldado_frames.txt $(G)/perro.txt $(G)/perro_frames.txt tools/enemigos.py tools/animar.py
-	python tools/enemigos.py gfx/enemigos.txt+$(G)/piernas.txt+$(G)/soldado.txt+$(G)/perro.txt gfx/enemigos_frames.txt+$(G)/soldado_frames.txt+$(G)/perro_frames.txt $(G)/enemigos.txt output/enemigos.png
+$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos/piezas.txt gfx/enemigos/frames.txt $(G)/piernas.txt $(G)/soldado.txt $(G)/soldado_frames.txt $(G)/perro.txt $(G)/perro_frames.txt tools/enemigos.py tools/animar.py
+	python tools/enemigos.py gfx/enemigos/piezas.txt+$(G)/piernas.txt+$(G)/soldado.txt+$(G)/perro.txt gfx/enemigos/frames.txt+$(G)/soldado_frames.txt+$(G)/perro_frames.txt $(G)/enemigos.txt output/enemigos.png
 
 # Efectos de golpe: patrones de sprite 64+ (en W1.CHR) y sus frames.
 $(G)/efectos.txt $(G)/efectos.inc: tools/efectos.py $(G)/enemigos.inc $(G)/cazador.inc
 	python tools/efectos.py $(G)/efectos.txt $(G)/efectos.inc
 
-$(G)/gfx.inc: gfx/tiles.txt $(G)/yara.txt $(G)/enemigos.txt $(G)/efectos.txt gfx/paletas.txt tools/gfx.py
+$(G)/gfx.inc: gfx/fondo/tiles.txt $(G)/yara.txt $(G)/enemigos.txt $(G)/efectos.txt gfx/paletas.txt tools/gfx.py
 	@mkdir -p $(G) output
-	python tools/gfx.py gfx/tiles.txt+$(G)/yara.txt+$(G)/enemigos.txt+$(G)/efectos.txt gfx/paletas.txt $@ output/vista.png
+	python tools/gfx.py gfx/fondo/tiles.txt+$(G)/yara.txt+$(G)/enemigos.txt+$(G)/efectos.txt gfx/paletas.txt $@ output/vista.png
 
 # La aldea del 1-1: sus tiles (W1L1.CHR, encima de W1.CHR) y sus metatiles.
-$(G)/aldea.json: tools/aldea.py tools/final.py tools/propuesta_finales.py gfx/paletas.txt gfx/tiles.txt
+$(G)/aldea.json: tools/aldea.py tools/final.py tools/propuesta_finales.py gfx/paletas.txt gfx/fondo/tiles.txt
 	python tools/aldea.py $@
 output/sd/W1L1.CHR: $(G)/aldea.json $(G)/gfx.inc tools/chr_nivel.py
 	python tools/chr_nivel.py output/sd/W1.CHR $(G)/aldea.json $@
 
 # El final del 1-2: el sendero, el estandarte roto y la antorcha (W1L2.CHR).
-$(G)/final2.json: tools/final.py tools/propuesta_finales.py gfx/tiles.txt
+$(G)/final2.json: tools/final.py tools/propuesta_finales.py gfx/fondo/tiles.txt
 	@mkdir -p $(G)
 	python tools/final.py $@
 output/sd/W1L2.CHR: $(G)/final2.json $(G)/gfx.inc tools/chr_nivel.py
@@ -125,7 +125,7 @@ output/sd/W1L4.CHR: $(G)/rio.json $(G)/gfx.inc tools/chr_nivel.py
 
 # El campamento del Cazador (1-5): sus tiles y metatiles, y los patrones y
 # frames del jefe (W1L5.CHR, build/cazador.inc).
-$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc gfx/tiles.txt gfx/metatiles.txt
+$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc gfx/fondo/tiles.txt gfx/fondo/metatiles.txt
 	python tools/campamento.py $(G)/campamento.json $(G)/cazador.inc
 output/sd/W2L5.CHR: tools/barra2.py tools/chr_nivel.py output/sd/W2.CHR
 	python tools/barra2.py output/sd/W2.CHR $@
@@ -149,11 +149,11 @@ $(G)/templo.inc output/sd/W2.CHR: tools/templo.py $(G)/templo.json $(G)/gfx.inc
 	python tools/templo.py chr $(G)/templo.json $(G)/templo.inc
 
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) niveles/prueba.txt niveles/puertas.txt
-$(G)/nivel.inc: gfx/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json tools/nivel.py tools/tiles_anim.py tools/templo.py
-	python tools/nivel.py gfx/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
+$(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json tools/nivel.py tools/tiles_anim.py tools/templo.py
+	python tools/nivel.py gfx/fondo/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
-output/sd/LIANA.ANM: gfx/tiles.txt tools/liana.py tools/tiles_anim.py
-	python tools/liana.py gfx/tiles.txt $@
+output/sd/LIANA.ANM: gfx/fondo/tiles.txt tools/liana.py tools/tiles_anim.py
+	python tools/liana.py gfx/fondo/tiles.txt $@
 
 $(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
 	python tools/menu.py $@
