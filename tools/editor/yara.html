@@ -46,6 +46,7 @@
   <button id="deshacer">Deshacer (Ctrl+Z)</button>
   <label><input type="checkbox" id="lanza" checked> con la lanza en la mano</label>
   <label title="El busto se mueve 1 px en los cuadros con b1 o b-1: ahí un píxel sale repetido en la fila de al lado"><input type="checkbox" id="busto" checked> zona del busto</label>
+  <label title="En la muerte: no deja pintar si el píxel obliga a una baldosa de 8x8 más (las tablas de MUERTE.ANI casi no tienen sitio)"><input type="checkbox" id="bloqueo" checked> bloquear baldosas nuevas</label>
   <label>Zoom <input type="range" id="zoom" min="6" max="20" value="14"></label>
   <span id="estado"></span>
 </header>
@@ -67,6 +68,7 @@
     </div>
     <canvas id="lienzo"></canvas>
     <div class="nota" id="pie"></div>
+    <div class="nota" id="presup"></div>
   </div>
   <div class="col" id="der">
     <h2>Colores</h2>

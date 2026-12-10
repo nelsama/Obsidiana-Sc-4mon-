@@ -190,7 +190,7 @@
       cx.setLineDash([]);
     }
     if ($("busto").checked) marcaBusto(cx, capas);
-    pintaTira(); pintaCapas();
+    pintaTira(); pintaCapas(); infoMuerte();
   }
   // La zona del busto (filas 1-5, columnas 10-15 de las piezas TORSO*): en rosa si en este cuadro
   // se mueve (b1 = 1 px abajo, b-1 = 1 px arriba: la fila del borde se repite para tapar el
@@ -296,6 +296,39 @@
     }
     return { p: p, px: px, py: py, inv: c.inv };
   }
+  // ----- baldosas de la muerte (como tools/muerte.py: la cuadrícula de 8x8 que menos casillas ocupa)
+  const MANI_MAX = 768, MAX_SPR = 13;
+  const esMuerte = (n) => /^M[AC]\d+(_L)?$/.test(n);
+  function cuentaBaldosas(blk) {
+    let x0 = 1e9, y0 = 1e9, hay = false;
+    for (let y = 0; y < blk.h; y++) for (let x = 0; x < blk.w; x++) if (blk.px[y][x]) { hay = true; if (x < x0) x0 = x; if (y < y0) y0 = y; }
+    if (!hay) return 0;
+    let mejor = 1e9;
+    for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < 8; gy++) {
+      const ox = x0 - (((x0 - gx) % 8) + 8) % 8, oy = y0 - (((y0 - gy) % 8) + 8) % 8;
+      const oc = new Set();
+      for (let y = 0; y < blk.h; y++) for (let x = 0; x < blk.w; x++) if (blk.px[y][x]) oc.add(Math.floor((x - ox) / 8) + "," + Math.floor((y - oy) / 8));
+      if (oc.size < mejor) mejor = oc.size;
+    }
+    return mejor;
+  }
+  function baldosasDe(c) { return c.capas.reduce((s, k) => s + (partes[k.nombre] ? cuentaBaldosas(partes[k.nombre].blk) : 0), 0); }
+  // bytes de tablas de MUERTE.ANI: 2 por cuadro + (1 + 5 por baldosa) por cuadro + las secuencias
+  function presupuesto() {
+    const m = cuadros.filter((c) => c.grupo.indexOf("MUERTE") === 0);
+    if (!m.length) return null;
+    const n = m.map(baldosasDe);
+    const bytes = 2 * m.length + n.reduce((s, k) => s + 1 + 5 * k, 0) + (2 * m.filter((c) => c.nombre[1] === "A").length + 2) + (2 * m.filter((c) => c.nombre[1] === "C").length + 2);
+    return { bytes: bytes, max: Math.max.apply(null, n) };
+  }
+  function infoMuerte() {
+    const e = $("presup");
+    if (!actual || actual.grupo.indexOf("MUERTE") !== 0) { e.textContent = ""; return; }
+    const p = presupuesto(), n = baldosasDe(actual);
+    const mal = p.bytes > MANI_MAX || n > MAX_SPR;
+    e.style.color = mal ? "#ff6b6b" : "";
+    e.textContent = "Baldosas de este cuadro: " + n + " (máx " + MAX_SPR + ") · tablas de la muerte: " + p.bytes + " / " + MANI_MAX + " bytes" + (p.bytes > MANI_MAX ? " — NO CABE: make fallará" : "");
+  }
   function pon(x, y, v) {
     const d = destino(x, y); if (!d) return;
     let o = v;
@@ -303,8 +336,16 @@
     if (o >= 7 && !/^M[AC]\d+$/.test(d.p.blk.nombre)) { estado("El pelo r/4 sólo vale en las piezas de la muerte.", true); return; }
     const antes = d.p.blk.px[d.py][d.px];
     if (antes === o) return;
+    const bloquea = $("bloqueo").checked && esMuerte(d.p.blk.nombre);
+    const n0 = bloquea ? cuentaBaldosas(d.p.blk) : 0;
+    d.p.blk.px[d.py][d.px] = o;
+    if (bloquea && cuentaBaldosas(d.p.blk) > n0) {
+      d.p.blk.px[d.py][d.px] = antes;
+      estado("Bloqueado: ese píxel obligaría a una baldosa de 8x8 más y las tablas de la muerte no tienen sitio. Píntalo dentro de una baldosa que ya exista (o quita el bloqueo).", true);
+      return;
+    }
     trazo.push({ blk: d.p.blk, archivo: d.p.archivo, px: d.px, py: d.py, antes: antes });
-    d.p.blk.px[d.py][d.px] = o; d.p.blk.pxSucio = true;
+    d.p.blk.pxSucio = true;
     sucios.add(d.p.archivo); $("guardar").className = "on";
   }
   $("lienzo").addEventListener("contextmenu", (e) => e.preventDefault());
