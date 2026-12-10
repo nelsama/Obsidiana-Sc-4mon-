@@ -33,6 +33,8 @@
   .muestra.sel { border-color:var(--acento); }
   .muestra span { position:absolute; left:3px; top:1px; font-size:11px; font-weight:bold; text-shadow:0 0 2px #000,0 0 2px #000; color:#fff; }
   #estado { color:var(--suave); }
+  #anim { image-rendering:pixelated; border:1px solid var(--borde); background:#b8cccf; }
+  .fila { display:flex; gap:6px; align-items:center; margin:5px 0; flex-wrap:wrap; }
   .nota { color:var(--suave); font-size:12px; margin-top:6px; }
 </style>
 </head>
@@ -49,7 +51,19 @@
 <main>
   <div class="col" id="izq"><h2>Movimientos</h2><div id="grupos"></div></div>
   <div id="centro">
-    <div id="tira"></div>
+    <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+      <div id="tira" style="flex:1;min-width:260px"></div>
+      <div id="animCaja">
+        <h2 style="margin-top:0">Animación</h2>
+        <canvas id="anim"></canvas>
+        <div class="fila">
+          <button id="play" class="on">⏸ Pausa</button>
+          <select id="vel"><option value="0.5">×0,5</option><option value="1" selected>×1</option><option value="2">×2</option></select>
+          <label><input type="checkbox" id="volt"> volteada</label>
+        </div>
+        <div class="nota" id="animInfo"></div>
+      </div>
+    </div>
     <canvas id="lienzo"></canvas>
     <div class="nota" id="pie"></div>
   </div>

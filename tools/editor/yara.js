@@ -262,6 +262,27 @@
     } catch (e) { estado("No se pudo guardar: " + e.message, true); }
   }
 
+  // ------------------------------------------------------------------ animación (vista previa)
+  // Tiempo por cuadro de cada movimiento (ms), el de las animaciones del archivo; ×0,5, ×1 o ×2.
+  const MS = { QUIETA: 100, CAMINA: 120, CORRE: 85, SJ: 100, GOLPE: 150, BAJO: 150, AGACHA: 150, RODAR: 100, TREPA: 160, HERIDA: 200 };
+  let reproduce = true, animK = 0, animT = 0;
+  function animTick(t) {
+    requestAnimationFrame(animTick);
+    if (!actual) return;
+    const lista = cuadros.filter((c) => c.grupo === grupo);
+    if (!lista.length) return;
+    const ms = (MS[grupo] || 150) / +$("vel").value;
+    if (reproduce && t - animT >= ms) { animT = t; animK = (animK + 1) % lista.length; }
+    if (animK >= lista.length) animK = 0;
+    const c = lista[animK], cv = $("anim");
+    const m = compone(capasDe(c));
+    pinta(cv, m.g, 4);
+    cv.style.transform = $("volt").checked ? "scaleX(-1)" : "";
+    $("animInfo").textContent = c.nombre + " (" + (animK + 1) + "/" + lista.length + ", " + Math.round(ms) + " ms por cuadro)";
+  }
+  $("play").onclick = () => { reproduce = !reproduce; $("play").textContent = reproduce ? "⏸ Pausa" : "▶ Reproducir"; $("play").className = reproduce ? "on" : ""; };
+  requestAnimationFrame(animTick);
+
   $("guardar").onclick = guardar; $("deshacer").onclick = deshacer;
   $("lanza").onchange = () => { redibuja(); };
   $("zoom").oninput = () => { zoom = +$("zoom").value; redibuja(); };
