@@ -383,7 +383,7 @@
     const b = bloque();
     if (b) {
       const dig = b.forma === "A" && b.pals && b.pals.length ? b.pals[0] : "0";
-      const nom = b.forma === "A" ? (b.t === "b" ? "f" : "s") + dig : "s1";
+      const nom = b.forma === "A" ? (b.t === "b" ? "f" : "s") + dig : (F.nombre.indexOf("objetos/") === 0 ? "s2" : "s1");
       if (P.pal[nom]) $("paleta").value = nom;
       $("porFila").checked = !!(b.forma === "A" && b.tienePals && b.pals && b.pals.length > 1);
       zoom = Math.max(6, Math.min(36, Math.floor(540 / Math.max(b.w, b.h))));

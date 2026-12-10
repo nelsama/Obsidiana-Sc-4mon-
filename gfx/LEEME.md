@@ -17,7 +17,20 @@ python tools/editor_sprites.py
 | `yara/frames.txt` | los frames de Yara que usa el juego (los corta `tools/yara_ani.py`) |
 | `enemigos/piezas.txt` | piezas de los soldados, arqueros y perros del mundo 1 |
 | `enemigos/frames.txt` | qué paleta usa cada frame de enemigo |
+| `objetos/ARQ.txt`... | cuadros de los sprites que dibuja un script, para retocarlos a mano (ver abajo) |
 | `archivo/` | lo que ya no se usa (versiones viejas, vistas de propuestas) |
 
-Los arqueros, carceleros, portadores, bestias y la mayoría del arte del mundo 2 no están
-aquí: los dibujan scripts de `tools/` (por ejemplo `arquero2.py`, `templo.py`).
+## Retocar a mano lo que dibuja un script
+
+El arquero (`ARQ`), el portador (`POR`), el carcelero (`CAR`), el murciélago (`MUR`), la
+piraña (`PIR`) y la culebra (`CUL`) del mundo 2 los dibuja un script. Para retocarlos:
+
+1. `python tools/exportar_objetos.py` crea `gfx/objetos/PREFIJO.txt` (un bloque por cuadro,
+   ANIMACION_k). No pisa los que ya existen (`--forzar` para volver a crearlos).
+2. Se editan en el editor (carpeta `objetos`) y se guardan.
+3. `make` los usa: cada cuadro del archivo sustituye los píxeles del script
+   (`tools/retoques.py`). Un cuadro que borres del archivo vuelve a salir del script.
+
+El color (la paleta de cada baldosa de 8x8) lo sigue decidiendo el script: en la vista del
+editor la paleta es aproximada. Si el script cambia, los cuadros exportados no se actualizan
+solos. Los demás gráficos del mundo 2 (`templo.py`...) siguen siendo sólo del script.

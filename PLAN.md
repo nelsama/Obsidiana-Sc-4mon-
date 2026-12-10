@@ -1262,6 +1262,13 @@ el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suel
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
 
+**Retoques a mano (2026-12-10).** `tools/exportar_objetos.py` vuelca los cuadros de ARQ, POR,
+CAR, MUR, PIR y CUL (los que dibujan scripts) a `gfx/objetos/*.txt`; el editor los abre y
+`tools/retoques.py` (llamado desde `w2ene.py`) los aplica al compilar. Comprobado: con los
+archivos exportados sin tocar, el DAT sale idéntico (mismos SHA-1); con un píxel cambiado en
+ARQ cambia W2.ENE y al devolverlo vuelve igual. Los colores por baldosa siguen siendo del
+script. Falta lo mismo para Yara (ya editable por piezas), la Serpiente y el Cazador.
+
 **Assets ordenados (2026-12-10).** `gfx/` en carpetas (ver `gfx/LEEME.md`): `paletas.txt`,
 `fondo/` (tiles, metatiles), `yara/` (animaciones, partes, frames), `enemigos/` (piezas,
 frames) y `archivo/` (lo que no usa nadie: animaciones_v1, pal_perro, propuestas).

@@ -28,6 +28,7 @@ import gfx  # noqa: E402
 import templo  # noqa: E402  (est_grid: el clavo de la estalactita)
 import serpiente2 as serpiente  # noqa: E402  (la Serpiente de piedra)
 import muerte  # noqa: E402  (tiles(): la rejilla que menos sprites gasta)
+import retoques  # noqa: E402  (cuadros retocados a mano: gfx/objetos)
 
 # paleta de sprite de cada material de la escolta (campo de FLAGS): s1 bronce,
 # s2 cuero, s4 carmesí, s7 hierro (templo.py las pone en W2.CHR)
@@ -128,7 +129,7 @@ def main(salida, spr, inc):
 
     inicio = []
     for pref, animaciones, pie in ESCOLTA:
-        for nombre, frames in animaciones().items():
+        for nombre, frames in retoques.aplica(pref, animaciones()).items():
             inicio.append(("%s_%s" % (pref, nombre), len(registros)))
             for f in frames:
                 spr_f = []
@@ -140,7 +141,7 @@ def main(salida, spr, inc):
                 registros.append(spr_f)
 
     for pref, animaciones, ox, pals, pesos in BESTIAS:
-        for nombre, frames in animaciones().items():
+        for nombre, frames in retoques.aplica(pref, animaciones()).items():
             inicio.append(("%s_%s" % (pref, nombre), len(registros)))
             pie = PIE_B.get("%s_%s" % (pref, nombre), PIE_B[pref])
             for g, m in frames:
