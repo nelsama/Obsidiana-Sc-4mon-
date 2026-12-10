@@ -137,7 +137,26 @@
       cx.strokeRect(c.x * zoom + 1, c.y * zoom + 1, p.w * zoom - 2, p.h * zoom - 2);
       cx.setLineDash([]);
     }
+    if ($("busto").checked) marcaBusto(cx, capas);
     pintaTira(); pintaCapas();
+  }
+  // La zona del busto (filas 1-5, columnas 10-15 de las piezas TORSO*): en rosa si en este cuadro
+  // se mueve (b1 = 1 px abajo, b-1 = 1 px arriba: la fila del borde se repite para tapar el
+  // hueco, así que un píxel de ahí sale dos veces); en gris si está quieta (b0).
+  function marcaBusto(cx, capas) {
+    capas.forEach((c) => {
+      const p = partes[c.nombre];
+      if (!p || (!c.busto && c.nombre.indexOf("TORSO") !== 0)) return;
+      const x0 = (c.x + 10) * zoom, y0 = (c.y + 1) * zoom, w = (p.w - 10) * zoom, h = 5 * zoom;
+      cx.save();
+      cx.setLineDash([4, 3]); cx.lineWidth = 2;
+      cx.strokeStyle = c.busto ? "#ff2d95" : "rgba(60,60,60,.55)";
+      if (c.busto) { cx.fillStyle = "rgba(255,45,149,.13)"; cx.fillRect(x0, y0, w, h); }
+      cx.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2);
+      cx.fillStyle = c.busto ? "#c2005f" : "#444"; cx.font = "bold 12px sans-serif"; cx.textBaseline = "bottom";
+      cx.fillText(c.busto ? "busto " + (c.busto > 0 ? "↓" : "↑") + Math.abs(c.busto) : "busto quieto", x0 + 3, y0 - 1 < 12 ? y0 + h + 14 : y0 - 1);
+      cx.restore();
+    });
   }
   function pintaTira() {
     const t = $("tira"); t.innerHTML = "";
@@ -168,7 +187,7 @@
       const p = partes[c.nombre];
       const d = document.createElement("div");
       d.className = "capa" + (capaSel === i ? " sel" : "");
-      d.innerHTML = "<span>" + c.nombre + (c.busto ? " b" + c.busto : "") + (c.inv ? " ↔" : "") + "</span><small>" + (p ? usos(c.nombre) + " cuadros" : "¿falta?") + "</small>";
+      d.innerHTML = "<span>" + c.nombre + (c.busto ? " <b style=\"color:#ff2d95\">busto " + (c.busto > 0 ? "↓" : "↑") + Math.abs(c.busto) + "</b>" : "") + (c.inv ? " ↔" : "") + "</span><small>" + (p ? usos(c.nombre) + " cuadros" : "¿falta?") + "</small>";
       d.title = p ? p.archivo : "";
       d.onclick = () => { capaSel = i; redibuja(); };
       cont.appendChild(d);
@@ -214,7 +233,14 @@
     if (c.mapa) { estado("Esta capa usa un mapa de colores (m=): no se puede pintar desde aquí.", true); return null; }
     const px = x - c.x; let py = y - c.y;
     if (px < 0 || py < 0 || px >= p.w || py >= p.h) { estado("Ese punto cae fuera de la pieza " + c.nombre + ".", true); return null; }
-    if (c.busto && py >= 1 && py <= 5 && px >= 10) py = Math.min(5, Math.max(1, py - c.busto));
+    if (c.busto && py >= 1 && py <= 5 && px >= 10) {
+      const ny = Math.min(5, Math.max(1, py - c.busto));
+      estado("Zona del busto (" + (c.busto > 0 ? "baja " : "sube ") + Math.abs(c.busto) + " px en este cuadro): el píxel va a la fila " + ny + " de " + c.nombre +
+             (ny === 1 || ny === 5 ? " y esa fila se repite en la de al lado." : "."));
+      py = ny;
+    } else if (!c.busto && c.nombre.indexOf("TORSO") === 0 && py >= 1 && py <= 5 && px >= 10) {
+      estado("Zona del busto: en este cuadro está quieta, pero en otros se mueve (cambia todos los cuadros que usan " + c.nombre + ").");
+    }
     return { p: p, px: px, py: py, inv: c.inv };
   }
   function pon(x, y, v) {
@@ -235,10 +261,14 @@
     const p = posRaton(e);
     pon(p.x, p.y, e.button === 2 ? 0 : color);
     trazo.v = e.button === 2 ? 0 : color;
+    trazo.cx = e.clientX; trazo.cy = e.clientY; trazo.arrastra = false;
     redibuja();
   });
   $("lienzo").addEventListener("pointermove", (e) => {
     if (!trazo) return;
+    // un temblor del ratón al hacer clic no debe pintar el píxel de al lado
+    if (!trazo.arrastra && Math.hypot(e.clientX - trazo.cx, e.clientY - trazo.cy) < 6) return;
+    trazo.arrastra = true;
     const p = posRaton(e);
     pon(p.x, p.y, trazo.v); redibuja();
   });
@@ -285,6 +315,7 @@
 
   $("guardar").onclick = guardar; $("deshacer").onclick = deshacer;
   $("lanza").onchange = () => { redibuja(); };
+  $("busto").onchange = () => { redibuja(); };
   $("zoom").oninput = () => { zoom = +$("zoom").value; redibuja(); };
   document.addEventListener("keydown", (e) => {
     if (e.target.tagName === "INPUT" && e.target.type === "text") return;

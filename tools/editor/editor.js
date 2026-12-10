@@ -349,7 +349,7 @@
     antes();
     if (herr === "relleno") { relleno(b, p.x, p.y, v); tocaPx(b); redibuja(); trazo = null; return; }
     if (herr === "lapiz") {
-      trazo = { tipo: "lapiz", ult: p, v };
+      trazo = { tipo: "lapiz", ult: p, v, cx: e.clientX, cy: e.clientY, arrastra: false };
       pon(b, p.x, p.y, v); tocaPx(b); redibuja(); return;
     }
     // línea / rectángulos: se ven mientras se arrastra
@@ -369,6 +369,10 @@
     $("estado").style.color = "";
     if (trazo) {
       if (trazo.tipo === "lapiz") {
+        // un temblor del ratón al hacer clic no debe pintar el píxel de al lado: hasta que
+        // no se mueve de verdad (6 px de pantalla) es un clic, no un arrastre
+        if (!trazo.arrastra && Math.hypot(e.clientX - trazo.cx, e.clientY - trazo.cy) < 6) return;
+        trazo.arrastra = true;
         linea(trazo.ult.x, trazo.ult.y, p.x, p.y, (x, y) => pon(b, x, y, trazo.v));
         trazo.ult = p; tocaPx(b);
       } else if (trazo.tipo === "sel") {
