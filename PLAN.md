@@ -1262,6 +1262,15 @@ el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suel
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
 
+**Enemigos que entran por los lados (2026-12-10).** Soldados y perros «aparecían» a la
+vista, sobre todo tras perder una vida: la cámara salta al altar y `aparece` despertaba
+de golpe a todos los de la ventana (-32..352). Ahora, salvo en el primer fotograma de un
+nivel (`a_ini`, con el fundido), sólo despierta a los que están en las franjas fuera de la
+pantalla (x - cam < -16 o >= 320). Los que quedan sobre la pantalla al reaparecer esperan
+a que la cámara los deje fuera y entonces salen por el lado. Medido en 1-1 yendo a la
+derecha: todos nacen a x >= 329. No probado: la muerte (el fantasma no muere). Lo de salir
+de detrás de arbustos queda como idea (haría falta un tile en primer plano).
+
 **Agua del mundo 2 sin «panales» (2026-12-10).** El usuario vio en la placa el agua de
 los niveles (la de las losas y sillares hundidos, y la de la franja de abajo) como
 celdas de abeja: las olas eran arcos con sombras en diagonal (`templo.cresta`) y,

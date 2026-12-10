@@ -99,6 +99,7 @@ sl_fin: .res 1              ; primer sprite que no es de los enemigos
 chispas: .res 1             ; act_dibuja: chispas que quedan para el final
 de_y:   .res 1
 l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 muerto
+a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los que están a la vista
 .code
 
 ; ---------------------------------------------------------------------------
@@ -118,6 +119,8 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
 @sl:sty sl_fin
     jsr w2_init
     lda k0
+    sta a_ini               ; nivel nuevo: los de la pantalla salen con el fundido;
+                            ; tras perder una vida, sólo por los lados
     tay                     ; nivel nuevo o fin de partida: el jefe, entero
     beq @k
     lda #0
@@ -149,6 +152,8 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     rts                     ; variante de prueba: nivel vacío
 .endif
     jsr aparece
+    lda #0
+    sta a_ini               ; (sólo el primer fotograma del nivel)
     lda mundo
     cmp #2
     bne @sin_tr
@@ -220,7 +225,8 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
 .endproc
 
 ; Despierta a los enemigos de la lista que entran cerca de la pantalla:
-; X de la columna entre cam_x - 32 y cam_x + 352.
+; X de la columna entre cam_x - 32 y cam_x + 352, pero sólo en las franjas que no se
+; ven (x - cam_x < -16 o >= 320): entran por los lados, no salen de la nada.
 .proc aparece
     lda ACT_LISTA
     beq @fin
@@ -264,6 +270,20 @@ l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 mu
     cmp #<(384)
     bcs @sig
 @dentro:
+    sta k1                  ; (A = byte alto de la posición en la ventana)
+    lda a_ini
+    bne @nace               ; recién empezado el nivel: todos los de la ventana
+    lda k1                  ; si no, sólo en las franjas fuera de la pantalla:
+    bne @der                ; a la izquierda (< 16: ya no se ve) o a la derecha
+    lda k0                  ; (>= 352 - 32 + 32 = 320 de pantalla)
+    cmp #16
+    bcs @sig                ; sobre la pantalla: no aparece (ya entrará o no)
+    bcc @nace
+@der:
+    lda k0
+    cmp #96                 ; 256 + 96 = 352 (pantalla 320)
+    bcc @sig
+@nace:
     jsr nuevo               ; X = índice, Y = posición en la lista
 @sig:
     iny
