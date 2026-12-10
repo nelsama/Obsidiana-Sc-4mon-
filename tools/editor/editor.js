@@ -22,7 +22,7 @@
   const HERR = [
     ["lapiz", "✎ Lápiz", "P"], ["relleno", "▨ Relleno", "F"], ["cuentagotas", "⌖ Cuentagotas", "I"],
     ["linea", "／ Línea", "L"], ["rect", "▭ Rectángulo", "R"], ["rectl", "■ Rect. lleno", "T"],
-    ["seleccion", "⬚ Seleccionar", "S"], ["pegar", "⎘ Sellar", "V"],
+    ["seleccion", "⬚ Seleccionar", "S"], ["pegar", "⎘ Sellar", "V"], ["material", "◧ Material", "M"],
   ];
 
   // ------------------------------------------------------------------ utilidades
@@ -52,18 +52,46 @@
     if (b.tilesDe !== b.com) {
       b.tilesDe = b.com;
       const q = /#=\s*(.*)$/.exec(b.com || "");
-      b.tiles = q ? q[1].split(/\s+/).filter(Boolean).map((t) => { const p = t.split(","); return { x: +p[0], y: +p[1], m: p[2] }; }) : [];
+      b.tiles = q ? q[1].split(/\s+/).filter(Boolean).map((t) => { const f = t.endsWith("!"), p = t.replace("!", "").split(","); return { x: +p[0], y: +p[1], m: p[2], f: f }; }) : [];
     }
     return b.tiles;
   }
   const hayJuego = (b) => b.forma === "B" && F && Object.keys(matsDe()).length > 0 && tilesDe(b).length > 0;
   const usaJuego = (b) => $("paleta").value === "juego" && hayJuego(b);
+  // Herramienta «Material»: la baldosa de 8x8 que se pulsa pasa a pintarse con ese material (paleta).
+  const MATERIALES = [["b", "bronce"], ["l", "cuero"], ["i", "hierro"], ["r", "paño"]];
+  let mat = "l";
+  function montaMateriales() {
+    const c = $("matsel"); c.innerHTML = "";
+    const mats = matsDe(), b = bloque();
+    c.style.display = b && hayJuego(b) ? "" : "none";
+    MATERIALES.forEach(([k, nom]) => {
+      const bt = document.createElement("button");
+      bt.className = k === mat ? "on" : "";
+      const col = mats[k] ? css(mats[k][1]) : "#888";
+      bt.innerHTML = '<span style="display:inline-block;width:10px;height:10px;background:' + col + ';margin-right:4px;border:1px solid #000"></span>' + nom;
+      bt.title = "Material " + k;
+      bt.onclick = () => { mat = k; herr = "material"; montaHerramientas(); montaMateriales(); redibuja(); };
+      c.appendChild(bt);
+    });
+  }
+  function ponMaterial(b, x, y) {
+    if (!hayJuego(b)) { estado("Este archivo no tiene materiales (sólo gfx/objetos).", true); return; }
+    const ts = tilesDe(b).map((t) => ({ x: t.x, y: t.y, m: t.m, f: t.f }));
+    let t = ts.find((q) => x >= q.x && x < q.x + 8 && y >= q.y && y < q.y + 8);
+    if (!t) { t = { x: x & ~7, y: y & ~7, m: mat, f: true }; ts.push(t); }
+    if (t.m === mat && t.f) return;
+    antes();
+    t.m = mat; t.f = true;
+    b.com = "  #= " + ts.map((q) => q.x + "," + q.y + "," + q.m + (q.f ? "!" : "")).join(" ");
+    tocaCab(b); redibuja();
+  }
   function colorJuego(b, x, y, v) {
     const mats = matsDe();
     let mat = null;
     for (const t of tilesDe(b)) if (x >= t.x && x < t.x + 8 && y >= t.y && y < t.y + 8) { mat = t.m; break; }
     if (!mat) mat = mats.l ? "l" : Object.keys(mats)[0];
-    return css((mats[mat] || [0, 0, 0])[v - 1]);
+    return css((mats[mat] || mats.b || [0, 0, 0])[v - 1]);
   }
   function colorPx(nombre, v, fondo) {
     if (v === 0) return fondo;
@@ -235,6 +263,16 @@
       cx.strokeStyle = "#ffffff"; cx.lineWidth = 1;
       cx.strokeRect(hover.x * zoom + .5, hover.y * zoom + .5, zoom - 1, zoom - 1);
     }
+    if (herr === "material" && hayJuego(b)) {
+      cx.save(); cx.font = "bold " + Math.max(10, zoom * 0.9) + "px sans-serif"; cx.textBaseline = "top";
+      tilesDe(b).forEach((t) => {
+        cx.strokeStyle = t.f ? "#ffcf5a" : "#ffffff"; cx.lineWidth = t.f ? 2 : 1;
+        cx.strokeRect(t.x * zoom + 1, t.y * zoom + 1, 8 * zoom - 2, 8 * zoom - 2);
+        cx.fillStyle = "#fff"; cx.strokeStyle = "#000"; cx.lineWidth = 3;
+        cx.strokeText(t.m, t.x * zoom + 4, t.y * zoom + 3); cx.fillText(t.m, t.x * zoom + 4, t.y * zoom + 3);
+      });
+      cx.restore();
+    }
     pintaBloque($("v1").getContext("2d"), b, 1, false);
     pintaBloque($("v3").getContext("2d"), b, 3, false);
     pintaBloque($("v3f").getContext("2d"), b, 3, true);
@@ -284,6 +322,7 @@
     lienzo.setPointerCapture(e.pointerId);
     const p = posRaton(e);
     const v = e.button === 2 ? 0 : color;
+    if (herr === "material") { ponMaterial(b, p.x, p.y); trazo = null; return; }
     if (herr === "cuentagotas") { color = b.px[p.y][p.x]; dibujaMuestras(); return; }
     if (herr === "seleccion") {
       trazo = { ini: p, vista: null, tipo: "sel" };
@@ -421,7 +460,7 @@
     if (b) {
       const dig = b.forma === "A" && b.pals && b.pals.length ? b.pals[0] : "0";
       const nom = b.forma === "A" ? (b.t === "b" ? "f" : "s") + dig : (F.nombre.indexOf("objetos/") === 0 ? "s2" : "s1");
-      opcionJuego();
+      opcionJuego(); montaMateriales();
       if (hayJuego(b)) $("paleta").value = "juego";
       else if (P.pal[nom]) $("paleta").value = nom;
       $("porFila").checked = !!(b.forma === "A" && b.tienePals && b.pals && b.pals.length > 1);
@@ -542,6 +581,7 @@
       bt.onclick = () => { herr = id; montaHerramientas(); redibuja(); };
       cont.appendChild(bt);
     });
+    montaMateriales();
     const t = $("transf");
     if (!t.children.length) TRANSF.forEach(([txt, op]) => {
       const bt = document.createElement("button"); bt.textContent = txt; bt.onclick = () => transformar(op); t.appendChild(bt);

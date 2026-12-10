@@ -41,6 +41,24 @@ def lee(pref):
     return out
 
 
+def lee_materiales(pref):
+    """{nombre: [(x, y, material)]}: las baldosas cuyo material cambió el editor (marcadas con
+    «!» al final en la línea `#=` del bloque). Las demás las sigue decidiendo el generador."""
+    r = ruta(pref)
+    out = {}
+    if not os.path.isfile(r):
+        return out
+    for l in open(r, encoding="utf-8"):
+        m = _CAB.match(l.rstrip("\r\n"))
+        if not m or not m[4] or "#=" not in m[4]:
+            continue
+        for t in m[4].split("#=", 1)[1].split():
+            if t.endswith("!"):
+                x, y, k = t[:-1].split(",")
+                out.setdefault(m[1], []).append((int(x), int(y), k))
+    return out
+
+
 def _filas(f):
     """Las filas de píxeles de un cuadro: Cuadro de cadenas, o (g, m) de las bestias."""
     return f[0] if isinstance(f, tuple) else f
@@ -49,6 +67,7 @@ def _filas(f):
 def aplica(pref, animaciones):
     """Sustituye en animaciones ({ANIM: [cuadro]}) los cuadros retocados. Devuelve el mismo dict."""
     ret = lee(pref)
+    mats = lee_materiales(pref)
     if not ret:
         return animaciones
     for anim, frames in animaciones.items():
@@ -62,4 +81,11 @@ def aplica(pref, animaciones):
                 ancho = len(filas[y])
                 assert len(fila) <= ancho, "%s %s_%d: más ancho que el lienzo (%d)" % (pref, anim, k, ancho)
                 filas[y] = fila + "." * (ancho - len(fila))
+            # material elegido a mano para una baldosa: todos sus píxeles de color lo toman
+            mm = f[1] if isinstance(f, tuple) else getattr(f, "m", None)
+            for x0, y0, mat in mats.get("%s_%d" % (anim, k), []):
+                for y in range(y0, min(y0 + 8, len(filas))):
+                    for x in range(x0, min(x0 + 8, len(filas[y]))):
+                        if filas[y][x] in "23":
+                            mm[y][x] = mat
     return animaciones
