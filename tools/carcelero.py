@@ -112,7 +112,7 @@ POSES = {
 }
 
 
-def piernas(L, paso=None, pose_p=None, muslo_r=(2.9, 2.3), tela="r"):
+def piernas(L, paso=None, pose_p=None, muslo_r=(2.9, 2.3), tela="r", greba="i", esp=ESPINILLA):
     """Pinta las piernas en L y devuelve la y de la cadera."""
     # --- piernas propias por esqueleto (los ángulos del ciclo de marcha de
     # Yara, tools/piernas.py), más largas y gruesas que las del soldado
@@ -124,7 +124,7 @@ def piernas(L, paso=None, pose_p=None, muslo_r=(2.9, 2.3), tela="r"):
         m, r, pi = angs
         cad = (cx, 0.0)
         rod = punto(cad, m, MUSLO)
-        tob = punto(rod, m - r, ESPINILLA)
+        tob = punto(rod, m - r, esp)
         pun = punto(tob, 90 - pi, PIE_L)
         return cad, rod, tob, pun
     pc, pl = pts(cerca, 8.6), pts(lejos, 7.0)
@@ -150,7 +150,7 @@ def piernas(L, paso=None, pose_p=None, muslo_r=(2.9, 2.3), tela="r"):
     for y in range(32, H):                       # la última fila de sprites: grebas de hierro
         for x in range(W):
             if L.g[y][x] != ".":
-                L.m[y][x] = "i"
+                L.m[y][x] = greba
     return cy
 
 

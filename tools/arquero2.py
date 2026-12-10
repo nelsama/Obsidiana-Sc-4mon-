@@ -28,7 +28,9 @@ import gfx  # noqa: E402
 
 W, H = C.W, C.H
 cap, punto = C.cap, C.punto
-RODILLA = ((72, 100, 0), (-4, 86, 70))           # cercana: pie delante; lejana: rodilla en el suelo
+RODILLA = ((72, 100, 0), (14, 104, 150))         # cercana: pie delante; lejana: rodilla en el suelo
+# (espinillas más cortas y la lejana con la rodilla adelantada: así el pie, que antes se salía
+# por la izquierda de los 16 px, cabe; las botas, de cuero y no de hierro)
 
 
 def ik(a, obj, l1, l2, codo_abajo=True):
@@ -46,7 +48,7 @@ def ik(a, obj, l1, l2, codo_abajo=True):
 
 def frame(tiro=90, tension=0.0, arco_bajo=False, vibra=0, flecha=True, lean=4, cab=0, respira=0):
     L = C.Lienzo()
-    cy = C.piernas(L, pose_p=RODILLA, tela="r")
+    cy = C.piernas(L, pose_p=RODILLA, tela="r", greba="l", esp=6.2)
     rl = math.radians(lean)
     pelv = (7.0, cy)
     hombro = (pelv[0] + 7.6 * math.sin(rl), pelv[1] - 7.6 * math.cos(rl) + respira)
@@ -153,6 +155,20 @@ def frame(tiro=90, tension=0.0, arco_bajo=False, vibra=0, flecha=True, lean=4, c
     L.parte(lambda x, y: cap(x, y, codo_c, mano_c, 1.4, 1.3), "2", luz=False)   # brazal de hierro
     L.mat = "l"
     L.parte(lambda x, y: math.hypot(x - mano_c[0], y - mano_c[1]) < 1.4, "1", luz=False)
+    # retoques del pie delantero (a mano, sobre la rejilla de 16x40): un píxel suelto a su
+    # izquierda, fuera; el pie baja 2 filas (a ras del suelo de la pierna arrodillada) y la
+    # bota es rectangular, de 4 columnas por 5 filas, con la caña acortada
+    L.g[35][11] = "."
+    for y in (37, 38):
+        for x in range(12, 16):
+            if L.g[36][x] == "1":
+                L.g[y][x] = "1"
+                L.m[y][x] = "l"
+    for y in (36, 37, 38):
+        L.g[y][12], L.m[y][12] = "1", "l"
+    for y in (32, 33):
+        for x in range(12, 16):
+            L.g[y][x], L.m[y][x] = L.g[31][x], L.m[31][x]
     f = C.Cuadro("".join(r) for r in L.g)
     f.m = L.m
     return f
