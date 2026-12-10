@@ -1262,6 +1262,14 @@ el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suel
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
 
+**Agua del mapa del mundo 2 (2026-12-09, a ver en la placa).** El usuario la vio
+«como panales de abeja» al moverse: eran tres tiles distintos (AGUA0, AGUA1, BRILLO,
+en damero) que se enrollaban cada uno sobre sí mismo al desplazarse, y en los bordes
+de los tiles quedaban costuras. Ahora es un solo tile (AGUA0, periódico cada 8 px) y
+el movimiento es continuo (`tools/menu2.py`; 77 tiles, `OBSIDIAN.DAT` 153.731 B). Si
+el agua de los niveles del mundo 2 (`W2Ln.AN1`) también se ve así, tiene el mismo
+problema y habría que rehacerla igual.
+
 **Mapa del mundo 2 e interludio 2 → 3 (2026-12-09, a revisar en la placa).**
 - Mapa: `tools/menu2.py` (a partir de `propuesta_mapa2.py`, pero con tiles: 79)
   escribe `MENU2.CHR`, `MAPA2.PAN`, `MAPA2.AN1` (el agua se desliza) y

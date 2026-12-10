@@ -46,10 +46,11 @@ def hsh(a, b, s=0):
     return ((a * 73856093) ^ (b * 19349663) ^ (s * 83492791)) & 0xFFFF
 
 
-# --- agua (primero: son los tiles animados; seguidos y sin cruzar página)
-tile("AGUA0", ["11111111", "11222111", "12111211", "11111111", "11111222", "11112111", "11111111", "22111111"])
-tile("AGUA1", ["11111111", "21111122", "12211211", "11111111", "11122111", "11211211", "11111111", "11111111"])
-tile("BRILLO", ["11111111", "11111111", "11122111", "11111111", "11111111", "11111221", "11111111", "11111111"])
+# --- agua: un solo tile que se desliza (primero: es el tile animado). Con varios
+# tiles distintos (como en el río del mundo 1) al desplazarse en horizontal cada
+# uno se enrolla sobre sí mismo y en los bordes se ven costuras, como panales.
+# Con uno solo, que además se repite cada 8 píxeles, el movimiento es continuo.
+tile("AGUA0", ["11111111", "11222111", "12111211", "11111111", "11111111", "11112221", "11121112", "11111111"])
 # calzada y tablones sobre el agua
 tile("CAMINO", ["22222221", "22222221", "22222221", "22222221", "22222221", "22222221", "22222221", "11111111"])
 tile("PUENTE", ["32222223", "21111112", "32222223", "21111112", "32222223", "21111112", "32222223", "21111112"])
@@ -203,7 +204,7 @@ def mapa():
     for f in range(3, 26):                               # el agua
         for c in range(40):
             if (f, c) not in isla:
-                pon(p, f, c, "AGUA%d" % ((f + c) % 2) if (f * 3 + c) % 11 else "BRILLO", P_AGUA)
+                pon(p, f, c, "AGUA0", P_AGUA)
     for (f, c) in isla:
         h = hsh(c, f)
         m = h % 5 == 1
@@ -250,15 +251,10 @@ def mapa():
 
 
 def agua():
-    nombres = ("AGUA0", "AGUA1", "BRILLO")
-    filas = sum((T[n] for n in nombres), [])
+    """Las 8 fases del tile de agua: se desliza 1 píxel por fase hacia la derecha."""
     fases = []
     for ph in range(8):
-        f = []
-        for t in range(3):
-            r = filas[t * 8:t * 8 + 8]
-            f += [(x[8 - ph:] + x[:8 - ph]) if ph else x for x in r]    # hacia la derecha
-        fases.append(f)
+        fases.append([(x[8 - ph:] + x[:8 - ph]) if ph else x for x in T["AGUA0"]])
     return fases
 
 
@@ -323,7 +319,7 @@ def escribe(inc):
     assert len(T) <= 128, len(T)
     idx = indices()
     os.makedirs("output/sd", exist_ok=True)
-    assert [idx[n] for n in ("AGUA0", "AGUA1", "BRILLO")] == [128, 129, 130]
+    assert idx["AGUA0"] == 128
     open("output/sd/MENU2.CHR", "wb").write(chr_(idx))
     open("output/sd/MAPA2.PAN", "wb").write(pan(BASE, idx))
     open("output/sd/MAPA2.AN1", "wb").write(tiles_anim.binario(128, agua(), 6))
