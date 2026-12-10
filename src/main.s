@@ -130,6 +130,8 @@ con_ram:
     sta p_visto
 @mapa:
     jsr mapa                ; niv_num = el elegido
+    lda niv_num
+    beq @sigue_w2           ; 0: al mapa del mundo 2
     jsr jugar
     bcc @titulo             ; fin de partida
     lda niv_num             ; superado: abre el siguiente
@@ -165,6 +167,14 @@ con_ram:
     sta p_visto             ; (su camino, ya dibujado)
 @mapa2:
     jsr mapa                ; niv_num = el 2-n elegido
+    lda niv_num
+    bne @j2
+    lda #1                  ; 0: de vuelta al mapa del mundo 1 (todo su camino a la vista)
+    sta mundo
+    lda #N_NIV_W1
+    sta p_visto
+    jmp @mapa
+@j2:
     jsr jugar
     bcs @gano2
     jmp @titulo             ; (fin de partida: al título)

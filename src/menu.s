@@ -122,7 +122,8 @@ m_ct:   .res 1
 .endproc
 
 ; Mapa del mundo 1: Yara elige entre los niveles abiertos (los superados y el
-; siguiente). Devuelve el elegido en niv_num.
+; siguiente). Devuelve el elegido en niv_num; 0 = quiere el mapa del otro mundo
+; (izquierda desde el primer nivel del 2, derecha desde el último del 1).
 .proc mapa
     ldx #0                  ; el mapa del mundo en curso (el 2 con sus tiles,
     stx m_w2                ; su pantalla y sus nodos: MENU2.CHR, MAPA2.PAN)
@@ -222,7 +223,14 @@ m_ct:   .res 1
     cmp m_prog
     bcs @fire
     cmp #N_NIV_W1 - 1
-    bcs @fire
+    bcc @inc
+    lda m_prog              ; pasado el último nivel del 1: al mapa del 2, si ya
+    cmp #N_NIV_W1 + 1       ; se llegó a él (el 2-1 superado)
+    bcc @fire
+    bit m_w2
+    bmi @fire
+    bpl @cambia
+@inc:
     inc m_sel
     bne @mueve
 @izq:
@@ -230,7 +238,17 @@ m_ct:   .res 1
     and #J_LEFT|J_DOWN
     beq @fire
     lda m_sel
-    beq @fire
+    bne @dec
+    bit m_w2                ; antes del primero del 2: de vuelta al mapa del 1
+    bpl @fire
+@cambia:
+    lda #FX_SALTO
+    jsr snd_play
+    jsr vid_negro
+    lda #0                  ; niv_num = 0: cambio de mapa (main)
+    sta niv_num
+    rts
+@dec:
     dec m_sel
 @mueve:
     jsr elige
