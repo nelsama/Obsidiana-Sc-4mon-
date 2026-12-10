@@ -1250,6 +1250,18 @@ bot que vence al jefe: la frase sale centrada con la fanfarria.
 - 1-4: de 7 a 14 enemigos (perro col 15, soldado 56 al final de la isla,
   arqueros 95/119/157, soldado 106, perro 150).
 
+**`LS_COUNT` en la tabla de scroll por línea (2026-12-09, núcleo 3.8; a probar en la placa).**
+`franja` y la puesta a cero de `vid_init` escriben cada franja con una escritura
+(`LS_COUNT` = N líneas por `LS_HI`, `$D828`) y lo dejan en 1 para el agua, que va
+línea a línea. Medido en el emulador en el 2-1 (corriendo a la derecha): volcado
+máximo en el VBLANK 1.102 -> 607 µs (de 1.430), frame máximo 7.596 -> 7.094 µs, código
+32 B más corto (19.439 -> 19.407); el mundo 1 no cambia (483 µs, sin tabla). La
+imagen del 2-1 (cielo, nubes, montaña, suelo, agua) es la misma. Riesgo en la placa:
+tras la última franja se reescribe `LS_LINE` (agua) enseguida; el manual dice que
+el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suelo
+no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
+los registros directamente.
+
 **Mapa del mundo 2 e interludio 2 → 3 (2026-12-09, a revisar en la placa).**
 - Mapa: `tools/menu2.py` (a partir de `propuesta_mapa2.py`, pero con tiles: 79)
   escribe `MENU2.CHR`, `MAPA2.PAN`, `MAPA2.AN1` (el agua se desliza) y

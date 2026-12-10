@@ -46,6 +46,7 @@ LS_CTRL     = $D819          ; tabla de scroll por línea (bit 0: la X)
 LS_LINE     = $D81A          ; línea de la próxima escritura
 LS_LO       = $D81B
 LS_HI       = $D81C          ; bits 10:8; escribe y avanza
+LS_COUNT    = $D828          ; líneas que escribe cada LS_HI (1 tras el reset; 0 = 256); dejarlo en 1
 ST_READY    = $10
 ST_OVERFLOW = $40
 AREA_ATTR   = $40

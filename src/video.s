@@ -500,11 +500,12 @@ x5: .repeat NSPR, i
     sta vc_x
     lda #0
     sta LS_LINE
-    ldx #240
-@l: sta LS_LO
+    ldx #240                ; las 240 líneas a 0 con una escritura (LS_COUNT)
+    stx LS_COUNT
+    sta LS_LO
     sta LS_HI
-    dex
-    bne @l
+    ldx #1
+    stx LS_COUNT
     sta v_t
     sta v_nub
     sta v_nub+1
@@ -660,13 +661,14 @@ x5: .repeat NSPR, i
 
 ; A x 8 líneas con X = bajo, Y = alto.
 .proc franja
-    sta v_n
-@l: .repeat 8
+    asl                     ; (8 líneas por unidad) LS_COUNT = A x 8: toda la
+    asl                     ; franja con una escritura, y otra vez a 1 para las
+    asl                     ; que van línea a línea (el agua)
+    sta LS_COUNT
     stx LS_LO
     sty LS_HI
-    .endrepeat
-    dec v_n
-    bne @l
+    lda #1
+    sta LS_COUNT
     rts
 .endproc
 
