@@ -169,11 +169,13 @@ ACT_LISTA = $6D00           ; enemigos del nivel: n y n x (tipo, columna, fila);
 YANI     = $6D80            ; las tablas de YARA.ANI (frames 11 B, pelo y 9.º bit:
 YANI_MAX = $03E0            ; 13 B por frame); sus patrones, en la PSRAM
 MANI     = $7160            ; las tablas de MUERTE.ANI (M_TAB, registros,
-MANI_MAX = $0300            ; secuencias); sus patrones, en la PSRAM
+MANI_MAX = $0308            ; secuencias); sus patrones, en la PSRAM
 ; (2026-12-09: la música del jefe 2 pide sitio: las tablas de YARA.ANI usan 988 B
 ; de 1280 y las de MUERTE.ANI 764 de 864; YANI_MAX y MANI_MAX bajan a lo justo y MUS sube: MUS_MAX +$180)
-MUS      = $7460            ; MUSICA.SND, las canciones
-MUS_MAX  = $07E0
+; (2026-12-10: la muerte retocada a mano pide una baldosa más: MANI_MAX +8 (de 768 a 776) y MUS sube 8;
+; MUS_MAX baja de 2016 a 2008 B, la música ocupa 1986)
+MUS      = $7468            ; MUSICA.SND, las canciones
+MUS_MAX  = $07D8
 ANI_FIN  = $7C40            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02

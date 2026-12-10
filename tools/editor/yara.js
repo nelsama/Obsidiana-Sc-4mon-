@@ -297,7 +297,7 @@
     return { p: p, px: px, py: py, inv: c.inv };
   }
   // ----- baldosas de la muerte (como tools/muerte.py: la cuadrícula de 8x8 que menos casillas ocupa)
-  const MANI_MAX = 768, MAX_SPR = 13;
+  const MANI_MAX = 776, MAX_SPR = 13;
   const esMuerte = (n) => /^M[AC]\d+(_L)?$/.test(n);
   function cuentaBaldosas(blk) {
     let x0 = 1e9, y0 = 1e9, hay = false;
