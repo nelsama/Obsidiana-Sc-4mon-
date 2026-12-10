@@ -14,9 +14,13 @@ python tools/editor_sprites.py
 | `fondo/metatiles.txt` | los metatiles de 16x16 (4 tiles) con sus propiedades |
 | `yara/animaciones.txt` | piezas (`parte`) y animaciones de Yara |
 | `yara/partes.txt` | piezas extra de Yara (rodando, ...) |
+| `yara/piernas.txt` | piernas con botas y trenzas de Yara al caminar, correr, saltar y golpear (las usa también `enemigos/piezas.txt`) |
+| `yara/trepar.txt`, `yara/agachar.txt` | Yara trepando y agachándose |
 | `yara/frames.txt` | los frames de Yara que usa el juego (los corta `tools/yara_ani.py`) |
 | `enemigos/piezas.txt` | piezas de los soldados, arqueros y perros del mundo 1 |
 | `enemigos/frames.txt` | qué paleta usa cada frame de enemigo |
+| `enemigos/soldado.txt`, `soldado_frames.txt` | soldado y arquero del mundo 1 |
+| `enemigos/perro.txt`, `perro_frames.txt` | el perro del yelmo |
 | `objetos/ARQ.txt`... | cuadros de los sprites que dibuja un script, para retocarlos a mano (ver abajo) |
 
 ## Retocar a mano lo que dibuja un script

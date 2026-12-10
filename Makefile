@@ -63,38 +63,16 @@ all: $(BIN)
 	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3
 	@ls -l $(BIN)
 
-# Yara: piernas por esqueleto -> frames compuestos -> caché de patrones.
-$(G)/piernas.txt: tools/piernas.py
-	@mkdir -p $(G)
-	python tools/piernas.py $@
-
-# Trepar: de espaldas, brazos y piernas con esqueleto (tools/trepar.py).
-$(G)/trepar.txt: tools/trepar.py tools/piernas.py
-	@mkdir -p $(G)
-	python tools/trepar.py $@
-
-# Agacharse y la estocada baja (tools/agachar.py).
-$(G)/agachar.txt: tools/agachar.py tools/piernas.py
-	@mkdir -p $(G)
-	python tools/agachar.py $@
-
-YARA_SRC = gfx/yara/animaciones.txt+$(G)/piernas.txt+gfx/yara/partes.txt+$(G)/trepar.txt+$(G)/agachar.txt
-$(G)/yara.txt $(G)/yara_lanza.inc: gfx/yara/animaciones.txt gfx/yara/partes.txt gfx/yara/frames.txt $(G)/piernas.txt $(G)/trepar.txt $(G)/agachar.txt tools/yara_ani.py tools/animar.py
+# Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes
+# las generaban tools/piernas.py, trepar.py, agachar.py, soldado.py y perro.py; ya no hacen falta
+# para compilar (siguen en tools/ por si se quiere ver cómo se dibujaron).
+YARA_SRC = gfx/yara/animaciones.txt+gfx/yara/piernas.txt+gfx/yara/partes.txt+gfx/yara/trepar.txt+gfx/yara/agachar.txt
+$(G)/yara.txt $(G)/yara_lanza.inc: gfx/yara/animaciones.txt gfx/yara/partes.txt gfx/yara/frames.txt gfx/yara/piernas.txt gfx/yara/trepar.txt gfx/yara/agachar.txt tools/yara_ani.py tools/animar.py
 	python tools/yara_ani.py $(YARA_SRC) gfx/yara/frames.txt $@ output/yara_frames.png
 
 # Enemigos: piezas -> patrones fijos de la VRAM (18-63) y tabla de frames.
-# El soldado y el arquero (rediseño del 2026-11-30): tools/soldado.py, con
-# piernas del esqueleto.
-$(G)/soldado.txt $(G)/soldado_frames.txt: tools/soldado.py tools/piernas.py tools/animar.py $(G)/piernas.txt
-	python tools/soldado.py $(G)/soldado.txt $(G)/soldado_frames.txt
-
-# El perro del yelmo (2026-12-01): tools/perro.py, cuerpo con esqueleto y
-# cabeza a mano.
-$(G)/perro.txt $(G)/perro_frames.txt: tools/perro.py tools/piernas.py
-	python tools/perro.py --exporta $(G)/perro.txt $(G)/perro_frames.txt
-
-$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos/piezas.txt gfx/enemigos/frames.txt $(G)/piernas.txt $(G)/soldado.txt $(G)/soldado_frames.txt $(G)/perro.txt $(G)/perro_frames.txt tools/enemigos.py tools/animar.py
-	python tools/enemigos.py gfx/enemigos/piezas.txt+$(G)/piernas.txt+$(G)/soldado.txt+$(G)/perro.txt gfx/enemigos/frames.txt+$(G)/soldado_frames.txt+$(G)/perro_frames.txt $(G)/enemigos.txt output/enemigos.png
+$(G)/enemigos.txt $(G)/enemigos.inc: gfx/enemigos/piezas.txt gfx/enemigos/frames.txt gfx/yara/piernas.txt gfx/enemigos/soldado.txt gfx/enemigos/soldado_frames.txt gfx/enemigos/perro.txt gfx/enemigos/perro_frames.txt tools/enemigos.py tools/animar.py
+	python tools/enemigos.py gfx/enemigos/piezas.txt+gfx/yara/piernas.txt+gfx/enemigos/soldado.txt+gfx/enemigos/perro.txt gfx/enemigos/frames.txt+gfx/enemigos/soldado_frames.txt+gfx/enemigos/perro_frames.txt $(G)/enemigos.txt output/enemigos.png
 
 # Efectos de golpe: patrones de sprite 64+ (en W1.CHR) y sus frames.
 $(G)/efectos.txt $(G)/efectos.inc: tools/efectos.py $(G)/enemigos.inc $(G)/cazador.inc

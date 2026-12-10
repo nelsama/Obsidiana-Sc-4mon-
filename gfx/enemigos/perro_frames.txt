@@ -1,0 +1,6 @@
+# Frames del perro. Antes los generaba tools/perro.py; ahora son la fuente.
+PERRO1 24x16 8 = capas PERRO_Y1 0 16
+PERRO2 24x16 8 = capas PERRO_Y2 0 16
+PERRO3 24x16 8 = capas PERRO_Y3 0 16
+PERRO4 24x16 8 = capas PERRO_Y4 0 16
+PERRO5 24x16 8 = capas PERRO_Y5 0 16

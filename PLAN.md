@@ -1262,6 +1262,11 @@ el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suel
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
 
+**Yara y enemigos del mundo 1 pasan a ser fuente (2026-12-10).** Lo que antes generaban
+tools/piernas.py, trepar.py, agachar.py, soldado.py y perro.py se copió a `gfx/yara/{piernas,
+trepar,agachar}.txt` y `gfx/enemigos/{soldado,soldado_frames,perro,perro_frames}.txt`; el
+Makefile ya no ejecuta esos scripts y el DAT sale idéntico (mismo SHA-1). Se editan en el editor.
+
 **Retoques a mano (2026-12-10).** `tools/exportar_objetos.py` vuelca los cuadros de ARQ, POR,
 CAR, MUR, PIR y CUL (los que dibujan scripts) a `gfx/objetos/*.txt`; el editor los abre y
 `tools/retoques.py` (llamado desde `w2ene.py`) los aplica al compilar. Comprobado: con los
