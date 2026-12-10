@@ -18,7 +18,6 @@ python tools/editor_sprites.py
 | `enemigos/piezas.txt` | piezas de los soldados, arqueros y perros del mundo 1 |
 | `enemigos/frames.txt` | qué paleta usa cada frame de enemigo |
 | `objetos/ARQ.txt`... | cuadros de los sprites que dibuja un script, para retocarlos a mano (ver abajo) |
-| `archivo/` | lo que ya no se usa (versiones viejas, vistas de propuestas) |
 
 ## Retocar a mano lo que dibuja un script
 

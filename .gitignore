@@ -11,3 +11,4 @@ __pycache__/
 
 # Copias que deja el editor de sprites al guardar
 gfx/*.bak
+gfx/**/*.bak

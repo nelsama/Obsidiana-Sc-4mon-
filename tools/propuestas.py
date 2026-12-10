@@ -1,6 +1,6 @@
 """Hoja de comparación de propuestas de sprite (no se usa en el build).
 
-Uso: python tools/propuestas.py gfx/archivo/propuestas.txt salida.png
+Uso: python tools/propuestas.py propuestas.txt salida.png
 
 Formato:
     paleta NOMBRE fondo=RGB  c1 c2 c3 | c1 c2 c3 | ...   (una por franja de 8 px)

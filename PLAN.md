@@ -1271,7 +1271,8 @@ script; el editor los muestra como el juego (las líneas `#=` del exportador). F
 
 **Assets ordenados (2026-12-10).** `gfx/` en carpetas (ver `gfx/LEEME.md`): `paletas.txt`,
 `fondo/` (tiles, metatiles), `yara/` (animaciones, partes, frames), `enemigos/` (piezas,
-frames) y `archivo/` (lo que no usa nadie: animaciones_v1, pal_perro, propuestas).
+frames) y `objetos/`. Lo que no usa nadie se borra (queda en git): `archivo/` se eliminó,
+y de Yara el pelo suelto, la melena y las animaciones _V2.
 `graficos/` en `personajes/` (galería), `propuestas/` (una carpeta por tema, sin el prefijo
 `propuesta_`) y `juego/` (salto, templo, trenza). Se actualizaron todas las rutas (Makefile,
 tools, README, este plan) y el editor lista las subcarpetas. Comprobado: tras borrar
