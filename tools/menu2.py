@@ -50,7 +50,7 @@ def hsh(a, b, s=0):
 # tiles distintos (como en el río del mundo 1) al desplazarse en horizontal cada
 # uno se enrolla sobre sí mismo y en los bordes se ven costuras, como panales.
 # Con uno solo, que además se repite cada 8 píxeles, el movimiento es continuo.
-tile("AGUA0", ["11111111", "11222111", "12111211", "11111111", "11111111", "11112221", "11121112", "11111111"])
+tile("AGUA0", ["11111111", "11222111", "11121111", "11111111", "11111111", "11111222", "11111211", "11111111"])
 # calzada y tablones sobre el agua
 tile("CAMINO", ["22222221", "22222221", "22222221", "22222221", "22222221", "22222221", "22222221", "11111111"])
 tile("PUENTE", ["32222223", "21111112", "32222223", "21111112", "32222223", "21111112", "32222223", "21111112"])

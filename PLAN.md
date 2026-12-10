@@ -1262,6 +1262,15 @@ el núcleo guarda 4 escrituras en cola, pero hay que mirar que el agua y el suel
 no salgan corridos. No se usó la ROM API (`vc_line_scroll_run`): el juego escribe
 los registros directamente.
 
+**Agua del mundo 2 sin «panales» (2026-12-10).** El usuario vio en la placa el agua de
+los niveles (la de las losas y sillares hundidos, y la de la franja de abajo) como
+celdas de abeja: las olas eran arcos con sombras en diagonal (`templo.cresta`) y,
+repetidos en filas y columnas, formaban una trama hexagonal. Ahora son rayas de 3 px
+con un punto de sombra debajo, sin diagonales; el tile del mapa también (`menu2.py`).
+En el emulador se ven rayas sueltas. Las juntas de los sillares bajo el agua siguen
+viéndose como finas líneas verticales cada 16 px; si molestan, aclarar la junta en
+`hundido`. A ver en la placa.
+
 **Agua del mapa del mundo 2 (2026-12-09, a ver en la placa).** El usuario la vio
 «como panales de abeja» al moverse: eran tres tiles distintos (AGUA0, AGUA1, BRILLO,
 en damero) que se enrollaban cada uno sobre sí mismo al desplazarse, y en los bordes

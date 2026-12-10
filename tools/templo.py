@@ -313,13 +313,14 @@ AGUA = {"sup": ([(5, 2)], 1),
 
 
 def cresta(g, y, c, luz=2, sombra=1):
-    """Un arco de ola de 6 px con la cresta en (y, c..c+1), circular en 8."""
+    """Una ola: una raya de 3 px con luz en (y, c..c+2) y un punto de sombra debajo
+    (circular en 8). Antes era un arco con las sombras en diagonal, y al repetirse
+    en filas y en columnas formaba una trama de panal."""
     if 0 <= y < 8:
-        g[y][c % 8] = g[y][(c + 1) % 8] = luz
+        for d in range(3):
+            g[y][(c + d) % 8] = luz
     if 0 <= y + 1 < 8:
-        g[y + 1][(c - 1) % 8] = g[y + 1][(c + 2) % 8] = sombra
-    if 0 <= y + 2 < 8:
-        g[y + 2][(c - 2) % 8] = g[y + 2][(c + 3) % 8] = sombra
+        g[y + 1][(c + 1) % 8] = sombra
 
 
 def agua(nombre, k):
