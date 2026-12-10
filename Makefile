@@ -151,7 +151,7 @@ $(G)/musica.inc output/sd/MUSICA.SND: tools/musica.py tools/sid_motor.py src/har
 $(B)/sound.o: $(G)/musica.inc
 
 # La muerte de Yara (tools/muerte.py): MUERTE.ANI a la SD y sus desplazamientos a player.s.
-$(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memoria.py src/hardware.s
+$(G)/muerte.inc output/sd/MUERTE.ANI: tools/muerte.py tools/morir.py tools/memoria.py src/hardware.s $(wildcard gfx/yara/muerte.txt)
 	@mkdir -p $(G) output/sd
 	python tools/muerte.py output/sd/MUERTE.ANI $(G)/muerte.inc output/muerte_vista.png
 

@@ -4,10 +4,11 @@
 (function () {
   const F_ = window.Formato || window.F_ || (typeof Formato !== "undefined" ? Formato : null);
   const $ = (id) => document.getElementById(id);
-  const ARCHIVOS = ["yara/animaciones.txt", "yara/piernas.txt", "yara/partes.txt", "yara/trepar.txt", "yara/agachar.txt"];
+  const ARCHIVOS = ["yara/animaciones.txt", "yara/piernas.txt", "yara/partes.txt", "yara/trepar.txt", "yara/agachar.txt", "yara/muerte.txt"];
   const GRUPOS = [["QUIETA", "Reposo"], ["CAMINA", "Caminar"], ["CORRE", "Correr"], ["SJ", "Saltar"], ["GOLPE", "Golpe (estocada)"],
-                  ["BAJO", "Golpe bajo"], ["AGACHA", "Agacharse"], ["RODAR", "Rodar"], ["TREPA", "Trepar"], ["HERIDA", "Herida"]];
-  const CAR = "0123abc";
+                  ["BAJO", "Golpe bajo"], ["AGACHA", "Agacharse"], ["RODAR", "Rodar"], ["TREPA", "Trepar"], ["HERIDA", "Herida"],
+                  ["MUERTE_A", "Muerte A (cae hacia delante)"], ["MUERTE_C", "Muerte C (se arrodilla)"]];
+  const CAR = F_.CAR;
 
   let archivos = {};            // nombre -> objeto de formato.leer
   let partes = {};              // NOMBRE -> { blk, archivo, w, h }
@@ -70,6 +71,12 @@
       const g = (GRUPOS.find((x) => nombre.indexOf(x[0]) === 0 && /^\d*$/.test(nombre.slice(x[0].length))) || [null])[0];
       cuadros.push({ nombre: nombre, grupo: g || "OTROS", capas: capas });
     });
+    // la muerte (yara/muerte.txt): piezas MA1 (cuerpo) y MA1_L (lanza) de 52x36 por cuadro
+    Object.keys(partes).filter((n) => /^M[AC]\d+$/.test(n)).sort((x, y) => (x[1] === y[1] ? +x.slice(2) - +y.slice(2) : x < y ? -1 : 1)).forEach((n) => {
+      const p = partes[n], capas = [{ nombre: n, x: 0, y: 0, inv: false, busto: 0, mapa: null }];
+      if (partes[n + "_L"]) capas.push({ nombre: n + "_L", x: 0, y: 0, inv: false, busto: 0, mapa: null });
+      cuadros.push({ nombre: n, grupo: "MUERTE_" + n[1], capas: capas, w: p.w, h: p.h });
+    });
   }
   function capasDe(c) {
     // (las capas LANZA_* de las animaciones no se copian al juego: la lanza la añade yara_ani.py)
@@ -84,8 +91,8 @@
   }
 
   // ------------------------------------------------------------------ montaje
-  function compone(capas) {
-    const W = cfg.w, H = cfg.h;
+  function compone(capas, dim) {
+    const W = (dim && dim.w) || cfg.w, H = (dim && dim.h) || cfg.h;
     const g = Array.from({ length: H }, () => new Array(W).fill(0));
     const org = Array.from({ length: H }, () => new Array(W).fill(null));
     capas.forEach((c, ci) => {
@@ -107,15 +114,18 @@
   }
   function colorDe(v, y) {
     if (v === 0) return "#b8cccf";
+    if (v === 7) return css(0xC42);
+    if (v === 8) return css(0x821);
     if (v >= 4) return css(cfg.arma[v - 4]);
     const fr = cfg.franjas[cfg.bandas[Math.min(cfg.bandas.length - 1, y >> 3)]] || [];
     return css(fr[v - 1] || 0);
   }
   function pinta(cv, g, z, capaResalta) {
-    cv.width = cfg.w * z; cv.height = cfg.h * z;
+    const gw = g[0].length, gh = g.length;
+    cv.width = gw * z; cv.height = gh * z;
     const cx = cv.getContext("2d");
     cx.fillStyle = "#b8cccf"; cx.fillRect(0, 0, cv.width, cv.height);
-    for (let y = 0; y < cfg.h; y++) for (let x = 0; x < cfg.w; x++) {
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
       if (!g[y][x]) continue;
       cx.fillStyle = colorDe(g[y][x], y); cx.fillRect(x * z, y * z, z, z);
     }
@@ -123,13 +133,13 @@
   }
   function redibuja() {
     if (!actual) return;
-    const capas = capasDe(actual), m = compone(capas);
+    const capas = capasDe(actual), m = compone(capas, actual);
     actual.montaje = m;
     const cx = pinta($("lienzo"), m.g, zoom);
     if (zoom >= 10) {
       cx.lineWidth = 1;
-      for (let x = 1; x < cfg.w; x++) { cx.strokeStyle = x % 8 === 0 ? "rgba(0,0,0,.5)" : "rgba(0,0,0,.13)"; cx.beginPath(); cx.moveTo(x * zoom + .5, 0); cx.lineTo(x * zoom + .5, cfg.h * zoom); cx.stroke(); }
-      for (let y = 1; y < cfg.h; y++) { cx.strokeStyle = y % 8 === 0 ? "rgba(0,0,0,.5)" : "rgba(0,0,0,.13)"; cx.beginPath(); cx.moveTo(0, y * zoom + .5); cx.lineTo(cfg.w * zoom, y * zoom + .5); cx.stroke(); }
+      for (let x = 1; x < m.g[0].length; x++) { cx.strokeStyle = x % 8 === 0 ? "rgba(0,0,0,.5)" : "rgba(0,0,0,.13)"; cx.beginPath(); cx.moveTo(x * zoom + .5, 0); cx.lineTo(x * zoom + .5, m.g.length * zoom); cx.stroke(); }
+      for (let y = 1; y < m.g.length; y++) { cx.strokeStyle = y % 8 === 0 ? "rgba(0,0,0,.5)" : "rgba(0,0,0,.13)"; cx.beginPath(); cx.moveTo(0, y * zoom + .5); cx.lineTo(m.g[0].length * zoom, y * zoom + .5); cx.stroke(); }
     }
     if (capaSel >= 0 && capas[capaSel] && partes[capas[capaSel].nombre]) {
       const c = capas[capaSel], p = partes[c.nombre];
@@ -162,7 +172,7 @@
     const t = $("tira"); t.innerHTML = "";
     cuadros.filter((c) => c.grupo === grupo).forEach((c) => {
       const cv = document.createElement("canvas");
-      const m = compone(capasDe(c));
+      const m = compone(capasDe(c), c);
       pinta(cv, m.g, 3);
       cv.title = c.nombre; cv.className = actual === c ? "sel" : "";
       cv.onclick = () => { actual = c; capaSel = -1; redibuja(); };
@@ -207,11 +217,11 @@
   }
   function pintaMuestras() {
     const cont = $("muestras"); cont.innerHTML = "";
-    for (let c = 0; c < 7; c++) {
+    for (let c = 0; c < 9; c++) {
       const d = document.createElement("div");
       d.className = "muestra" + (c === color ? " sel" : "");
       d.style.background = c === 0 ? "#b8cccf" : colorDe(c, 8);
-      d.innerHTML = "<span style=\"color:" + (c === 0 ? "#000" : "#fff") + "\">" + (c === 0 ? "∅" : c >= 4 ? "abc"[c - 4] : c) + "</span>";
+      d.innerHTML = "<span style=\"color:" + (c === 0 ? "#000" : "#fff") + "\">" + (c === 0 ? "∅" : c >= 4 ? "abcr4"[c - 4] : c) + "</span>";
       d.onclick = () => { color = c; pintaMuestras(); };
       cont.appendChild(d);
     }
@@ -220,8 +230,9 @@
   // ------------------------------------------------------------------ edición
   function posRaton(e) {
     const r = $("lienzo").getBoundingClientRect();
-    return { x: Math.max(0, Math.min(cfg.w - 1, Math.floor((e.clientX - r.left) / zoom))),
-             y: Math.max(0, Math.min(cfg.h - 1, Math.floor((e.clientY - r.top) / zoom))) };
+    const W = actual.w || cfg.w, H = actual.h || cfg.h;
+    return { x: Math.max(0, Math.min(W - 1, Math.floor((e.clientX - r.left) / zoom))),
+             y: Math.max(0, Math.min(H - 1, Math.floor((e.clientY - r.top) / zoom))) };
   }
   // devuelve {p, px, py, inv} de la pieza que recibe el píxel (x, y) del cuadro, o null
   function destino(x, y) {
@@ -247,6 +258,7 @@
     const d = destino(x, y); if (!d) return;
     let o = v;
     if (d.inv && (v === 2 || v === 3)) o = v === 2 ? 3 : 2;
+    if (o >= 7 && !/^M[AC]\d+$/.test(d.p.blk.nombre)) { estado("El pelo r/4 sólo vale en las piezas de la muerte.", true); return; }
     const antes = d.p.blk.px[d.py][d.px];
     if (antes === o) return;
     trazo.push({ blk: d.p.blk, archivo: d.p.archivo, px: d.px, py: d.py, antes: antes });
@@ -305,8 +317,8 @@
     if (reproduce && t - animT >= ms) { animT = t; animK = (animK + 1) % lista.length; }
     if (animK >= lista.length) animK = 0;
     const c = lista[animK], cv = $("anim");
-    const m = compone(capasDe(c));
-    pinta(cv, m.g, 4);
+    const m = compone(capasDe(c), c);
+    pinta(cv, m.g, grupo.indexOf("MUERTE") === 0 ? 3 : 4);
     cv.style.transform = $("volt").checked ? "scaleX(-1)" : "";
     $("animInfo").textContent = c.nombre + " (" + (animK + 1) + "/" + lista.length + ", " + Math.round(ms) + " ms por cuadro)";
   }
@@ -324,7 +336,7 @@
       if (k === "z") { e.preventDefault(); deshacer(); } else if (k === "s") { e.preventDefault(); guardar(); }
       return;
     }
-    if (k >= "0" && k <= "6") { color = +k; pintaMuestras(); }
+    if (k >= "0" && k <= "8") { color = +k; pintaMuestras(); }
   });
   window.addEventListener("beforeunload", (e) => { if (sucios.size) { e.preventDefault(); e.returnValue = ""; } });
 

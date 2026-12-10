@@ -95,8 +95,30 @@ def vista_frame(spr, lista):
     return g
 
 
+RETOQUES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gfx", "yara", "muerte.txt")
+
+
+def retoques():
+    """{pieza: filas} de gfx/yara/muerte.txt (cuadros retocados a mano; ver exportar_muerte.py)."""
+    if not os.path.isfile(RETOQUES):
+        return {}
+    L = [l.rstrip("\r\n") for l in open(RETOQUES, encoding="utf-8")]
+    out, i = {}, 0
+    while i < len(L):
+        p = L[i].split("#")[0].split()
+        if len(p) == 3 and p[0] == "parte":
+            w, h = map(int, p[2].split("x"))
+            filas = [list(f) for f in L[i + 1:i + 1 + h]]
+            assert len(filas) == h and all(len(f) == w for f in filas), p[1]
+            out[p[1]] = filas
+            i += h
+        i += 1
+    return out
+
+
 def main(salida, inc, vista=None):
     pats, lista = {}, []
+    ret = retoques()
 
     def patron(filas):
         t = tuple(filas)
@@ -111,6 +133,8 @@ def main(salida, inc, vista=None):
         for k, fin in SEC[var]:
             _n, _ms, pose = FUENTE[var][k]
             cuerpo, lanza = M.capas(pose)
+            cuerpo = ret.get("M%s%d" % (var, k), cuerpo)             # (retocados a mano)
+            lanza = ret.get("M%s%d_L" % (var, k), lanza)
             spr = []
             for x, y, f in tiles(cuerpo, True):
                 pal, q = cuantiza_cuerpo(f)

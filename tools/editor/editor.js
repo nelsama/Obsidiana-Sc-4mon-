@@ -104,6 +104,8 @@
   }
   function colorPx(nombre, v, fondo) {
     if (v === 0) return fondo;
+    if (v === 7) return css(0xC42);
+    if (v === 8) return css(0x821);
     if (v >= 4) { const a = armaDe(); return css(a ? a[v - 4] : 0xFFF); }
     const p = P && P.pal[nombre];
     return css(p && p[v - 1] !== undefined ? p[v - 1] : 0);
@@ -146,7 +148,7 @@
     const cont = $("muestras"); cont.innerHTML = "";
     const nombre = $("paleta").value;
     const mj = matsDe();
-    const nCol = armaDe() ? 7 : 4;
+    const nCol = armaDe() ? (F && /muerte\.txt$/.test(F.nombre) ? 9 : 7) : 4;
     for (let c = 0; c < nCol; c++) {
       const d = document.createElement("div");
       d.className = "muestra" + (c === color ? " sel" : "");
@@ -154,8 +156,8 @@
         : c >= 4 ? colorPx(nombre, c, "#000")
         : nombre === "juego" ? css((mj.l || [0, 0, 0])[c - 1]) : colorPx(nombre, c, "#000");
       d.style.background = col;
-      d.innerHTML = "<span>" + (c === 0 ? "0 ∅" : c >= 4 ? "abc"[c - 4] : c) + "</span>";
-      d.title = c === 0 ? "Transparente (el color de fondo del juego, entrada 15)" : c >= 4 ? "Arma (" + "abc"[c - 4] + "): el color viene de la línea «arma» del archivo" : "Color " + c;
+      d.innerHTML = "<span>" + (c === 0 ? "0 ∅" : c >= 4 ? "abcr4"[c - 4] : c) + "</span>";
+      d.title = c === 0 ? "Transparente (el color de fondo del juego, entrada 15)" : c >= 7 ? "Pelo (" + "r4"[c - 7] + "): r = rojo, 4 = su sombra" : c >= 4 ? "Arma (" + "abc"[c - 4] + "): el color viene de la línea «arma» del archivo" : "Color " + c;
       d.onclick = () => { color = c; dibujaMuestras(); sliders(); };
       cont.appendChild(d);
     }
@@ -164,6 +166,8 @@
   function valorColor(c) {
     const nombre = $("paleta").value === "juego" ? "s2" : $("paleta").value;
     if (c === 0) return P.pal.fondo ? P.pal.fondo[0] : 0;
+    if (c === 7) return 0xC42;
+    if (c === 8) return 0x821;
     if (c >= 4) { const a = armaDe(); return a ? a[c - 4] : 0; }
     return (P.pal[nombre] && P.pal[nombre][c - 1]) || 0;
   }
@@ -573,7 +577,7 @@
     if (!F) return;
     try {
       await api("/api/archivo?n=" + encodeURIComponent(F.nombre), { method: "PUT", body: F_.escribir(F) });
-      F.items.forEach((i) => { if (i.blk) { i.cab = F_.cabecera(i); i.filas = i.px.map((f, y) => f.map((v) => (v ? "0123abc"[v] : (i.ceroFila[y] || i.cero))).join("")); i.cabSucio = false; i.pxSucio = false; } });
+      F.items.forEach((i) => { if (i.blk) { i.cab = F_.cabecera(i); i.filas = i.px.map((f, y) => f.map((v) => (v ? F_.CAR[v] : (i.ceroFila[y] || i.cero))).join("")); i.cabSucio = false; i.pxSucio = false; } });
       sucio = false; marcaSucio(); estado("Guardado " + F.nombre + " (copia anterior en .bak).");
     } catch (e) { estado("No se pudo guardar: " + e.message, true); }
   }
@@ -620,7 +624,7 @@
       return;
     }
     if (k >= "0" && k <= "3") { color = +k; dibujaMuestras(); return; }
-    if ((k === "4" || k === "5" || k === "6") && armaDe()) { color = +k; dibujaMuestras(); return; }
+    if (k >= "4" && k <= "8" && armaDe() && (k <= "6" || (F && /muerte\.txt$/.test(F.nombre)))) { color = +k; dibujaMuestras(); return; }
     if (k === "escape") { sel = null; if (herr === "pegar") herr = "lapiz"; montaHerramientas(); redibuja(); return; }
     const h = HERR.find((x) => x[2].toLowerCase() === k);
     if (h) { herr = h[0]; montaHerramientas(); redibuja(); }

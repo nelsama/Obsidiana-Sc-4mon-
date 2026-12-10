@@ -30,6 +30,12 @@ La lanza de Yara (`LANZA_V`, `LANZA_H` en `yara/animaciones.txt`) usa tres color
 muestra cada cuadro montado, por movimientos, y deja dibujar encima: el píxel va a la pieza original,
 en el archivo en que esté. Los colores son aproximados (el juego sombrea además el pelo).
 
+**La muerte de Yara** está en `yara/muerte.txt` (la dibujaba `tools/morir.py`): cada cuadro son dos
+piezas de 52x36, `MA1` (cuerpo; `r` = pelo rojo, `4` = su sombra) y `MA1_L` (la lanza). Salen en
+«Yara completa», grupos «Muerte A» y «Muerte C». Límite: `tools/muerte.py` corta las piezas en
+baldosas de 8x8 y las tablas caben en `MANI_MAX`; si un retoque añade demasiadas baldosas, `make`
+da «las tablas de MUERTE.ANI no caben en MANI».
+
 ## Retocar a mano lo que dibuja un script
 
 El arquero (`ARQ`), el portador (`POR`), el carcelero (`CAR`), el murciélago (`MUR`), la

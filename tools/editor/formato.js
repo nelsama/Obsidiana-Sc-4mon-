@@ -8,9 +8,10 @@
 (function (raiz) {
   const RE_A = /^([bsy])(\s+)(\w+)(\s+)(\d+)((?:\s+\d+x\d+|\s+p=\d+)*)(\s*#.*|\s*)$/;
   const RE_B = /^parte(\s+)(\w+)(\s+)(\d+)x(\d+)(\s*#.*|\s*)$/;
-  const PIX = /^[.0-3abc]+$/;       // a, b, c = los colores del arma (línea `arma` del archivo): valores 4, 5, 6
-  const VAL = (c) => (c === "." ? 0 : "abc".indexOf(c) >= 0 ? 4 + "abc".indexOf(c) : +c);
-  const CAR = "0123abc";
+  const PIX = /^[.0-4abcr]+$/;       // a, b, c = los colores del arma (línea `arma` del archivo): valores 4, 5, 6
+  // valores: 0 = transparente, 1-3 = tintas, 4-6 = a b c (arma), 7 = r y 8 = 4 (pelo rojo y su sombra: sólo en yara/muerte.txt)
+  const CAR = "0123abcr4";
+  const VAL = (c) => (c === "." ? 0 : CAR.indexOf(c));
 
   function leer(texto, nombre) {
     const crlf = texto.indexOf("\r\n") >= 0;
@@ -106,7 +107,7 @@
     return out.join(p.crlf ? "\r\n" : "\n") + (p.finNL ? (p.crlf ? "\r\n" : "\n") : "");
   }
 
-  const API = { leer, escribir, cabecera, leerPaletas, escribirPaletas };
+  const API = { leer, escribir, cabecera, leerPaletas, escribirPaletas, CAR };
   if (typeof module !== "undefined" && module.exports) module.exports = API;
   else raiz.Formato = API;
 })(typeof window !== "undefined" ? window : globalThis);
