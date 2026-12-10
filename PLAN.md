@@ -1267,7 +1267,7 @@ CAR, MUR, PIR y CUL (los que dibujan scripts) a `gfx/objetos/*.txt`; el editor l
 `tools/retoques.py` (llamado desde `w2ene.py`) los aplica al compilar. Comprobado: con los
 archivos exportados sin tocar, el DAT sale idéntico (mismos SHA-1); con un píxel cambiado en
 ARQ cambia W2.ENE y al devolverlo vuelve igual. Los colores por baldosa siguen siendo del
-script. Falta lo mismo para Yara (ya editable por piezas), la Serpiente y el Cazador.
+script; el editor los muestra como el juego (las líneas `#=` del exportador). Falta lo mismo para Yara (ya editable por piezas), la Serpiente y el Cazador.
 
 **Assets ordenados (2026-12-10).** `gfx/` en carpetas (ver `gfx/LEEME.md`): `paletas.txt`,
 `fondo/` (tiles, metatiles), `yara/` (animaciones, partes, frames), `enemigos/` (piezas,

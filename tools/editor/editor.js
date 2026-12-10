@@ -39,6 +39,32 @@
     }
     return $("paleta").value;
   }
+  // Colores del juego (archivos de gfx/objetos): cada baldosa de 8x8 tiene su paleta (material).
+  function matsDe() {
+    const m = {};
+    if (F) F.items.forEach((it) => {
+      const g = !it.blk && /^#=\s+mat\s+(\w)\s+([0-9A-Fa-f]{3})\s+([0-9A-Fa-f]{3})\s+([0-9A-Fa-f]{3})/.exec(it.raw);
+      if (g) m[g[1]] = [parseInt(g[2], 16), parseInt(g[3], 16), parseInt(g[4], 16)];
+    });
+    return m;
+  }
+  function tilesDe(b) {
+    if (b.tilesDe !== b.com) {
+      b.tilesDe = b.com;
+      const q = /#=\s*(.*)$/.exec(b.com || "");
+      b.tiles = q ? q[1].split(/\s+/).filter(Boolean).map((t) => { const p = t.split(","); return { x: +p[0], y: +p[1], m: p[2] }; }) : [];
+    }
+    return b.tiles;
+  }
+  const hayJuego = (b) => b.forma === "B" && F && Object.keys(matsDe()).length > 0 && tilesDe(b).length > 0;
+  const usaJuego = (b) => $("paleta").value === "juego" && hayJuego(b);
+  function colorJuego(b, x, y, v) {
+    const mats = matsDe();
+    let mat = null;
+    for (const t of tilesDe(b)) if (x >= t.x && x < t.x + 8 && y >= t.y && y < t.y + 8) { mat = t.m; break; }
+    if (!mat) mat = mats.l ? "l" : Object.keys(mats)[0];
+    return css((mats[mat] || [0, 0, 0])[v - 1]);
+  }
   function colorPx(nombre, v, fondo) {
     if (v === 0) return fondo;
     const p = P && P.pal[nombre];
@@ -69,14 +95,24 @@
     });
     if (antes && P.pal[antes]) s.value = antes;
   }
+  function opcionJuego() {
+    // «colores del juego»: sólo en los archivos de gfx/objetos
+    const s = $("paleta"), ya = [...s.options].find((o) => o.value === "juego");
+    const b = bloque();
+    if (b && hayJuego(b)) {
+      if (!ya) { const o = document.createElement("option"); o.value = "juego"; o.textContent = "★ colores del juego"; s.insertBefore(o, s.firstChild); }
+    } else if (ya) { if (s.value === "juego") s.value = "s2"; s.removeChild(ya); }
+  }
 
   function dibujaMuestras() {
     const cont = $("muestras"); cont.innerHTML = "";
     const nombre = $("paleta").value;
+    const mj = matsDe();
     for (let c = 0; c < 4; c++) {
       const d = document.createElement("div");
       d.className = "muestra" + (c === color ? " sel" : "");
-      const col = c === 0 ? (P.pal.fondo ? css(P.pal.fondo[0]) : "#000") : colorPx(nombre, c, "#000");
+      const col = c === 0 ? (P.pal.fondo ? css(P.pal.fondo[0]) : "#000")
+        : nombre === "juego" ? css((mj.l || [0, 0, 0])[c - 1]) : colorPx(nombre, c, "#000");
       d.style.background = col;
       d.innerHTML = "<span>" + (c === 0 ? "0 ∅" : c) + "</span>";
       d.title = c === 0 ? "Transparente (el color de fondo del juego, entrada 15)" : "Color " + c;
@@ -86,7 +122,7 @@
     sliders();
   }
   function valorColor(c) {
-    const nombre = $("paleta").value;
+    const nombre = $("paleta").value === "juego" ? "s2" : $("paleta").value;
     if (c === 0) return P.pal.fondo ? P.pal.fondo[0] : 0;
     return (P.pal[nombre] && P.pal[nombre][c - 1]) || 0;
   }
@@ -99,7 +135,7 @@
   }
   function cambiaColor() {
     const v = ($("cr").value << 8) | ($("cg").value << 4) | +$("cb").value;
-    const nombre = $("paleta").value;
+    const nombre = $("paleta").value === "juego" ? "s2" : $("paleta").value;
     if (color === 0) { if (!P.pal.fondo) P.pal.fondo = [0]; P.pal.fondo[0] = v; }
     else {
       const p = P.pal[nombre];
@@ -147,12 +183,13 @@
   function pintaBloque(ctx, b, esc, voltea, sinFondo) {
     const w = b.w * esc, h = b.h * esc;
     if (!sinFondo) pintaFondo(ctx, w, h, esc);
+    const juego = usaJuego(b);
     for (let y = 0; y < b.h; y++) {
-      const nombre = nombrePal(b, y >> 3);
+      const nombre = juego ? null : nombrePal(b, y >> 3);
       for (let x = 0; x < b.w; x++) {
         const v = b.px[y][x];
         if (!v) continue;
-        ctx.fillStyle = colorPx(nombre, v, "#000");
+        ctx.fillStyle = juego ? colorJuego(b, x, y, v) : colorPx(nombre, v, "#000");
         ctx.fillRect((voltea ? b.w - 1 - x : x) * esc, y * esc, esc, esc);
       }
     }
@@ -188,7 +225,7 @@
       for (let y = 0; y < portapapeles.h; y++) for (let x = 0; x < portapapeles.w; x++) {
         const v = portapapeles.d[y][x];
         if (!v || hover.x + x >= b.w || hover.y + y >= b.h) continue;
-        cx.fillStyle = colorPx(nombre, v, "#000");
+        cx.fillStyle = usaJuego(b) ? colorJuego(b, hover.x + x, hover.y + y, v) : colorPx(nombre, v, "#000");
         cx.fillRect((hover.x + x) * zoom, (hover.y + y) * zoom, zoom, zoom);
       }
       cx.restore();
@@ -265,7 +302,7 @@
     // línea / rectángulos: se ven mientras se arrastra
     trazo = { tipo: herr, ini: p, v, fin: p };
     trazo.vista = (c) => {
-      const f = (x, y) => { c.fillStyle = v ? colorPx(nombrePal(b, y >> 3), v, "#000") : "rgba(255,255,255,.6)"; c.fillRect(x * zoom, y * zoom, zoom, zoom); };
+      const f = (x, y) => { c.fillStyle = v ? (usaJuego(b) ? colorJuego(b, x, y, v) : colorPx(nombrePal(b, y >> 3), v, "#000")) : "rgba(255,255,255,.6)"; c.fillRect(x * zoom, y * zoom, zoom, zoom); };
       if (trazo.tipo === "linea") linea(trazo.ini.x, trazo.ini.y, trazo.fin.x, trazo.fin.y, f);
       else rectDe(trazo.ini, trazo.fin, trazo.tipo === "rectl", f);
     };
@@ -384,7 +421,9 @@
     if (b) {
       const dig = b.forma === "A" && b.pals && b.pals.length ? b.pals[0] : "0";
       const nom = b.forma === "A" ? (b.t === "b" ? "f" : "s") + dig : (F.nombre.indexOf("objetos/") === 0 ? "s2" : "s1");
-      if (P.pal[nom]) $("paleta").value = nom;
+      opcionJuego();
+      if (hayJuego(b)) $("paleta").value = "juego";
+      else if (P.pal[nom]) $("paleta").value = nom;
       $("porFila").checked = !!(b.forma === "A" && b.tienePals && b.pals && b.pals.length > 1);
       zoom = Math.max(6, Math.min(36, Math.floor(540 / Math.max(b.w, b.h))));
       $("zoom").value = zoom; $("zoomV").textContent = zoom + "×";

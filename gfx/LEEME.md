@@ -31,6 +31,7 @@ piraña (`PIR`) y la culebra (`CUL`) del mundo 2 los dibuja un script. Para reto
 3. `make` los usa: cada cuadro del archivo sustituye los píxeles del script
    (`tools/retoques.py`). Un cuadro que borres del archivo vuelve a salir del script.
 
-El color (la paleta de cada baldosa de 8x8) lo sigue decidiendo el script: en la vista del
-editor la paleta es aproximada. Si el script cambia, los cuadros exportados no se actualizan
-solos. Los demás gráficos del mundo 2 (`templo.py`...) siguen siendo sólo del script.
+El color (la paleta de cada baldosa de 8x8) lo sigue decidiendo el script. El editor lo
+muestra como en el juego (opción «colores del juego», con las líneas `#=` que deja el
+exportador: no tocarlas); un píxel nuevo fuera de las baldosas que ya existían sale con el
+cuero. Si el script cambia, los cuadros exportados no se actualizan solos. Los demás gráficos del mundo 2 (`templo.py`...) siguen siendo sólo del script.
