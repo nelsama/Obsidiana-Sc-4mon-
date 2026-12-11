@@ -1346,11 +1346,18 @@ j_fin:
     adc caja_y1,y
     sta k2
     lda a_est,x             ; al atacar la caja se alarga hacia delante: la
-    cmp #A_ATACA            ; cabeza de la culebra 16 px, la espada del
+    cmp #A_ATACA            ; cabeza de la culebra hasta su punta, la espada del
     bne @mide               ; soldado 12
+    cpy #T_CULEBRA          ; (la cabeza llega 29 px a la derecha del ancla y 15 a la izquierda)
+    bne @sol
+    lda a_izq,x
+    beq @der
     lda #16
-    cpy #T_CULEBRA
-    beq @alarga
+    bne @alarga
+@der:
+    lda #5
+    bne @alarga
+@sol:
     cpy #T_SOLDADO
     bne @mide
     lda a_t,x

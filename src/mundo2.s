@@ -865,16 +865,25 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     rts
 .endproc
 
-; La culebra con la cabeza fuera: le da si está delante, entre 4 y 40 px, y
-; sus pies a la altura del golpe.
+; La culebra con la cabeza fuera: le da si está delante y la cabeza llega a su cuerpo (hasta 26 px
+; si mira a la derecha y 28 si mira a la izquierda: la cabeza no pasa de 29 px a la derecha del
+; ancla ni de 15 a la izquierda, y la caja de Yara va de 3 a 12 px dentro de su X), y con sus pies
+; a la altura del golpe. Antes llegaba a 40 px: le daba con la cabeza aún a media baldosa.
 .proc mordisco
     lda yizq
     cmp a_izq,x
     bne @r
+    lda a_izq,x
+    bne @iz
+    lda #27
+    bne @lim
+@iz:lda #29
+@lim:
+    sta k0
     lda dist
     cmp #4
     bcc @r
-    cmp #41
+    cmp k0
     bcs @r
     lda y_wy
     clc
