@@ -670,10 +670,13 @@ m_py:     .res 1
     lda joy
     and #J_UP
     beq @golpe
-    lda l_est               ; ARRIBA + FIRE: lanzar, o recuperar si está fuera
-    beq @lanza
+    lda l_est               ; ARRIBA + FIRE: lanzar, o recuperar la clavada. Con la
+    beq @lanza              ; lanza volando no hace nada (sólo hay una: no se borra)
+    cmp #1
+    beq @ya
     lda #0
     sta l_est
+@ya:
     rts
 @lanza:
     lda #E_LANZA
