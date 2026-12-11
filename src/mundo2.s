@@ -890,8 +890,8 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     adc #31                 ; los pies de Yara
     sec
     sbc a_y,x
-    cmp #6
-    bcc @r
+    cmp #18                 ; el cuerpo de la culebra va de a_y+16 a a_y+28: con los pies por
+    bcc @r                  ; encima (Yara en una losa más alta) no le da
     cmp #52
     bcs @r
     lda yizq
