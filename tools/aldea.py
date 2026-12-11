@@ -330,13 +330,13 @@ def casa_clases(tipo, fase=0):
             d = abs(x - 31.5) + (H - 1 - y) * 0.3
             g[y][x] = ("F", 3 if d < 3 else (2 if d < 6 else 1))
     x0, x1 = {"A": (34, 64), "B": (14, 50), "C": (0, 64), "D": (4, 30)}[tipo]
-    if tipo == "D":                             # (lenguas desfasadas: no es un espejo)
-        fase += 2
+    w = 2 * math.pi * (fase + (3 if tipo == "D" else 0)) / N_FASES   # (D: lenguas desfasadas)
     for x in range(x0, x1):
         base = next((y for y in range(H) if g[y][x] and g[y][x][0] in "TV"), None)
         if base is None:
             continue
-        alto = 20 + 9 * math.sin(x * 0.7 + fase * 1.7) + 6 * math.sin(x * 0.29 - fase)
+        # (armónicos enteros de la fase: el ciclo de N_FASES cierra sin salto)
+        alto = 20 + 8 * math.sin(x * 0.7 + 2 * w) + 5 * math.sin(x * 0.29 - w) + 3 * math.sin(x * 1.3 + 3 * w)
         if tipo == "D":                         # (llamas más bajas: otra choza)
             alto *= 0.6
         for y in range(max(0, int(base - alto)), min(H, base + 10)):
@@ -540,8 +540,9 @@ def huecos():
     return libres
 
 
+N_FASES = 8                                 # fases de la llama (2026-12-11: antes 4)
 N_ANIM = 14                                 # tiles de llama animados (2 grupos de 7: con 8, el VBLANK llegaba a 1.285 µs)
-FRAMES_ANIM = 5                             # frames de vídeo por fase (2026-11-30: «más fuego»)
+FRAMES_ANIM = 4                             # frames de vídeo por fase (2026-11-30: «más fuego»)
 
 
 def exporta(ruta_json):
@@ -549,22 +550,26 @@ def exporta(ruta_json):
     fases, una cada 5 frames), en dos grupos de 8 tiles seguidos (huecos
     1-16): las puntas y el cuerpo del fuego."""
     import json
-    fases = [aldea("D", f)[0] for f in range(4)]
+    fases = [aldea("D", f)[0] for f in range(N_FASES)]
     cel = fases[0]
     libres = huecos()
     vacio = tuple(["00000000"] * 8)
     # celdas de fuego (paleta 2 en todas las fases) que cambian: las más altas
     cambia = {}
     for k in cel:
-        if any(fases[f].get(k, (None,))[0] != 2 for f in range(4)):
+        if any(fases[f].get(k, (None,))[0] != 2 for f in range(N_FASES)):
             continue
-        seq = tuple(tuple(fases[f][k][1]) for f in range(4))
+        seq = tuple(tuple(fases[f][k][1]) for f in range(N_FASES))
         if len(set(seq)) > 1:
             cambia[k] = seq
+    def mueve(sig):                             # cuánto cambia entre una fase y la siguiente
+        return sum(x != y for f in range(N_FASES)
+                   for fa, fb in zip(sig[f], sig[(f + 1) % N_FASES]) for x, y in zip(fa, fb))
     firmas = []
-    for k in sorted(cambia):                    # (por filas: primero las puntas)
-        if cambia[k] not in firmas and len(firmas) < N_ANIM:
+    for k in sorted(cambia):
+        if cambia[k] not in firmas:
             firmas.append(cambia[k])
+    firmas = sorted(firmas, key=mueve, reverse=True)[:N_ANIM]    # (las que más se mueven)
     anim_idx = {sig: libres.pop(0) for sig in firmas}
     celda_anim = {k: anim_idx[cambia[k]] for k in cambia if cambia[k] in anim_idx}
     idx = {vacio: 0}
@@ -599,7 +604,7 @@ def exporta(ruta_json):
         trozo = orden[g:g + 7]
         assert [v for _, v in trozo] == list(range(trozo[0][1], trozo[0][1] + len(trozo)))
         grupos.append({"tile": trozo[0][1], "frames": FRAMES_ANIM,
-                       "fases": [sum((list(sig[f]) for sig, _ in trozo), []) for f in range(4)]})
+                       "fases": [sum((list(sig[f]) for sig, _ in trozo), []) for f in range(N_FASES)]})
     import final                                # el sendero del final (pisa el pórtico)
     t_fin, nombrados = final.construye()
     assert not set(t_fin) & set(tiles), "el final pisa tiles de la aldea"
