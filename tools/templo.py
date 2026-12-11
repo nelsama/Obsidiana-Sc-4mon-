@@ -885,7 +885,8 @@ PROPS2 = {"SILLAR_TOPE": "S", "SILLAR": "S", "SILLAR_GRIETA": "S",
           "COLM_I": "S", "COLM_D": "S", "ALTO4_I": "-", "ALTO4_D": "-",
           "ALTO16_I": "-", "ALTO16_D": "-",
           # la boca de dardos (3 estados x 4) y la losa de presión (arriba, pisada)
-          **{"BOCA%d_%d" % (e, k): "-" for e in range(2) for k in range(4)},
+          # (arriba-der, k = 1, lleva el soporte de la cabeza: se pisa por arriba como el capitel)
+          **{"BOCA%d_%d" % (e, k): "A" if k == 1 else "-" for e in range(2) for k in range(4)},
           "PLACA": "S", "PLACA_P": "S",
           # la estalactita (EST, EST_T, EST_M consecutivos: el código los suma)
           "EST": "-", "EST_T": "-", "EST_M": "-",

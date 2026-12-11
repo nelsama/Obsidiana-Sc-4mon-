@@ -1131,11 +1131,16 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     lda py
     and #$F0
     cmp pie0
-    bcs @si
-    lda #0
-    rts
-@si:
+    bcc @no
+    ldx #7                  ; sobre una plataforma de una sola cara, con el centro de la
+    lda #32                 ; caja encima (si no, camina por el aire sobre su borde)
+    jsr prop_xy
+    and #P_SOLIDO|P_ARRIBA
+    beq @no
     lda #1
+    rts
+@no:
+    lda #0
 @fin:
     rts
 .endproc
