@@ -685,12 +685,15 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     lda dyab
     cmp #40
     bcs @pat
-    jsr mira
     lda dist
+    cmp #4                  ; casi encima de ella no se da la vuelta (cambiaba de
+    bcc @m                  ; lado cada frame y se veía doble)
+    jsr mira
+@m: lda dist
     cmp #44
     bcs @corre
     lda a_t,x
-    bne @corre
+    bne @espera
     lda #FX_PERRO
     jsr snd_play
     lda #A_SALTA            ; salto hacia ella
@@ -699,6 +702,11 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     sta a_vy,x
     lda #36
     jsr anda
+    rts
+@espera:
+    lda dist                ; esperando para volver a saltar: junto a ella se planta,
+    cmp #24                 ; mirándola (si seguía corriendo, la atravesaba y se daba
+    bcs @corre              ; la vuelta cada pocos frames)
     rts
 @corre:
     lda #30
