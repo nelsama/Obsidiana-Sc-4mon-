@@ -48,6 +48,7 @@ VCAIDA  = $0400             ; 4 px/frame
 VSALTO  = $0580             ; 5,5 px/frame: unos 50 px de altura
 VCORTE  = $0180             ; al soltar el botón 2 subiendo, no más de esto
 VRUEDA  = $0300
+VBORDE  = $0140             ; al salirse de un borde: 1,25 px/frame de entrada
 COYOTE  = 6                 ; frames para saltar después de dejar el suelo
 BUF_SALTO = 6               ; frames que se recuerda el botón 2 antes de tocar suelo
 PREP_SALTO = 2              ; frames agachada para tomar impulso antes de despegar (SJ1)
@@ -627,6 +628,15 @@ m_py:     .res 1
 @aire:
     lda y_coyote
     beq @caida
+    cmp #COYOTE
+    bne @dc
+    lda y_vy+1              ; primer frame en el aire sin haber saltado (se salió del borde):
+    bne @dc                 ; cae ya con algo de velocidad, no se queda un rato flotando
+    lda #<VBORDE
+    sta y_vy
+    lda #>VBORDE
+    sta y_vy+1
+@dc:
     dec y_coyote
 @caida:
     ldx #8
@@ -1132,8 +1142,13 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     and #$F0
     cmp pie0
     bcc @no
-    ldx #7                  ; sobre una plataforma de una sola cara, con el centro de la
-    lda #32                 ; caja encima (si no, camina por el aire sobre su borde)
+    ldx #5                  ; sobre una plataforma de una sola cara, con el cuerpo encima
+    lda #32                 ; (dos puntos algo dentro de la caja: si no, camina por el aire
+    jsr prop_xy             ; sobre su borde)
+    and #P_SOLIDO|P_ARRIBA
+    beq @no
+    ldx #10
+    lda #32
     jsr prop_xy
     and #P_SOLIDO|P_ARRIBA
     beq @no
