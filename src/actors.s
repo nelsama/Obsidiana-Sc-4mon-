@@ -1768,7 +1768,7 @@ j_fin:
 
 ; ---------------------------------------------------------------------------
 ; La aldea ardiendo (1-1): brasas que suben de los techos y el brillo del
-; incendio (el color de las llamas parpadea). Sólo mientras la aldea está a la
+; incendio (el color de las brasas parpadea). Sólo mientras la aldea está a la
 ; vista (cámara en las primeras columnas); entonces los sprites 24-31 son
 ; suyos (sl_fin = 24) y después vuelven a ser de los enemigos.
 .proc br_init
@@ -1820,9 +1820,9 @@ j_fin:
     sta br_act
     lda #SLOT_FIN           ; los sprites vuelven a los enemigos y el color, a su sitio
     sta sl_fin
-    ldy #10
-    ldx #<$0A43
-    lda #>$0A43
+    ldy #58
+    ldx #<$0FC3
+    lda #>$0FC3
     jmp pq_put
 @r: rts
 .endproc
@@ -1849,7 +1849,7 @@ j_fin:
     sta k2
     lda br_tono_h,x
     ldx k2
-    ldy #10
+    ldy #58                 ; (la paleta 6: sólo las brasas; la 2 la comparten ruinas y corazones)
     jsr pq_put
 @b:
     ldx #N_BR-1
@@ -1992,9 +1992,9 @@ br_xl:    .byte 68, 80, 90, 98, 74, 86, 42, 54, 64, 48, 72, 58
 br_xh:    .byte 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
 br_y:     .byte 108, 116, 124, 130, 136, 120, 126, 134, 122, 138, 130, 118
 br_vaiven: .byte 0, 1, 3, 4, 4, 3, 1, 0
-; Tonos del color 2 de la paleta 2 (las llamas), RGB444 (A43 es el normal).
-br_tono_l: .byte $43, $54, $65, $32, $43, $76, $54, $43
-br_tono_h: .byte $0A, $0B, $0C, $09, $0A, $0D, $0B, $08
+; Tonos del color 2 de la paleta de sprite 6 (las brasas), RGB444 (FC3 es el normal).
+br_tono_l: .byte $C3, $D4, $B2, $A2, $C3, $E6, $D4, $C3
+br_tono_h: .byte $0F, $0F, $0F, $0E, $0F, $0F, $0F, $0F
 .code
 
 ; Elige el frame de la casilla i según su tipo y estado.
