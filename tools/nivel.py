@@ -41,7 +41,7 @@ build/templo.json, que escribe tools/templo.py datos). Sólo se ven las filas
     E  la puerta del templo (3x3, salida; provisional)
     WW colmillos de piedra (trampa): dos sillares de suelo con ranuras; de ellas
        salen colmillos que ocupan la celda de arriba (ha de ser aire)
-    HH losa que se hunde (trampa): se agrieta al pisarla y, cuando Yara se va,
+    HH losa que se hunde (trampa): se agrieta al pisarla y, a los 40 frames (esté Yara encima o no),
        desaparece un rato (poner agua debajo, o nada: Yara cae); aire encima
     K  estalactita (trampa): de 1 metatile, bajo una cornisa (S o C) y con aire
        debajo; tiembla cuando Yara pasa bajo ella y cae a los 24 frames

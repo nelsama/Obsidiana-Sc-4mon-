@@ -592,6 +592,14 @@ def juego():
     for k, n in enumerate(mitades(hunde_grid())):    # la losa que se hunde, y agrietada (f2)
         colm["HUNDE_" + "ID"[k]] = n
         colm["HUNDEA_" + "ID"[k]] = [(t[0], 2) for t in n]
+    # desmoronándose, con los mismos tiles (el banco está casi lleno): primero un trozo de
+    # arriba cae a la fila de abajo, luego sólo quedan restos abajo (sin suelo: ya no son sólidas)
+    vac = (tuple("0" * 8 for _ in range(8)), 0)
+    (ai, bi, ci, di), (ad, bd, cd, dd) = mitades(hunde_grid())
+    for nom, ti, td in (("HUNDEC1", [vac, bi, ai, di], [ad, vac, cd, bd]),
+                        ("HUNDEC2", [vac, vac, vac, di], [vac, vac, cd, vac])):
+        colm[nom + "_I"] = [(t[0], 2) for t in ti]
+        colm[nom + "_D"] = [(t[0], 2) for t in td]
     for e in range(2):                               # la boca de dardos
         g = boca_grid(e)
         for k, (x0, y0) in enumerate(((0, 0), (16, 0), (0, 16), (16, 16))):
@@ -623,7 +631,7 @@ def juego():
         "LOSA": ([lo[0], lo[1], vacio, vacio], "A"),
         "AGUA": ([sup, sup, hon[0], hon[1]], "M"),
         "AGUA2": ([sup, sup, hon[2], hon[0]], "M"),
-        **{n: (ts, "S" if n.startswith(("COLM", "PLACA", "HUNDE")) else "-") for n, ts in colm.items()},
+        **{n: (ts, "S" if n.startswith(("COLM", "PLACA", "HUNDE")) and not n.startswith("HUNDEC") else "-") for n, ts in colm.items()},
     }
 
 
@@ -882,7 +890,9 @@ PROPS2 = {"SILLAR_TOPE": "S", "SILLAR": "S", "SILLAR_GRIETA": "S",
           # la estalactita (EST, EST_T, EST_M consecutivos: el código los suma)
           "EST": "-", "EST_T": "-", "EST_M": "-",
           # la losa que se hunde: entera y agrietada (como la entera, en el rojo de f2)
-          "HUNDE_I": "S", "HUNDE_D": "S", "HUNDEA_I": "S", "HUNDEA_D": "S"}
+          "HUNDE_I": "S", "HUNDE_D": "S", "HUNDEA_I": "S", "HUNDEA_D": "S",
+          # desmoronándose en dos pasos (ya sin suelo)
+          "HUNDEC1_I": "-", "HUNDEC1_D": "-", "HUNDEC2_I": "-", "HUNDEC2_D": "-"}
 ANIMADOS = ("AGUA", "AGUA2", "HONDA", "ORILLA_I", "ORILLA_D", "HUNDIDO", "HUNDIDO_G")
 
 

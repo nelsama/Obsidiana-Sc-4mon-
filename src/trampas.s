@@ -458,8 +458,10 @@ CUPO = 6
 .endproc
 
 ; La losa que se hunde (tr_c, tr_f; 2 columnas) de la tr_h. Estados: 0 entera;
-; 1 agrietada (40 frames y hasta que Yara se baja de ella); 2 desaparecida
-; (150 frames, y hasta que Yara no esté sobre ella): Yara cae al agua.
+; 1 agrietada (40 frames desde que se pisa, esté Yara encima o no: hay que saltar
+; deprisa; los últimos 20 parpadea, roja y de piedra, cada 2 frames); 2 desmoronándose
+; (12 frames, en dos pasos, sin suelo: quien esté encima cae); 3 desaparecida (150
+; frames, y hasta que Yara no esté sobre ella): el agua.
 .proc hunde
     ldx tr_h
     cpx #4
@@ -489,14 +491,21 @@ CUPO = 6
     beq @ya
     dec ls_t,x
     jmp @sync
-@ya:lda tr_p                ; agrietada del todo: se hunde cuando Yara se baja
+@ya:lda #2                  ; agrietada del todo: se desmorona, esté Yara encima o no
+    sta ls_st,x
+    lda #12
+    sta ls_t,x
     bne @sync
-    lda #2
+@2: cmp #2
+    bne @3
+    dec ls_t,x
+    bne @sync
+    lda #3                  ; desmoronada: bajo el agua
     sta ls_st,x
     lda #150
     sta ls_t,x
     bne @sync
-@2: dec ls_t,x              ; hundida: vuelve a subir si no hay nadie encima
+@3: dec ls_t,x              ; hundida: vuelve a subir si no hay nadie encima
     bne @sync
     jsr encima              ; (A = 0: sigue sobre ella)
     bne @vuelve
@@ -506,14 +515,31 @@ CUPO = 6
     lda #0
     sta ls_st,x
 @sync:
-    ldx tr_h                ; los dos metatiles: entera, agrietada o nada
+    ldx tr_h                ; los dos metatiles: entera, agrietada (vibrando), en trozos o nada
     lda ls_st,x
     beq @e
     cmp #1
     beq @a
+    cmp #2
+    beq @c
     lda #0
     beq @s
-@a: lda #MT_HUNDE+2
+@c: lda ls_t,x              ; 12..7: primer paso; 6..1: el segundo
+    cmp #7
+    lda #MT_HUNDE+4
+    bcs @s
+    lda #MT_HUNDE+6
+    bne @s
+@a: lda ls_t,x              ; parpadea los últimos 20 frames: alterna cada 2
+    cmp #21
+    lda #MT_HUNDE+2
+    bcs @s
+    lda ls_t,x
+    and #2
+    beq @s0
+    lda #MT_HUNDE           ; (parpadea: roja y de piedra)
+    bne @s
+@s0:lda #MT_HUNDE+2
     bne @s
 @e: lda #MT_HUNDE
 @s: sta tr_l
