@@ -182,9 +182,59 @@ def sprites(g):
     return out
 
 
-def cuadros():
-    """Los 9 cuadros: pose * 3 + fase."""
+def cuadros_script():
+    """Los 9 cuadros tal como los dibuja este script: pose * 3 + fase."""
     return [sprites(cabeza(boca, fase, at)) for boca, at in POSES for fase in range(3)]
+
+
+MAT = {"b": FLAGS_BRONCE, "l": FLAGS_HIERRO, "r": FLAGS_CARMESI}     # material -> FLAGS
+INV_MAT = {v: k for k, v in MAT.items()}
+
+
+def lee_retoque():
+    """{k: {(x, y): (material, filas)}} de gfx/objetos/SERP.txt (lo crea tools/exportar_serpiente.py
+    y lo retoca el editor): cuadro SERP_k de 32x24 y, en su línea `#=`, el material de cada
+    baldosa de 8x8 (x,y,material). None si no existe."""
+    import os
+    import re
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gfx", "objetos", "SERP.txt")
+    if not os.path.isfile(ruta):
+        return None
+    ls = [l.rstrip("\r\n") for l in open(ruta, encoding="utf-8")]
+    out, i = {}, 0
+    while i < len(ls):
+        m = re.match(r"^parte\s+SERP_(\d+)\s+(\d+)x(\d+)\s*(#.*)?$", ls[i])
+        if not m:
+            i += 1
+            continue
+        w, h = int(m[2]), int(m[3])
+        filas = [l.replace(".", "0") for l in ls[i + 1:i + 1 + h]]
+        assert len(filas) == h and all(len(f) == w and set(f) <= set("0123") for f in filas), \
+            "SERP.txt: bloque SERP_%s mal formado" % m[1]
+        mats = {}
+        for t in (m[4] or "").split("#=", 1)[-1].split():
+            x, y, k = t.rstrip("!").split(",")
+            mats[(int(x), int(y))] = k
+        out[int(m[1])] = (filas, mats)
+        i += 1 + h
+    return out
+
+
+def cuadros():
+    """Los 9 cuadros: pose * 3 + fase. Los de gfx/objetos/SERP.txt sustituyen a los del script."""
+    base = cuadros_script()
+    ret = lee_retoque()
+    if not ret:
+        return base
+    for k, (filas, mats) in ret.items():
+        c = []
+        for cy in range(3):
+            for cx in range(4):
+                celda = [f[cx * 8:cx * 8 + 8] for f in filas[cy * 8:cy * 8 + 8]]
+                if any(ch != "0" for f in celda for ch in f):
+                    c.append((cx * 8, cy * 8 + HUD, MAT[mats.get((cx * 8, cy * 8), "l")], celda))
+        base[k] = c
+    return base
 
 
 # --- El cuerpo: placas de piedra solapadas (8x8, se dibujan al doble) ---------
