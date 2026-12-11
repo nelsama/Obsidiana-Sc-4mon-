@@ -287,16 +287,32 @@ def losa():
 
 
 def tocon():
-    """Una columna de la ciudad ahogada que sale del agua detrás del juego
-    (decorado, f3: no se pisa). Arriba rota; 1 sombra, 2 filo con luz."""
+    """Una columna rota de la ciudad ahogada que asoma del agua detrás del juego (decorado: no
+    se pisa), en la piedra de f0 (1 sombra, 2 cuerpo, 3 luz). Fuste acanalado y, arriba, el
+    quiebre: una fractura irregular con la cara de rotura clara. El banco de tiles del mundo 2
+    está lleno: son 6 tiles distintos (la mitad de arriba rota, la de abajo con la junta entre
+    tambores y la desportilladura, y el fuste liso, que se repite)."""
     top = rejilla(16, 16)
     fus = rejilla(16, 16)
+    # acanaladuras: 1 contorno / ranura, 3 luz a su izquierda, 2 cuerpo
+    cols = {2: 1, 3: 3, 4: 2, 5: 2, 6: 2, 7: 3, 8: 2, 9: 2, 10: 2, 11: 3, 12: 2, 13: 1}
     for y in range(16):
-        for x in range(3, 13):
-            roto = y < 3 and (x * 5 + y * 3) % 7 < 3 + y
-            if not roto:
-                top[y][x] = 2 if x == 3 or y == 3 else 1
-            fus[y][x] = 2 if x == 3 else 1
+        for x, v in cols.items():
+            fus[y][x] = v
+            top[y][x] = v
+    for x in range(2, 14):                          # la junta entre dos tambores: labio y sombra
+        top[8][x] = 3 if cols[x] != 1 else 1
+        top[9][x] = 1
+    for (x, y) in ((4, 12), (5, 12), (4, 13), (11, 14)):   # una desportilladura y una grieta
+        top[y][x] = 1
+    # roto en diagonal, más alto a la izquierda (todo en la mitad de arriba del metatile)
+    alto = {2: 1, 3: 1, 4: 2, 5: 3, 6: 3, 7: 4, 8: 5, 9: 5, 10: 6, 11: 6, 12: 7, 13: 7}
+    for x, a in alto.items():
+        for y in range(0, a):
+            top[y][x] = 0
+        top[a][x] = 3                               # la cara de la fractura, clara
+        if a + 1 < 8 and top[a + 1][x] == 2:
+            top[a + 1][x] = 1                       # y su sombra
     return top, fus
 
 
@@ -619,8 +635,8 @@ def juego():
     for n, g in [("COLM", suelo_colmillos())] + [("ALTO%d" % a, colmillos_par(a)) for a in COLM_ALTOS]:
         colm[n + "_I"], colm[n + "_D"] = mitades(g)
     return {
-        "TOCON": (corta16(t0, 3), "-"),
-        "TOCON_FUSTE": (corta16(t1, 3), "-"),
+        "TOCON": (corta16(t0, 0), "-"),
+        "TOCON_FUSTE": (corta16(t1, 0), "-"),
         "SILLAR_TOPE": (s0, "S"),
         "SILLAR": (s1, "S"),
         "SILLAR_GRIETA": (s2, "S"),
