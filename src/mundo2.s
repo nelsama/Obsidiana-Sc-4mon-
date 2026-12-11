@@ -1161,9 +1161,7 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
 @pon:
     asl
     asl
-    asl                     ; 8 patrones por cuadro
-    clc
-    adc #P_SALP
+    asl                     ; 8 posiciones por cuadro (salp_tab da el patrón de cada una)
     sta e_k
     lda sx
     pha
@@ -1183,10 +1181,13 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     sta t_i
 @f: lda #4
     sta t_n
-@l: lda e_k
+@l: ldx e_k
+    lda salp_tab,x
+    cmp #$FF                ; posición vacía: no gasta sprite
+    beq @v
     ldy #FL_SALP
     jsr sprite
-    jsr a_la_derecha
+@v: jsr a_la_derecha
     inc e_k
     dec t_n
     bne @l
@@ -1890,6 +1891,8 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
 sale_x: .byte 8, 14, <-8, <-6
 sale_y: .byte <-21, <-12, <-21, <-12
 vel_x:  .byte 48, 32, <-48, <-32
+salp_tab:
+    W2E_SALP_TAB
 registros:
     W2E_REGISTROS
 tea_pos:

@@ -198,6 +198,19 @@ def main(salida, spr, inc):
     for k in range(3):
         f = salpicadura(k)
         salp += [planos([r[x:x + 8] for r in f[y:y + 8]]) for y in (0, 8) for x in range(0, 32, 8)]
+    # Sus 24 posiciones (3 cuadros de 4x2) repiten patrones y 4 están vacías: una tabla da el
+    # patrón de cada una ($FF: no se dibuja) y los distintos van a los huecos que dejan el
+    # cuerpo y el polvo de la Serpiente (antes ocupaban 232-255 seguidos y los pisaban).
+    huecos = [n for n in range(P_SALP, 256) if not P_SERPC <= n < P_POLVO + 2]
+    salp_pat, salp_tab = {}, []
+    for b in salp:
+        if not any(b):
+            salp_tab.append(255)
+            continue
+        if b not in salp_pat:
+            assert len(salp_pat) < len(huecos), "no caben los patrones de la salpicadura"
+            salp_pat[b] = huecos[len(salp_pat)]
+        salp_tab.append(salp_pat[b])
 
     cuerpo = b"".join(bytes([1, P_SERPC + k]) + planos(f) for k, f in enumerate(serpiente.cuerpo_patrones()))
     base = open(os.path.join(os.path.dirname(spr), "W1S.CHR"), "rb").read()
@@ -207,13 +220,14 @@ def main(salida, spr, inc):
     extra = b"".join(bytes([1, P_FLECHA + k]) + b for k, b in enumerate(fl))
     extra += b"".join(bytes([1, n]) + b for b, n in fijos.items())
     extra += b"".join(bytes([1, P_ESTAL + k]) + b for k, b in enumerate(clavo))
-    extra += b"".join(bytes([1, P_SALP + k]) + b for k, b in enumerate(salp))
+    extra += b"".join(bytes([1, n]) + b for b, n in salp_pat.items())
     extra += cuerpo
     extra += b"".join(bytes([1, P_POLVO + k]) + planos(f) for k, f in enumerate(serpiente.polvo_patrones()))
     open(spr, "wb").write(base[:i] + extra + base[i:])
 
     with open(inc, "w") as f:
         f.write("; Generado por tools/w2ene.py: no editar a mano.\n")
+        f.write(".macro W2E_SALP_TAB\n    .byte %s\n.endmacro\n" % ",".join(str(v) for v in salp_tab))
         for n, k in inicio:
             f.write("%s = %d\n" % (n, k))
         f.write("P_FLECHA2 = %d\n" % P_FLECHA)
