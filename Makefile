@@ -103,7 +103,7 @@ output/sd/W1L4.CHR: $(G)/rio.json $(G)/gfx.inc tools/chr_nivel.py
 
 # El campamento del Cazador (1-5): sus tiles y metatiles, y los patrones y
 # frames del jefe (W1L5.CHR, build/cazador.inc).
-$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc gfx/fondo/tiles.txt gfx/fondo/metatiles.txt
+$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc $(wildcard gfx/jefe/*.txt) gfx/fondo/tiles.txt gfx/fondo/metatiles.txt
 	python tools/campamento.py $(G)/campamento.json $(G)/cazador.inc
 output/sd/W2L5.CHR: tools/barra2.py tools/chr_nivel.py output/sd/W2.CHR
 	python tools/barra2.py output/sd/W2.CHR $@

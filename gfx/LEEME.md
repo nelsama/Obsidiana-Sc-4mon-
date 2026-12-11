@@ -21,6 +21,7 @@ python tools/editor_sprites.py
 | `enemigos/frames.txt` | qué paleta usa cada frame de enemigo |
 | `enemigos/soldado.txt`, `soldado_frames.txt` | soldado y arquero del mundo 1 |
 | `enemigos/perro.txt`, `perro_frames.txt` | el perro del yelmo |
+| `jefe/cazador.txt` | las poses del Cazador (jefe del 1-5); `tools/exportar_cazador.py` las crea, `tools/cazador.py` las lee |
 | `objetos/ARQ.txt`... | cuadros de los sprites que dibuja un script, para retocarlos a mano (ver abajo) |
 
 La lanza de Yara (`LANZA_V`, `LANZA_H` en `yara/animaciones.txt`) usa tres colores propios, `a`,

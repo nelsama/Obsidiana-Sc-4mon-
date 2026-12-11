@@ -173,6 +173,34 @@ POSES = [("QUIETO", pose()),
          ("SILBA", pose(SILBA))]
 
 
+def _poses_de_archivo():
+    """Las poses de gfx/jefe/cazador.txt (tools/exportar_cazador.py las crea; el editor las
+    retoca). Sustituyen a las que dibuja este script; sin archivo, salen del script."""
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "gfx", "jefe", "cazador.txt")
+    if not os.path.isfile(ruta):
+        return None
+    ls = [l.rstrip("\r\n") for l in open(ruta, encoding="utf-8")]
+    out, i = {}, 0
+    while i < len(ls):
+        p = ls[i].split()
+        if len(p) == 3 and p[0] == "parte":
+            w, h = (int(v) for v in p[2].split("x"))
+            filas = [f.replace("0", ".") for f in ls[i + 1:i + 1 + h]]
+            assert len(filas) == h and all(len(f) == w and set(f) <= set(".123") for f in filas), \
+                "gfx/jefe/cazador.txt: bloque %s mal formado" % p[1]
+            out[p[1]] = filas
+            i += 1 + h
+        else:
+            i += 1
+    return out
+
+
+_ARCH = _poses_de_archivo()
+if _ARCH:
+    POSES = [(n, _ARCH.get(n, f)) for n, f in POSES]
+
+
 def variante(v):
     out = []
     for n, f in POSES:
