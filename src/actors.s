@@ -17,7 +17,8 @@
 .import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
-.import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha
+.import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha, pq_put
+.importzp niv_num, frames
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
@@ -27,6 +28,9 @@
 .exportzp act_n, j_vida
 
 MAX_ACT = 8
+N_BR = 8                    ; brasas de la aldea (sprites SPR_BR..SPR_BR+7)
+SPR_BR = 24
+BR_VIDA = 110
 T_SOLDADO = 1
 T_PERRO   = 2
 T_ARQUERO = 3
@@ -96,6 +100,10 @@ a_ori:  .res MAX_ACT        ; índice en la lista ($FF = no viene de la lista)
 a_anim: .res MAX_ACT
 a_dist: .res MAX_ACT        ; recorrido de la flecha
 sl_fin: .res 1              ; primer sprite que no es de los enemigos
+br_act: .res 1              ; 1-1, la aldea a la vista: las brasas (sprites 24-31) y el brillo
+br_n:   .res 1              ; siguiente punto de salida de la tabla
+br_t:   .res N_BR           ; edad de cada brasa (frames)
+br_s:   .res N_BR           ; su punto de salida
 chispas: .res 1             ; act_dibuja: chispas que quedan para el final
 de_y:   .res 1
 l_flag: .res 32             ; por enemigo de la lista: 0 dormido, 1 activo, 2 muerto
@@ -117,6 +125,7 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     bne @sl
     ldy #30
 @sl:sty sl_fin
+    jsr br_init
     jsr w2_init
     lda k0
     sta a_ini               ; nivel nuevo: los de la pantalla salen con el fundido;
@@ -1695,6 +1704,7 @@ j_fin:
 ; al final las chispas de los golpes. (Después de jug_dibuja: con y_mpack, Yara
 ; ya ha escrito los sprites 11 y 12.)
 .proc act_dibuja
+    jsr br_modo
     lda #SLOT0
     ldy y_mpack
     beq @s
@@ -1753,8 +1763,239 @@ j_fin:
     inx
     bne @off
 @fin:
+    jmp brasas
+.endproc
+
+; ---------------------------------------------------------------------------
+; La aldea ardiendo (1-1): brasas que suben de los techos y el brillo del
+; incendio (el color de las llamas parpadea). Sólo mientras la aldea está a la
+; vista (cámara en las primeras columnas); entonces los sprites 24-31 son
+; suyos (sl_fin = 24) y después vuelven a ser de los enemigos.
+.proc br_init
+    lda #0
+    sta br_act
+    sta br_n
+    ldx #N_BR-1
+@i: txa
+    sta br_s,x
+    asl                     ; (escalonadas: no salen todas a la vez)
+    asl
+    sta k1
+    txa
+    asl
+    asl
+    asl
+    clc
+    adc k1
+    sta br_t,x
+    dex
+    bpl @i
     rts
 .endproc
+
+.proc br_modo
+    lda mundo
+    cmp #1
+    bne @no
+    lda niv_num
+    cmp #1
+    bne @no
+    lda cam_x+1
+    beq @si
+    cmp #1
+    bne @no
+    lda cam_x
+    cmp #144                ; (hasta la columna 25)
+    bcs @no
+@si:
+    lda #SPR_BR
+    sta sl_fin
+    lda #1
+    sta br_act
+    rts
+@no:
+    lda br_act
+    beq @r
+    lda #0
+    sta br_act
+    lda #SLOT_FIN           ; los sprites vuelven a los enemigos y el color, a su sitio
+    sta sl_fin
+    ldy #10
+    ldx #<$0A43
+    lda #>$0A43
+    jmp pq_put
+@r: rts
+.endproc
+
+.proc brasas
+    lda br_act
+    bne @on
+    rts
+@on:
+    lda frames              ; el brillo: cada 4 frames, otro tono de la llama
+    and #3
+    bne @b
+    lda frames
+    lsr
+    lsr
+    sta k0
+    lsr
+    lsr
+    lsr
+    eor k0
+    and #7
+    tax
+    lda br_tono_l,x
+    sta k2
+    lda br_tono_h,x
+    ldx k2
+    ldy #10
+    jsr pq_put
+@b:
+    ldx #N_BR-1
+@e: stx k1
+    inc br_t,x
+    lda br_t,x
+    cmp #BR_VIDA
+    bcc @vive
+    lda #0
+    sta br_t,x
+    ldy br_n                ; sale de otro punto de los techos
+    iny
+    cpy #12
+    bcc @n
+    ldy #0
+@n: sty br_n
+    tya
+    sta br_s,x
+@vive:
+    ldy br_s,x
+    lda br_xl,y             ; X: salida + deriva con el viento + vaivén
+    sta sx
+    lda br_xh,y
+    sta sx+1
+    lda br_t,x
+    lsr
+    lsr
+    lsr
+    clc
+    adc sx
+    sta sx
+    bcc @sw
+    inc sx+1
+@sw:lda br_t,x
+    lsr
+    lsr
+    sta k0
+    txa
+    asl
+    clc
+    adc k0
+    and #7
+    tay
+    lda br_vaiven,y
+    clc
+    adc sx
+    sta sx
+    bcc @px
+    inc sx+1
+@px:lda sx                  ; a pantalla
+    sec
+    sbc cam_x
+    sta sx
+    lda sx+1
+    sbc cam_x+1
+    sta sx+1
+    beq @xok
+    cmp #1
+    bne @fuera
+    lda sx
+    cmp #<320
+    bcs @fuera
+@xok:
+    ldy br_s,x              ; Y: sube más deprisa unas que otras
+    lda br_t,x
+    lsr
+    sta k2
+    txa
+    and #1
+    beq @y
+    lda br_t,x
+    lsr
+    lsr
+    clc
+    adc k2
+    sta k2
+@y: lda br_y,y
+    sec
+    sbc k2
+    bcc @fuera
+    cmp #28
+    bcc @fuera
+    sta sy
+    lda br_t,x              ; el dibujo según la edad (se apaga parpadeando)
+    cmp #95
+    bcc @pat
+    and #1
+    bne @fuera
+    lda br_t,x
+@pat:
+    cmp #75
+    bcs @p3
+    cmp #40
+    bcs @p2
+    txa
+    and #1
+    clc
+    adc #73
+    bne @pon                ; (73 o 74: tres chispitas)
+@p2:lda #75
+    bne @pon
+@p3:lda #76
+@pon:
+    sta k2
+    ldx k1
+    lda x5+SPR_BR,x
+    tay
+    lda sx
+    sta OAM_X,y
+    lda sy
+    sta OAM_Y,y
+    lda k2
+    sta OAM_T,y
+    lda sx+1
+    and #1
+    asl
+    asl
+    ora #$1A                ; paleta de sprite 6, al doble de tamaño
+    sta OAM_F,y
+    jmp @sig
+@fuera:
+    ldx k1
+    lda x5+SPR_BR,x
+    tay
+    lda #SPR_OFF
+    sta OAM_Y,y
+@sig:
+    ldx k1
+    dex
+    bmi @rf
+    jmp @e
+@rf:
+    rts
+.endproc
+
+.rodata
+; Puntos de salida de las brasas (X del mundo menos 2, Y en pantalla): los techos
+; de las dos chozas.
+br_xl:    .byte 68, 80, 90, 98, 74, 86, 42, 54, 64, 48, 72, 58
+br_xh:    .byte 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
+br_y:     .byte 108, 116, 124, 130, 136, 120, 126, 134, 122, 138, 130, 118
+br_vaiven: .byte 0, 1, 3, 4, 4, 3, 1, 0
+; Tonos del color 2 de la paleta 2 (las llamas), RGB444 (A43 es el normal).
+br_tono_l: .byte $43, $54, $65, $32, $43, $76, $54, $43
+br_tono_h: .byte $0A, $0B, $0C, $09, $0A, $0D, $0B, $08
+.code
 
 ; Elige el frame de la casilla i según su tipo y estado.
 .proc frame_de
