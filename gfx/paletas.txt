@@ -13,3 +13,4 @@ s3 101 963 86B      # lanza: obsidiana oscura, madera, brillo de la obsidiana
 s4 110 332 DA5      # perro del imperio: pelo oscuro, gris, bronce del yelmo (FLAGS $08)
 s5 C42 821 E86      # pelo de Yara (pelirroja): rojo, sombra caoba, piel con luz (FLAGS $09)
 s6 E50 FC3 FFB      # brasas del incendio de la aldea (FLAGS $0A)
+f6 301 A43 EDB      # copia de f2 para el HUD del mundo 1 (PAL_HUD): sus llamas hacen parpadear la f2

@@ -90,7 +90,14 @@ N_BARRA   = 8               ; segmentos (la vida del Cazador)
     sta c_col
     iny
     lda (h_p),y
-    sta c_pal
+    cmp #PAL_TEXTO          ; en el mundo 1, el HUD usa la copia de la paleta 2 (PAL_HUD):
+    bne @sp                 ; las llamas de la aldea hacen parpadear la 2
+    lda mundo
+    cmp #2
+    lda #PAL_TEXTO
+    bcs @sp
+    lda #PAL_HUD
+@sp:sta c_pal
 @car:
     iny
     lda (h_p),y

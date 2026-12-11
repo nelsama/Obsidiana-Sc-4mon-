@@ -102,6 +102,7 @@ a_dist: .res MAX_ACT        ; recorrido de la flecha
 sl_fin: .res 1              ; primer sprite que no es de los enemigos
 br_act: .res 1              ; 1-1, la aldea a la vista: las brasas (sprites 24-31) y el brillo
 br_n:   .res 1              ; siguiente punto de salida de la tabla
+br_pal: .res 1              ; 1 = el color de las llamas (paleta 2) está tocado
 br_t:   .res N_BR           ; edad de cada brasa (frames)
 br_s:   .res N_BR           ; su punto de salida
 chispas: .res 1             ; act_dibuja: chispas que quedan para el final
@@ -1775,6 +1776,7 @@ j_fin:
     lda #0
     sta br_act
     sta br_n
+    sta br_pal
     ldx #N_BR-1
 @i: txa
     sta br_s,x
@@ -1820,6 +1822,12 @@ j_fin:
     sta br_act
     lda #SLOT_FIN           ; los sprites vuelven a los enemigos y el color, a su sitio
     sta sl_fin
+    lda #0
+    sta br_pal
+    ldy #10                 ; (las llamas, a su color)
+    ldx #<$0A43
+    lda #>$0A43
+    jsr pq_put
     ldy #58
     ldx #<$0FC3
     lda #>$0FC3
@@ -1844,12 +1852,37 @@ j_fin:
     lsr
     eor k0
     and #7
+    sta k0
     tax
     lda br_tono_l,x
     sta k2
     lda br_tono_h,x
     ldx k2
-    ldy #58                 ; (la paleta 6: sólo las brasas; la 2 la comparten ruinas y corazones)
+    ldy #58                 ; las brasas (paleta 6, sólo suya)
+    jsr pq_put
+    lda cam_x+1             ; y las llamas (paleta 2: la comparten las ruinas, y su
+    bne @nof                ; bloque, en la columna 35, no se ve hasta que la cámara pasa de 240)
+    lda cam_x
+    cmp #240
+    bcs @nof
+    ldx k0
+    lda br_llama_l,x
+    sta k2
+    lda br_llama_h,x
+    ldx k2
+    ldy #10
+    jsr pq_put
+    lda #1
+    sta br_pal
+    bne @b
+@nof:
+    lda br_pal
+    beq @b
+    lda #0
+    sta br_pal
+    ldy #10
+    ldx #<$0A43
+    lda #>$0A43
     jsr pq_put
 @b:
     ldx #N_BR-1
@@ -1992,6 +2025,9 @@ br_xl:    .byte 68, 80, 90, 98, 74, 86, 42, 54, 64, 48, 72, 58
 br_xh:    .byte 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1
 br_y:     .byte 108, 116, 124, 130, 136, 120, 126, 134, 122, 138, 130, 118
 br_vaiven: .byte 0, 1, 3, 4, 4, 3, 1, 0
+; Tonos del color 2 de la paleta 2 (las llamas), RGB444 (A43 es el normal).
+br_llama_l: .byte $43, $54, $65, $32, $43, $76, $54, $43
+br_llama_h: .byte $0A, $0B, $0C, $09, $0A, $0D, $0B, $08
 ; Tonos del color 2 de la paleta de sprite 6 (las brasas), RGB444 (FC3 es el normal).
 br_tono_l: .byte $C3, $D4, $B2, $A2, $C3, $E6, $D4, $C3
 br_tono_h: .byte $0F, $0F, $0F, $0E, $0F, $0F, $0F, $0F

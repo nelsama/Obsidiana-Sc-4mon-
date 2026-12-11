@@ -131,6 +131,8 @@ PAL_SUELO = 0
 PAL_VERDE = 1
 PAL_TEXTO = 2               ; también ruinas y corazones
 PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
+PAL_HUD   = 6               ; copia de la 2 (f6 de paletas.txt) para el HUD del mundo 1: las llamas
+                            ; hacen parpadear la 2 y los corazones no deben
 
 ; --- RAM del nivel (PLAN.md §3) ---
 ; Desde el 2026-11-30 el código llega hasta $3DFF (1,5 KB más): la lista de
