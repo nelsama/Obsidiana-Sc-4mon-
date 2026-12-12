@@ -10,9 +10,9 @@
 ......................................................................................................................................................
 ......................................................................................................................................................
 ......................................................................................................................................................
-.......................j.................j................j........................j.......j..............SS........j.........................EEE...C.
+.......................j.................j................j........................j.......j........................j.........................EEE...C.
 ....................................M.Z.........x.t.........M...............................................a.................................EEE...C.
-P.....M........f....c.....M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x...........M...............f......m......EEE...C.
+P.....M........f....c.....M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x.....SSSS..M...............f......m......EEE...C.
 SSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..HH.SSSSSSSWWSSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..........v..........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
