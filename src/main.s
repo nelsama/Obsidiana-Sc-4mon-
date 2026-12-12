@@ -98,7 +98,17 @@ con_ram:
     jsr partida_nueva
 @prueba:
     jsr jugar
-    bcs @prueba
+    bcc @nueva_p
+.if .defined(TEMPLO) .and (.not .defined(NIV_W2)) .and (.not .defined(JEFE2))
+    ; TEMPLO=1 a secas: el mundo 2 entero, del 2-1 al 2-5 y vuelta al 2-1
+    inc niv_num
+    lda niv_num
+    cmp #6
+    bcc @prueba
+    lda #1
+    sta niv_num
+.endif
+    bcs @prueba             ; (C = 1: superado)
     bcc @nueva_p
 .else
 @titulo:

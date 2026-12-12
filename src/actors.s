@@ -125,10 +125,6 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     cmp #2
     bne @sl
     ldy #30
-    lda niv_num             ; en el 2-5 el sol no se dibuja: la Serpiente (19 sprites) usa
-    cmp #5                  ; también el 30 y el 31 (con la muerte de Yara sólo quedan 17)
-    bne @sl
-    ldy #32
 @sl:sty sl_fin
     jsr br_init
     jsr w2_init
@@ -1588,7 +1584,7 @@ j_fin:
     sta a_vx,x
     lda #S_ATURDE
     sta a_est,x
-    lda #14
+    lda #26                 ; se tambalea y cae (trampas.s, @aturde)
     sta a_t,x
     rts
 @sretro:
@@ -1599,6 +1595,8 @@ j_fin:
     rts
 @sp: jmp @para
 @sclava:
+    lda a_vy,x              ; (recién caída: aún no se la hiere)
+    bne @sp
     lda #0
     jsr chispa
     ldx i
@@ -1767,6 +1765,17 @@ j_fin:
     beq @s
     lda #SLOT0_MUERE
 @s: sta sl
+    lda #30                 ; (30 y 31: el sol, o el polvo del 2-5)
+    ldy y_mpack             ; con Yara muerta sólo quedan 17 sprites: en el 2-5 la
+    beq @f                  ; Serpiente (19) usa también el 30 y el 31 (sin polvo)
+    ldy mundo
+    cpy #2
+    bne @f
+    ldy niv_num
+    cpy #5
+    bne @f
+    lda #32
+@f: sta sl_fin
     ldx #MAX_ACT-1          ; el jefe, antes que nada
 @j: lda a_tipo,x
     cmp #T_JEFE

@@ -783,6 +783,7 @@ CUPO = 6
 ; Ciclo: acecha (sigue a Yara por arriba) -> atrás (abre la boca) -> embiste (cae
 ; sobre donde estaba Yara) -> clavada (aturdida: sólo ahora se la hiere) -> se
 ; retira. Sin vida: parpadea 90 frames y acaba el nivel.
+AT_MAX   = 126                ; X más a la derecha donde aterriza aturdida (la poza empieza en 160)
 SERP_MIN = 6                ; X más a la izquierda de la cabeza: llega a Yara pegada a la pared
 SERP_X0  = 104              ; reposo
 SERP_Y0  = 88
@@ -1080,11 +1081,7 @@ HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza
 @falla:                     ; la embestida da en el suelo: no la clava
     lda #SERP_SUELO
     sta a_y,x
-    lda #14
-    sta s_polvo
-    lda a_xl,x
-    sta s_px
-    lda #FX_GOLPE
+    lda #FX_GOLPE           ; (sin polvo: sólo sale cuando cae aturdida y tiembla el suelo)
     jsr snd_play
     ldx i
     lda a_yf,x
@@ -1101,9 +1098,33 @@ HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza
     lda #20
     sta a_t,x
     rts
-@aturde:                    ; cae al suelo donde está
-    lda a_xl,x
+@aturde:                    ; se tambalea hacia arriba (a_t 26..14) y cae delante de Yara
+    lda a_t,x
+    cmp #26
+    bne @a1
+    lda y_wx+1              ; aterriza un poco más adelante que Yara (su cara, 16 px);
+    bne @a0                 ; si está en la orilla del agua, a su lado: no flota sobre la poza
+    lda y_wx
+    clc
+    adc #16
+    bcs @a0
+    cmp #AT_MAX
+    bcc @a2
+@a0:lda #AT_MAX
+@a2:sta emb_x
+@a1:lda emb_x
     sta s_tx
+    lda a_t,x
+    cmp #14
+    bcc @cae
+    lda #SERP_SUELO-30
+    sta s_ty
+    lda #2
+    sta s_sh
+    jsr acerca
+    dec a_t,x
+    rts
+@cae:
     lda #SERP_SUELO
     sta s_ty
     lda #1
@@ -1121,6 +1142,8 @@ HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza
     sta a_est,x
     lda #100
     sta a_t,x
+    lda #24                 ; no se la hiere hasta que se vea el golpe y el polvo
+    sta a_vy,x
     lda #14                 ; el polvo del golpe, a los lados de la cabeza
     sta s_polvo
     lda a_xl,x
