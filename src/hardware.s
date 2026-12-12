@@ -101,6 +101,7 @@ PISTA_VICTORIA = 4          ; fanfarria de fin de nivel (no se repite)
 PISTA_SERPIENTE = 5         ; 2-5, el jefe del mundo 2
 PISTA_TEMPLO_A = 6          ; 2-1 y 2-2, marcha del templo hundido
 PISTA_TEMPLO_B = 7          ; 2-3 y 2-4, la persecución
+PISTA_SUSPENSO = 8          ; 2-5, mientras la Serpiente sale de la poza
 
 ; --- Bits de joy / joy_new (input.s) ---
 J_LEFT  = $01
@@ -155,33 +156,34 @@ PAL_HUD   = 6               ; copia de la 2 (f6 de paletas.txt) para el HUD del 
 ; PSRAM; en la RAM sólo quedan sus tablas (YANI, MANI). Todo lo de CARGA a
 ; ACT_LISTA sube $A00 y el código llega hasta $4EBF.
 ; 2026-12-07 (fase PSRAM P4): ya no hay búfer CARGA (gráficos, pantallas, nivel
-; y tiles animados se leen de la PSRAM): el código llega hasta $5ABF (desde 2026-12-12).
-NIVEL    = $5AC0            ; columnas de metatiles, 13 bytes cada una (182: hasta $63FF)
-MTT_TL   = $6400            ; tablas de metatiles, 256 entradas cada una
-MTT_TR   = $6500
-MTT_BL   = $6600
-MTT_BR   = $6700
-MTT_PAL  = $6800            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
-MTT_PROP = $6900            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
-ACT_LISTA = $6A00           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
+; y tiles animados se leen de la PSRAM): el código llega hasta $59BF (desde 2026-12-12).
+NIVEL    = $59C0            ; columnas de metatiles, 13 bytes cada una (182: hasta $62FF)
+MTT_TL   = $6300            ; tablas de metatiles, 256 entradas cada una
+MTT_TR   = $6400
+MTT_BL   = $6500
+MTT_BR   = $6600
+MTT_PAL  = $6700            ; 2 bits por tile: AI 1:0, AD 3:2, BI 5:4, BD 7:6
+MTT_PROP = $6800            ; 1 sólido, 2 sólo por arriba, 4 mortal, 8 se trepa
+ACT_LISTA = $6900           ; enemigos del nivel: n y n x (tipo, columna, fila); como mucho
                             ; 32 (97 B): hasta $6D7F
 ; (2026-11-30: con los 4 frames de trepar, YARA.ANI no cabía; ANI baja a
 ; $6200 y la música sube hasta las variables. 2026-12-01: con agacharse,
 ; ANI baja a $6180 y la música, 32 bytes más arriba. 2026-12-05: el índice de
 ; patrón pasa a 9 bits (hasta 512 patrones) y la tabla de frames gana 1 B por
 ; frame: la música y las variables suben $100 (las variables sobraban: 421 B)
-YANI     = $6A80            ; las tablas de YARA.ANI (frames 11 B, pelo y 9.º bit:
+YANI     = $6980            ; las tablas de YARA.ANI (frames 11 B, pelo y 9.º bit:
 YANI_MAX = $03E0            ; 13 B por frame); sus patrones, en la PSRAM
-MANI     = $6E60            ; las tablas de MUERTE.ANI (M_TAB, registros,
+MANI     = $6D60            ; las tablas de MUERTE.ANI (M_TAB, registros,
 MANI_MAX = $0308            ; secuencias); sus patrones, en la PSRAM
 ; (2026-12-09: la música del jefe 2 pide sitio: las tablas de YARA.ANI usan 988 B
 ; de 1280 y las de MUERTE.ANI 764 de 864; YANI_MAX y MANI_MAX bajan a lo justo y MUS sube: MUS_MAX +$180)
 ; (2026-12-10: la muerte retocada a mano pide una baldosa más: MANI_MAX +8 (de 768 a 776) y MUS sube 8;
 ; MUS_MAX baja de 2016 a 2008 B, la música ocupa 1986)
-MUS      = $7168            ; MUSICA.SND, las canciones
+MUS      = $7068            ; MUSICA.SND, las canciones
 ; (2026-12-12: la música del templo (2 canciones más) pide $300: el código reservaba hasta $5DBF y
 ; acaba en $56AF; todo de NIVEL a MANI baja $300 y MUS_MAX sube a 2776 B)
-MUS_MAX  = $0AD8
+; (y $100 más para la pista de suspenso del 2-5: el código llega hasta $59BF)
+MUS_MAX  = $0BD8
 ANI_FIN  = $7C40            ; (ahí empiezan las variables)
 P_SOLIDO = $01
 P_ARRIBA = $02

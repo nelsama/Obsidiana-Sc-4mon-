@@ -125,6 +125,10 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     cmp #2
     bne @sl
     ldy #30
+    lda niv_num             ; en el 2-5 el sol no se dibuja: la Serpiente (19 sprites) usa
+    cmp #5                  ; también el 30 y el 31 (con la muerte de Yara sólo quedan 17)
+    bne @sl
+    ldy #32
 @sl:sty sl_fin
     jsr br_init
     jsr w2_init

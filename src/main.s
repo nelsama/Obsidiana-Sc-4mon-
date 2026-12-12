@@ -257,7 +257,7 @@ con_ram:
     lda niv_num             ; mundo 2: el 2-5 es el de la Serpiente
     cmp #5
     bne @viaje
-    lda #PISTA_SERPIENTE
+    lda #PISTA_SUSPENSO     ; la espera; cuando sale la Serpiente, la del jefe
     bne @musica
 @viaje:
     cmp #3                  ; 2-1 y 2-2: la marcha; 2-3 y 2-4: la persecución

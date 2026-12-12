@@ -382,6 +382,27 @@ def templo_b():
                    filtro=(700, 1300, 200, 0.6), voz_fx=(0, 1))
 
 
+# ------------------------------------------------------------ 9. suspenso (2-5, antes del jefe)
+def suspenso():
+    """La espera ante la Serpiente: dos graves que se rozan (un triángulo en Do 2 y, un semitono
+    arriba, un bordón de pulso filtrado) y baten como un temblor de fondo, con latidos de timbal
+    (uno por compás), y una nota aguda suelta que roza el tritono. 4 compases en bucle; los
+    efectos toman la melodía y el triángulo grave: el bordón y los latidos no se cortan."""
+    bordon_i = Inst("pulso", 9, 9, 12, 10, pw=0.2, barrido=0.002, filtro=True, vol=2.0)
+    bordon = []
+    for _ in range(4):
+        bordon += ["C#2", "."] + ["."] * 14
+    ritmo = pasos(["T . . T . . . . . . . . . . . ."] * 4)
+    bajo_d = percusion(bordon_i, 1.0)
+    bajo = bajo_con(bordon, ritmo)
+    sub_i = Inst("tri", 9, 9, 13, 11, vol=2.0)
+    sub = larga(("C2", 32), ("F#1", 32))
+    mel_i = Inst("pulso", 10, 10, 10, 11, pw=0.3, vib=0.25, vib_v=4, vol=0.6)
+    mel = larga(("-", 16), ("F#5", 6), ("-", 10), ("-", 16), ("G5", 4), ("F#5", 12))
+    return Cancion("suspenso", 10, [(mel_i, mel), (sub_i, sub), (bajo_d, bajo)],
+                   filtro=(300, 600, 400, 0.7), voz_fx=(0, 1))
+
+
 # ------------------------------------------------------------ efectos
 HW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "hardware.s")
 
@@ -438,7 +459,8 @@ def canciones():
     """Las canciones en el orden de PISTA_* (src/hardware.s)."""
     p = constantes("PISTA_")
     fn = {"HISTORIA": historia, "ALDEA": aldea, "VIAJE": viaje, "CAZADOR": cazador,
-          "VICTORIA": victoria, "SERPIENTE": serpiente, "TEMPLO_A": templo_a, "TEMPLO_B": templo_b}
+          "VICTORIA": victoria, "SERPIENTE": serpiente, "TEMPLO_A": templo_a, "TEMPLO_B": templo_b,
+          "SUSPENSO": suspenso}
     return [fn[k]() for k in sorted(p, key=p.get)]
 
 
@@ -491,7 +513,7 @@ def wavs(carpeta):
     random.seed(7)
     p = constantes("PISTA_")
     for nombre, vueltas in (("HISTORIA", 1), ("ALDEA", 1), ("VIAJE", 2), ("CAZADOR", 2), ("VICTORIA", 1), ("SERPIENTE", 2),
-                            ("TEMPLO_A", 1), ("TEMPLO_B", 2)):
+                            ("TEMPLO_A", 1), ("TEMPLO_B", 2), ("SUSPENSO", 2)):
         m, fx = motor()
         c = canciones()[p[nombre]]
         m.pon_pista(p[nombre])

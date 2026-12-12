@@ -13,12 +13,12 @@
 .include "gfx.inc"
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, anim_res, snd_play
-.import vid_spat_ps, x5, spr_so, spr_x8, anim_init, muerte_ps
+.import vid_spat_ps, x5, spr_so, spr_x8, anim_init, muerte_ps, carga_spr_tras_morir, mundo
 .ifdef DEPURA
 .importzp no_cuenta
 .endif
 .include "muerte.inc"
-.importzp niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
+.importzp niv_num, niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
@@ -112,6 +112,7 @@ y_mpack:  .res 1            ; 1 = MUERTE.ANI está en ANI (la caché de Yara, bo
 y_mvar:   .res 1            ; muerte: 0 = cae hacia delante (A), 1 = se apoya en la lanza (C)
 m_ult:    .res 1            ; muerte: último frame que se copió a la VRAM
 m_base:   .res 1            ; muerte: patrón de sprite del primer sprite (0 o 232: doble búfer)
+m_xor:    .res 1            ; el otro búfer: 232 (en el 2-5, 131: ahí 232-244 son el cuerpo de la Serpiente)
 m_n:      .res 1            ; sprites del frame
 m_i:      .res 1
 m_o:      .res 1            ; posición en su registro
@@ -289,8 +290,16 @@ m_py:     .res 1
     sta y_mpack
     lda #$FF
     sta m_ult
-    lda #232                ; el primer frame irá al búfer de 0
-    sta m_base
+    lda #232                ; el otro búfer: 232-244...
+    ldx mundo
+    cpx #2
+    bne @xb
+    ldx niv_num
+    cpx #5
+    bne @xb
+    lda #131                ; ...salvo en el 2-5, donde son los segmentos de la Serpiente
+@xb:sta m_xor
+    sta m_base              ; (el primer frame irá al búfer de 0)
 @cargado:
     lda #<M_SEQ0            ; la secuencia de su variante
     ldx #>M_SEQ0
@@ -332,7 +341,7 @@ m_py:     .res 1
     beq @pos
     sta m_ult               ; frame nuevo: sus patrones al búfer oculto
     lda m_base
-    eor #232                ; 0 <-> 232
+    eor m_xor               ; 0 <-> 232 (o 131)
     sta m_base
     lda #0
     sta m_i
@@ -461,6 +470,7 @@ m_py:     .res 1
     lda #0
     sta y_mpack
     jsr anim_init           ; (anim_act = $FF: el primer frame recopia sus patrones)
+    jsr carga_spr_tras_morir ; (y los patrones fijos del templo que pisó la muerte)
     lda #SPR_OFF            ; los sprites 11 y 12 sólo los usa la muerte: apagados
     sta OAM_Y + 5 * 11
     sta OAM_Y + 5 * 12

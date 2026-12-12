@@ -8,7 +8,7 @@
 .include "w2ene.inc"
 .import vid_tiembla, niv_mt, cambia, snd_play, jug_dano, vid_spat_i, sal_inicia
 .import a_tipo, a_ori, a_xf, a_t, a_est, a_izq, a_vx, a_y, a_xl, a_xh, a_yf, a_vy, a_vida, a_anim
-.import w2e_ps, x5, sl_fin, cine_on, cine_joy
+.import w2e_ps, x5, sl_fin, cine_on, cine_joy, snd_pista
 .importzp y_izq, y_resp_c, o_col, o_fil, y_suelo, y_wx, y_wy, k0, k1, k2, sl, sx, i, j_vida
 .export w2_trampas, tr_init, w2_serp_piensa, w2_serp_dibuja
 
@@ -783,6 +783,7 @@ CUPO = 6
 ; Ciclo: acecha (sigue a Yara por arriba) -> atrás (abre la boca) -> embiste (cae
 ; sobre donde estaba Yara) -> clavada (aturdida: sólo ahora se la hiere) -> se
 ; retira. Sin vida: parpadea 90 frames y acaba el nivel.
+SERP_MIN = 6                ; X más a la izquierda de la cabeza: llega a Yara pegada a la pared
 SERP_X0  = 104              ; reposo
 SERP_Y0  = 88
 SERP_SUELO = 136            ; Y de la cabeza clavada en el suelo (160 - 24)
@@ -795,7 +796,7 @@ PARED_COL = 0               ; la pared que cierra el regreso: columna, fila de a
 PARED_FIL = 9
 PARED_ALTO = 6              ; hasta arriba del todo: ni con la lanza clavada de escalón se llega
 PRES_X   = 64               ; X a la que llega Yara caminando
-HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza en 160)
+HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza en 160)
 
 ; (Cada frame, desde la lista del nivel: si no hay Serpiente ni está vencida,
 ; la crea.)
@@ -837,7 +838,17 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     lda #80
     sta a_t,x
     lda j_vida              ; el daño se conserva si Yara pierde una vida
-    bne @v2
+    beq @entera
+    pha                     ; (herida: sigue la música del combate)
+    txa
+    pha
+    lda #PISTA_SERPIENTE
+    jsr snd_pista
+    pla
+    tax
+    pla
+    jmp @v2
+@entera:
     jsr surge_ini           ; (con la vida entera, aparece de la poza)
     lda y_resp_c            ; 0: el nivel acaba de empezar y hay presentación
     bne @sin_pres           ; (si no, la pared ya está y Yara reaparece tras ella)
@@ -846,6 +857,12 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     lda #VIDA_SERP
     bne @v2
 @sin_pres:
+    txa                     ; (reaparece: otra vez la espera hasta que sube)
+    pha
+    lda #PISTA_SUSPENSO
+    jsr snd_pista
+    pla
+    tax
     lda #1                  ; mientras sube, Yara quieta
     sta cine_on
     lda #0
@@ -917,7 +934,7 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     rts
 .endproc
 
-; s_tx = la X de la cabeza para quedar sobre Yara (32..130).
+; s_tx = la X de la cabeza para quedar sobre Yara (SERP_MIN..130).
 .proc sobre_yara
     lda y_wx+1
     bne @tope
@@ -925,10 +942,10 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     sec
     sbc #8
     bcc @min
-    cmp #32
+    cmp #SERP_MIN
     bcs @a
 @min:
-    lda #32
+    lda #SERP_MIN
 @a: cmp #130
     bcc @s
 @tope:
@@ -1149,7 +1166,18 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     lda #FX_IMPACTO         ; empieza el temblor sordo
     jmp snd_play
 @sube:
-    dec a_y,x
+    lda a_vx,x              ; la cabeza asoma sobre el agua: Yara se queda quieta mirándola
+    beq @sbv
+    lda a_y,x
+    cmp #SURGE_Y0-18
+    bcs @sbv
+    lda #1
+    sta cine_on
+    lda #0
+    sta cine_joy
+    sta y_izq
+    sta a_vx,x
+@sbv:dec a_y,x
     lda a_y,x               ; la base del cuerpo sigue al cuello a 112 px, entre
     cmp #96                 ; la poza honda (216) y su sitio (168)
     bcs @honda
@@ -1186,6 +1214,9 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     sta a_t,x
     lda #0                  ; y Yara vuelve a ser de quien juega
     sta cine_on
+    lda #PISTA_SERPIENTE    ; y empieza la música del combate
+    jsr snd_pista
+    ldx i
 @q2:rts
 @dormida:                   ; la presentación (a_vx = el paso)
     lda a_vx,x
@@ -1278,23 +1309,22 @@ HUECO_X  = 128              ; X desde la que se acerca al hueco (la poza empieza
     rts
 @e3: rts
 @d4:cmp #4
-    bne @d5
+    bne @e4
     lda y_wx                ; 4: espera a que se acerque al hueco
     cmp #HUECO_X
     bcc @e4
-    lda #1
-    sta cine_on
-    lda #0
-    sta cine_joy
-    sta y_izq               ; (mira a la poza)
-    lda #40
+    jsr surge_ini           ; la Serpiente empieza a salir ya, y Yara aún es de quien
+    lda #0                  ; juega: la CPU la frena cuando asoma la cabeza
     sta a_t,x
-    inc a_vx,x
+    lda #1
+    sta a_vx,x              ; (en SURGE, a_vx = 1: Yara todavía se mueve)
+    lda #16
+    jsr vid_tiembla         ; el agua retumba
+    lda #FX_IMPACTO
+    jsr snd_play
+    ldx i
     rts
 @e4: rts
-@d5:dec a_t,x               ; 5: y sale la Serpiente
-    bne @e5
-    jmp surge_ini
 @e5: rts
 @muere:
     dec a_t,x

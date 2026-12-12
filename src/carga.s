@@ -29,7 +29,7 @@
 .importzp c_fila, c_col, c_pal, joy
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
-.export w2e_ps
+.export w2e_ps, carga_spr_tras_morir
 .import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
@@ -628,6 +628,19 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     jsr texto
     jsr chr_propio          ; y los del nivel, si tiene (la aldea del 1-1)
     ; (sigue)
+.endproc
+
+; Tras morir (player.s, muerte_fin): la muerte de Yara pisa los patrones de sprite
+; 232-244 (su búfer doble), que en el templo son fijos (la salpicadura de la piraña,
+; el cuerpo de la Serpiente y su polvo): se vuelve a leer WmS.CHR entero.
+.proc carga_spr_tras_morir
+    lda mundo
+    cmp #2
+    bne @r
+    lda #<n_spr
+    ldx #>n_spr
+    jmp chr_a_vram
+@r: rts
 .endproc
 
 ; El nivel niv_num (W1Ln.LVL): niv_ps = dónde está.
