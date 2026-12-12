@@ -91,6 +91,59 @@ hundidos, hasta la fortaleza del volcán.
 - **Interludio 2 → 3** y **mundo 3, Volcán:** las cautivas trabajan en la
   fortaleza; el General de la máscara las tiene. Final: Yara lo vence y las
   libera; con la Lanza vuelven a la selva.
+  - **Decidido por el usuario el 2026-12-12:** Yara **recupera la Lanza durante
+    la pelea con el General** y con ella gana poder para vencerlo (sin la Lanza
+    no puede dañarlo). Vencerlo termina el juego: sigue el final ilustrado (4
+    páginas), sin más niveles. Falta decidir cómo la recupera y el diseño de
+    las fases del jefe y de los niveles 3-1 a 3-4.
+  - **Decidido por el usuario el 2026-12-12:** la Lanza **se queda en poder de
+    Yara** (ya no la tiene el General al terminar). Tras las 4 páginas
+    ilustradas del final, **animación final de buena calidad** (aprovechando
+    el vídeo al máximo: capas, sprites, paletas, scroll) con Yara y algunas
+    de las cautivas liberadas en la aldea ya recuperada.
+  - **Las amazonas (cautivas y aldeanas) no son iguales:** distintos peinados,
+    color de pelo y ropa, y siempre de aspecto atractivo (el usuario lo pidió
+    expresamente). Hay que diseñarlas como variantes, con el presupuesto de
+    sprites en cuenta (cuerpo común + cabeza/pelo/ropa con paleta propia).
+  - **Mundo 3 y final: el más épico, aprovechando todo el vídeo (pedido del
+    usuario, 2026-12-12).** Presupuestar con **48 sprites** (0-47; 16 por línea)
+    y usar: tabla de scroll por línea (parallax de varias franjas, ondas de
+    calor sobre la lava), IRQ de línea (cielo con degradado de brasa, lava de
+    otro color), paletas escribibles (lava palpitante, bronce al rojo), fundido
+    a blanco (erupción, impacto de la Lanza), prioridad de sprites frente al
+    fondo (humo y columnas que tapan) y `SCALE2X` (jefe y llamas grandes).
+    Medir el coste en VBLANK de cada efecto al implementarlo.
+  - **Jefe del 3-5, El General (cerrado el 2026-12-12), 3 fases:** (1) sin la
+    Lanza: está protegido por la armadura y la máscara; Yara esquiva mientras
+    el suelo se derrumba. (2) La Lanza cambia de manos: Yara esquiva su
+    estocada más fuerte, la desvía con la azagaya, la Lanza cae en un trozo de
+    suelo (fondo, sin sprites) y Yara corre a por ella con el General detrás.
+    (3) Con la obsidiana: Yara rompe armadura y máscara (tres golpes). El poder
+    de la Lanza dura **sólo la pelea**; al vencerlo, final ilustrado y
+    animación final, y la Lanza queda en poder de Yara. Demo (borrador, no es
+    el arte): `tools/propuesta_jefe3.py`. Falta el arte definitivo del General
+    (propuestas a tamaño de juego), el de las amazonas variadas y el diseño de
+    los niveles 3-1 a 3-4 (aprobados abajo).
+  - **Niveles del mundo 3, aprobados el 2026-12-12** (sin código aún):
+    - **3-1 Las rampas** (atardecer): plataformas que se derrumban sobre lava;
+      carros de mineral que bajan por las rampas; parallax de 4 franjas con la
+      tabla de scroll por línea y brasas con los sprites 32-47. Soldados y
+      Perros de guerra.
+    - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
+      fundido por tiempo; una cautiva tras una reja que Yara libera y que
+      prepara el giro del jefe (le ayuda o le da una pista); paletas
+      escribibles para el bronce al rojo. Forjadores con martillo (`SCALE2X`)
+      y Lanceros.
+    - **3-3 Las murallas** (noche, lava abajo): puentes de cuerda que arden;
+      asedio con Arqueros en ráfaga y Escuderos; humo y columnas por delante
+      de Yara (prioridad frente al fondo); cielo con degradado por IRQ de línea.
+      Murciélagos.
+    - **3-4 La colada** (río de lava): lava que sube y plataformas flotantes;
+      persecución vertical con calderos que vuelcan; ondas de calor por línea,
+      fundido a blanco en erupciones y lava palpitante por paleta; mezcla
+      densa de todos los enemigos (aprovecha los 48 sprites).
+    - **3-5 La sala de la máscara:** el jefe, ya cerrado.
+    Cada nivel con su música (hacen falta 3-4 pistas nuevas).
   - Arte del interludio 2 → 3 aprobado el 2026-12-06
     (`tools/propuesta_interludio2.py` → `graficos/propuestas/interludio2/`):
     1 la señal: a la salida del templo, la luna y las tres trenzas del pueblo

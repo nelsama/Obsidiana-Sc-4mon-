@@ -260,7 +260,7 @@ def yara_dibuja(img, x0, y0, frame, flip=False):
     s = open("build/yara.txt", encoding="utf-8").read().splitlines()
     pats, i = {}, 0
     while i < len(s):
-        if s[i].startswith("y Y_"):
+        if s[i].startswith(("y Y_", "s YR_")):
             pats[int(s[i].split()[2])] = s[i + 1:i + 9]
             i += 9
         else:
