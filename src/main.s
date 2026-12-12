@@ -237,7 +237,7 @@ con_ram:
 @sin_fondo:
     jsr carga_anim_nivel    ; las llamas del 1-1, el agua del río... si tiene
     lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
-    ldx mundo               ; (el mundo 2: la del camino, y en el 2-5 la del jefe)
+    ldx mundo               ; (el mundo 2: la del templo, A en el 2-1/2-2 y B en el 2-3/2-4, y en el 2-5 la del jefe)
     cpx #1
     bne @m2
     ldx niv_num
@@ -256,7 +256,12 @@ con_ram:
     lda #PISTA_SERPIENTE
     bne @musica
 @viaje:
-    lda #PISTA_VIAJE
+    cmp #3                  ; 2-1 y 2-2: la marcha; 2-3 y 2-4: la persecución
+    bcs @templo_b
+    lda #PISTA_TEMPLO_A
+    bne @musica
+@templo_b:
+    lda #PISTA_TEMPLO_B
 @musica:
     jsr snd_pista
     lda #0                  ; el agua tapa a los sprites sólo en el 2-5 (la Serpiente sale de ella)

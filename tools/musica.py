@@ -319,6 +319,69 @@ def victoria():
     return Cancion("victoria", 5, [(mel_i, mel), (arp_i, arp), (bajo_i, bajo)], repite=False)
 
 
+# ------------------------------------------------------------ 7 y 8. el templo (mundo 2)
+def _fin(mel):
+    """La melodía rellena hasta los 16 compases (256 pasos)."""
+    assert len(mel) <= 256, len(mel)
+    return mel + ["."] * (256 - len(mel))
+
+
+def _bajos(acordes, patron, octava=2):
+    """El patrón de bajo de un compás (r raíz, o octava, q quinta) sobre cada acorde."""
+    out = []
+    for ac in acordes:
+        n = acorde(ac, octava)
+        d = {"r": _nom(n[0]), "o": _nom(n[0] + 12), "q": _nom(n[2])}
+        out += [d.get(t, t) for t in patron.split()]
+    return out
+
+
+def templo_a():
+    """2-1 y 2-2: marcha solemne en Re menor, lenta: bajo de triángulo con timbal, acordes largos
+    en arpegio lento (con la caja a destiempo) y una trompa de sierra de ataque lento. Los efectos
+    toman la melodía y los acordes: el bajo y la percusión no se cortan."""
+    ac = ["Dm", "Dm", "Bb", "C", "Dm", "Dm", "Gm", "A", "Dm", "Bb", "C", "A", "Gm", "Bb", "A", "Dm"]
+    bajo = bajo_con(_bajos(ac, "r . . . . . q . r . . . o . q ."), pasos(["K . . . . . . . T . . . . . T ."] * 16))
+    bajo_d = percusion(Inst("tri", 0, 8, 10, 8, vol=0.9), 0.9)
+    pad = []
+    for a in ac:
+        pad += [a, "-"] + ["."] * 14
+    for i in range(len(pad)):
+        if i % 16 == 12:
+            pad[i] = "S"
+    caja = percusion(None, 0.8)
+    caja["_"] = Inst("pulso", 4, 9, 9, 9, pw=0.3, vol=0.4, arp_frames=3)
+    mel = larga(("A4", 8), ("D5", 8), ("F5", 8), ("E5", 4), ("D5", 4), ("D5", 8), ("F5", 8), ("E5", 8), ("C5", 8),
+                ("A4", 8), ("D5", 8), ("A5", 8), ("G5", 4), ("F5", 4), ("G5", 8), ("F5", 8), ("E5", 8), ("C#5", 8),
+                ("F5", 8), ("A5", 8), ("G5", 8), ("F5", 8), ("E5", 8), ("G5", 8), ("E5", 8), ("C#5", 8),
+                ("D5", 8), ("G5", 8), ("F5", 8), ("D5", 8), ("E5", 8), ("C#5", 8), ("D5", 16))
+    mel_i = Inst("sierra", 3, 8, 10, 8, vib=0.15, vib_v=5, vol=0.75)
+    return Cancion("templo_a", 8, [(mel_i, _fin(mel)), (caja, pad), (bajo_d, bajo)],
+                   filtro=(500, 900, 320, 0.5), voz_fx=(0, 1))
+
+
+def templo_b():
+    """2-3 y 2-4: persecución en Do menor, rápida: bajo de pulso a galope con bombo, caja y charles
+    y golpes de acorde de sierra en la segunda voz, y una melodía urgente de pulso estrecho. Los
+    efectos toman la melodía y los golpes: el bajo y la percusión no se cortan."""
+    ac = ["Cm", "Cm", "Ab", "Bb", "Cm", "Cm", "Fm", "G"] * 2
+    bajo = bajo_con(_bajos(ac, "r . r r . r . r r . r r . o r q", 1), pasos(["K . . . . . . . K . . . . . . ."] * 16))
+    bajo_d = percusion(Inst("pulso", 0, 6, 8, 5, pw=0.3, filtro=True, vol=1.0))
+    caja = percusion(None, 0.9)
+    caja["_"] = Inst("sierra", 0, 5, 3, 5, vol=0.5)
+    g = []
+    for a in ac:
+        n = _nom(acorde(a, 4)[0])
+        g += [n, "-", "H", ".", "S", ".", "H", ".", n, "-", "H", n, "S", ".", "H", "H"]
+    p1 = larga(("G4", 4), ("C5", 2), ("D#5", 2), ("G5", 8), ("F5", 4), ("D#5", 4), ("D5", 4), ("C5", 4))
+    p2 = larga(("C5", 4), ("D#5", 4), ("G#5", 8), ("F5", 4), ("D5", 4), ("A#4", 8))
+    p3 = larga(("G4", 4), ("C5", 2), ("D#5", 2), ("G5", 8), ("A#5", 4), ("G#5", 4), ("G5", 8))
+    p4 = larga(("G#5", 4), ("F5", 4), ("C5", 8), ("B4", 4), ("D5", 4), ("G5", 8))
+    mel_i = Inst("pulso", 0, 7, 8, 6, pw=0.25, barrido=0.003, vib=0.1, vib_v=6, vol=0.8)
+    return Cancion("templo_b", 5, [(mel_i, _fin((p1 + p2 + p3 + p4) * 2)), (caja, g), (bajo_d, bajo)],
+                   filtro=(700, 1300, 200, 0.6), voz_fx=(0, 1))
+
+
 # ------------------------------------------------------------ efectos
 HW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "hardware.s")
 
@@ -375,7 +438,7 @@ def canciones():
     """Las canciones en el orden de PISTA_* (src/hardware.s)."""
     p = constantes("PISTA_")
     fn = {"HISTORIA": historia, "ALDEA": aldea, "VIAJE": viaje, "CAZADOR": cazador,
-          "VICTORIA": victoria, "SERPIENTE": serpiente}
+          "VICTORIA": victoria, "SERPIENTE": serpiente, "TEMPLO_A": templo_a, "TEMPLO_B": templo_b}
     return [fn[k]() for k in sorted(p, key=p.get)]
 
 
@@ -427,7 +490,8 @@ def wavs(carpeta):
     os.makedirs(carpeta, exist_ok=True)
     random.seed(7)
     p = constantes("PISTA_")
-    for nombre, vueltas in (("HISTORIA", 1), ("ALDEA", 1), ("VIAJE", 2), ("CAZADOR", 2), ("VICTORIA", 1), ("SERPIENTE", 2)):
+    for nombre, vueltas in (("HISTORIA", 1), ("ALDEA", 1), ("VIAJE", 2), ("CAZADOR", 2), ("VICTORIA", 1), ("SERPIENTE", 2),
+                            ("TEMPLO_A", 1), ("TEMPLO_B", 2)):
         m, fx = motor()
         c = canciones()[p[nombre]]
         m.pon_pista(p[nombre])
