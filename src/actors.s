@@ -1555,14 +1555,51 @@ j_fin:
 .proc hiere
     ldx i
     lda a_tipo,x
-    cmp #T_SERP             ; la Serpiente sólo se deja herir aturdida (clavada)
-    bne @nserp
+    cmp #T_SERP             ; la Serpiente sólo pierde vida aturdida (clavada)
+    beq @sserp
+    jmp @nserp
+@sserp:
     lda a_est,x
     cmp #S_CLAVADA
-    bne @para
+    beq @sclava
+    bcc @scuenta            ; acechando, echándose atrás o embistiendo
+    cmp #S_RETIRA
+    beq @scuenta
+    jmp @para               ; (surgiendo, cayendo o muriendo: nada)
+@scuenta:
+    lda a_vy,x              ; un golpe cada ~20 frames (la estocada dura varios)
+    bne @sp
+    lda #20
+    sta a_vy,x
+    inc a_vx,x              ; cuenta golpes: al tercero cae la cabeza al suelo
+    lda #1
+    jsr chispa              ; (chispas de metal)
+    lda #FX_GOLPE
+    jsr snd_play
+    ldx i
+    lda a_vx,x
+    cmp #3
+    bcc @sretro
+    lda #0
+    sta a_vx,x
+    lda #S_ATURDE
+    sta a_est,x
+    lda #14
+    sta a_t,x
+    rts
+@sretro:
+    lda #S_RETIRA           ; el golpe la echa atrás
+    sta a_est,x
+    lda #14
+    sta a_t,x
+    rts
+@sp: jmp @para
+@sclava:
     lda #0
     jsr chispa
     ldx i
+    lda #30                 ; (sin contar el mismo golpe otra vez al retirarse)
+    sta a_vy,x
     dec a_vida,x
     lda a_vida,x
     sta j_vida              ; (por si Yara pierde una vida)

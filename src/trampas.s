@@ -944,13 +944,17 @@ SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
 
 .proc serp_piensa
     inc a_anim,x
-    lda a_est,x
+    lda a_vy,x              ; (espera para contar otro golpe)
+    beq @sv
+    dec a_vy,x
+@sv:lda a_est,x
     cmp #S_ATRAS
     bcc @acecha
     beq @atras
     cmp #S_CLAVADA
-    bcc @embiste
-    bne @c2
+    bcs @ge
+    jmp @embiste
+@ge:bne @c2
     jmp @clavada
 @c2:cmp #S_RETIRA
     bne @fin_p
@@ -959,7 +963,10 @@ SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
     cmp #S_SURGE
     bne @mu
     jmp @surge
-@mu:jmp @muere
+@mu:cmp #S_ATURDE
+    bne @mu2
+    jmp @aturde
+@mu2:jmp @muere
 @acecha:
     jsr sobre_yara
     lda a_anim,x            ; sube y baja: 8 alturas, una cada 8 frames
@@ -979,7 +986,14 @@ SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
     bne @r
     lda #S_ATRAS
     sta a_est,x
-    lda #18
+    jsr fase                ; más herida: más embestidas seguidas y avisa menos
+    sta a_yf,x              ; (las que le quedan tras la primera: 0, 1 o 2)
+    asl
+    asl
+    sta k0
+    lda #22
+    sec
+    sbc k0
     sta a_t,x
 @r: rts
 @atras:
@@ -1009,10 +1023,47 @@ SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
     sta s_sh
     jsr acerca
     dec a_t,x
-    beq @clava
+    beq @falla
     lda a_y,x
     cmp #SERP_SUELO-3
     bcc @r
+@falla:                     ; la embestida da en el suelo: no la clava
+    lda #SERP_SUELO
+    sta a_y,x
+    lda #14
+    sta s_polvo
+    lda a_xl,x
+    sta s_px
+    lda #FX_GOLPE
+    jsr snd_play
+    ldx i
+    lda a_yf,x
+    beq @sale
+    dec a_yf,x              ; otra embestida seguida: apunta de nuevo enseguida
+    lda #S_ATRAS
+    sta a_est,x
+    lda #9
+    sta a_t,x
+    rts
+@sale:
+    lda #S_RETIRA
+    sta a_est,x
+    lda #20
+    sta a_t,x
+    rts
+@aturde:                    ; cae al suelo donde está
+    lda a_xl,x
+    sta s_tx
+    lda #SERP_SUELO
+    sta s_ty
+    lda #1
+    sta s_sh
+    jsr acerca
+    dec a_t,x
+    beq @clava
+    lda a_y,x
+    cmp #SERP_SUELO-3
+    bcc @q
 @clava:
     lda #SERP_SUELO
     sta a_y,x
@@ -1050,16 +1101,8 @@ SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
     lda #S_ACECHA
     sta a_est,x
     jsr fase
-    sta k0
-    asl
-    asl
-    asl
-    clc
-    adc k0                  ; fase * 9
-    sta k0
-    lda #80
-    sec
-    sbc k0
+    tay
+    lda t_acecha,y
     sta a_t,x               ; acecha menos cuanto más herida
     rts
 @surge:
@@ -1120,6 +1163,7 @@ SURGE_TOP = 40              ; y sube hasta aquí (la cabeza, alta)
 .endproc
 
 bob: .byte 0, 2, 4, 6, 6, 4, 2, 0
+t_acecha: .byte 40, 30, 20          ; frames que acecha antes de atacar, por fase
 pose_est: .byte 0, 1, 1, 0, 2, 0, 2, 0       ; cuadro de la cabeza (pose) por estado
 serp_reg: W2E_SERP_REG
 

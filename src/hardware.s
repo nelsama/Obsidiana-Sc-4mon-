@@ -217,6 +217,7 @@ S_EMBISTE  = 2
 S_CLAVADA  = 4              ; aturdida: es lo único que se hiere
 S_RETIRA   = 5
 S_MUERE    = 6
+S_ATURDE   = 8              ; tres golpes seguidos: la cabeza cae al suelo (luego, CLAVADA)
 S_SURGE    = 7              ; la aparición: sube de la poza, erguida (sólo con la vida entera)
 T_TRAMPA_SERP = 25          ; en la lista del nivel: nace la Serpiente (letra Q)
 T_TRAMPA_ESTAL = 24
