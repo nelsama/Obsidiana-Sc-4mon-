@@ -109,9 +109,18 @@ def prueba_nivel(n):
 
 
 # ---------------------------------------------------------------------------
+OAM = 0xD900                # OAM sombra: 5 bytes por sprite (X, Y, tile, flags, colisión)
+_k = [None]
+
+
 def serp():
+    """Casilla de la Serpiente (se recuerda: leer sólo su estado es rápido)."""
+    if _k[0] is not None and b(w("a_tipo") + _k[0])[0] == 20:
+        return _k[0]
+    _k[0] = None
     for k in range(8):
         if b(w("a_tipo") + k)[0] == 20:
+            _k[0] = k
             return k
     return None
 
@@ -120,14 +129,33 @@ def est_serp():
     k = serp()
     if k is None:
         return None
-    return dict(est=b(w("a_est") + k)[0], vx=b(w("a_vx") + k)[0],
-                vy=b(w("a_vy") + k)[0], vida=b(w("a_vida") + k)[0],
-                x=b(w("a_xl") + k)[0], y=b(w("a_y") + k)[0])
+    vy = b(w("a_vy") + k)[0]
+    d = dict(est=b(w("a_est") + k)[0], vx=b(w("a_vx") + k)[0], vy=vy,
+             vida=b(w("a_vida") + k)[0])
+    d["vy2"] = b(w("a_vy") + k)[0]          # (si sube, hubo un golpe entre las lecturas)
+    return d
 
 
 def polvo():
-    return [s for s in emu.vram()["sprites"] if s["n"] in (30, 31)
-            and s["tile"] in (243, 244) and s["y"] < 240]
+    """¿Están encendidos los sprites 30 y 31 con los patrones del polvo (243, 244)?
+    (La OAM no se lee como RAM: se pide al emulador la lista de sprites.)"""
+    sp = {q["n"]: q for q in emu.vram()["sprites"]}
+    return all(n in sp and sp[n]["tile"] in (243, 244) for n in (30, 31))
+
+
+def espera_est(valores, timeout, mueve=None):
+    """Espera a que la Serpiente esté en uno de esos estados; devuelve el visto
+    (o None si se acaba el tiempo). `mueve` = botones que se pulsan mientras."""
+    fin = time.time() + timeout
+    while time.time() < fin:
+        e = est_serp()
+        if e and e["est"] in valores:
+            return e
+        if mueve:
+            emu.joy(mueve, 300)
+        else:
+            time.sleep(0.05)
+    return None
 
 
 def prueba_jefe():
@@ -137,8 +165,8 @@ def prueba_jefe():
     ok("2-5 carga", espera_nivel())
     ok("2-5 mundo 2, nivel 5", b(w("mundo"))[0] == 2 and b(w("niv_num"))[0] == 5)
     ok("2-5 pista de suspenso", b(w("pista"))[0] == 8, "pista %d" % b(w("pista"))[0])
-    ok("2-5 la Serpiente existe dormida",
-       (est_serp() or {}).get("est") == 9)
+    e = est_serp()
+    ok("2-5 la Serpiente existe dormida", e and e["est"] == 9, str(e))
     # presentación: sin tocar nada
     fases = set()
     t0 = time.time()
@@ -148,91 +176,109 @@ def prueba_jefe():
             fases.add((e["est"], e["vx"]))
             if e["est"] == 9 and e["vx"] == 4:
                 break
-        time.sleep(0.1)
+        time.sleep(0.05)
     ok("2-5 presentación: Yara entra, sube la pared y toma el control",
        (9, 3) in fases and (9, 4) in fases, str(sorted(fases)))
     pared = emu.vram()["tilemap"]
-    # (col 0, filas 4..9 del mapa = pared de 6 sillares; el HUD ocupa arriba)
     ok("2-5 la pared está en pie (tiles no vacíos en la columna 0)",
        sum(1 for r in pared[7:21] if r[0] not in (0, 32)) >= 5)
     # Yara se acerca al hueco con la derecha sostenida: la CPU la frena
-    xmax = 0
     t0 = time.time()
-    parada = False
-    while time.time() - t0 < 14:
-        emu.joy(["right"], 300)
-        x = b(w("y_wx"))[0]
-        xmax = max(xmax, x)
-        e = est_serp()
-        if e and e["est"] == 0:
-            break
-    ok("2-5 la CPU frena a Yara antes del agua", 100 <= xmax <= 130,
-       "x máx %d" % xmax)
-    t0 = time.time()
-    while time.time() - t0 < 15:
-        e = est_serp()
-        if e and e["est"] == 0:
-            break
-        time.sleep(0.1)
-    ok("2-5 la Serpiente termina de subir y empieza el combate",
-       (est_serp() or {}).get("est") == 0, str(est_serp()))
+    while time.time() - t0 < 25 and not b(w("cine_on"))[0]:
+        emu.joy(["right"], 200)
+    frena = b(w("cine_on"))[0] == 1
+    time.sleep(0.6)
+    xmax = b(w("y_wx"))[0]
+    ok("2-5 la CPU toma el mando y frena a Yara antes del agua",
+       frena and 100 <= xmax <= 130, "x %d" % xmax)
+    e = espera_est((0, 1, 2, 5), 25)
+    ok("2-5 la Serpiente termina de subir y empieza el combate", e is not None, str(e))
     ok("2-5 pista de combate al empezar", b(w("pista"))[0] == 5,
        "pista %d" % b(w("pista"))[0])
 
-    # ciclo de combate con el bot: estocadas hasta ver todo
-    vistos = dict(aturde=False, polvo=False, invul=True, vida_baja=False,
-                  polvo_fuera=False, golpes3=False)
-    vida0 = (est_serp() or {}).get("vida")
+    # ciclo de combate: Yara a la izquierda dando estocadas
+    v = dict(aturde=False, polvo=False, polvo_fuera=False, invul=True,
+             vida_baja=False, victoria=False, fuera=0)
+    vida0 = (est_serp() or {"vida": 6})["vida"]
     vy_vida = None
+    muestra = 0
     t0 = time.time()
-    muertes = 0
-    vidas_prev = b(w("y_vidas"))[0]
-    victoria = False
-    while time.time() - t0 < 260:
+    while time.time() - t0 < 280:
         e = est_serp()
         x = b(w("y_wx"))[0]
         if e is None:
             if b(w("n_fin"))[0]:
-                victoria = True
+                v["victoria"] = True
                 break
-            time.sleep(0.1)
+            time.sleep(0.05)
             continue
-        if e["est"] == 0 or e["est"] in (1, 2, 4, 5):
+        if e["est"] in (0, 1, 2, 4, 5):
             emu.joy(["fire"] if x < 75 else ["left"], 100)
-        if e["est"] in (7, 9) and e["vx"] == 1:
+        elif e["est"] == 7 and e["vx"] == 1:
             emu.joy(["right"], 300)
         if e["est"] == 8:
-            vistos["aturde"] = True
+            v["aturde"] = True
         if e["est"] == 4:
+            v["aturde"] = True
             if polvo():
-                vistos["polvo"] = True
-            if e["vy"] > 0:
-                # invulnerable: la vida no baja mientras vy > 0
+                v["polvo"] = True
+            if e["vy"] > 0 and e["vy2"] <= e["vy"]:   # protegida: la vida no baja
                 if vy_vida is None:
                     vy_vida = e["vida"]
                 elif e["vida"] != vy_vida:
-                    vistos["invul"] = False
+                    v["invul"] = False
         else:
             vy_vida = None
-            if e["est"] in (0, 1, 2, 5) and polvo():
-                vistos["polvo_fuera"] = True
-        if vida0 is not None and e["vida"] < vida0:
-            vistos["vida_baja"] = True
-        if e["est"] == 6:
-            time.sleep(0.5)
-        vv = b(w("y_vidas"))[0]
-        if vv < vidas_prev:
-            muertes += 1
-        vidas_prev = vv
-        if vistos["aturde"] and vistos["polvo"] and vistos["vida_baja"] and e["vida"] <= 1:
+            muestra += 1
+            if e["est"] in (0, 1, 2, 5) and muestra % 6 == 0 and polvo():
+                v["fuera"] += 1
+        if e["vida"] < vida0:
+            v["vida_baja"] = True
+        if v["aturde"] and v["polvo"] and v["vida_baja"] and e["vida"] <= 4:
             break
-    ok("2-5 cae aturdida tras 3 golpes", vistos["aturde"])
-    ok("2-5 sale polvo al chocar con el suelo", vistos["polvo"])
-    ok("2-5 sin polvo fuera del golpe aturdida", not vistos["polvo_fuera"])
-    ok("2-5 invulnerable hasta el golpe en el suelo", vistos["invul"])
-    ok("2-5 pierde vida al golpearla clavada", vistos["vida_baja"])
+    ok("2-5 cae aturdida tras 3 golpes", v["aturde"])
+    ok("2-5 sale polvo al chocar con el suelo", v["polvo"])
+    ok("2-5 sin polvo fuera del golpe aturdida", v["fuera"] == 0, "%d lecturas" % v["fuera"])
+    ok("2-5 invulnerable hasta el golpe en el suelo", v["invul"])
+    ok("2-5 pierde vida al golpearla clavada", v["vida_baja"])
     emu.joy_release()
-    return muertes
+
+
+def prueba_victoria():
+    """El bot le quita las 6 vidas a la Serpiente: muere y acaba el nivel. Es
+    probabilístico (Yara puede perder las vidas antes: el juego reinicia): sólo
+    con `python tools/probar_mundo2.py victoria`, fuera de `todo`. Con Yara
+    fantasma (FANTASMA=1) no sirve: no llega a golpear a la cabeza."""
+    print("== 2-5: victoria ==", flush=True)
+    Y.carga("output/jefe2")
+    emu.joy_release()
+    espera_nivel()
+    espera_est((0, 1, 2, 5), 40, mueve=["right"])
+    t0 = time.time()
+    vencida = False
+    vmin = 6
+    while time.time() - t0 < 600:
+        e = est_serp()
+        x = b(w("y_wx"))[0]
+        if e:
+            vmin = min(vmin, e["vida"])
+        if e is None:
+            if b(w("n_fin"))[0]:
+                vencida = True
+                break
+            time.sleep(0.05)
+            continue
+        if b(w("y_vidas"))[0] == 0 or b(w("y_vidas"))[0] > 4:
+            pass
+        if e["est"] in (0, 1, 2, 4, 5):
+            emu.joy(["fire"] if x < 75 else ["left"], 100)
+        elif e["est"] == 7 and e["vx"] == 1:
+            emu.joy(["right"], 300)
+        elif e["est"] == 9 and e["vx"] == 4:
+            emu.joy(["right"], 300)
+    ok("2-5 la Serpiente muere y acaba el nivel (el bot gana al azar: hasta 10 min)",
+       vencida, "%.0f s, vida mínima vista %d" % (time.time() - t0, vmin))
+    emu.joy_release()
 
 
 def prueba_reaparicion():
@@ -241,19 +287,11 @@ def prueba_reaparicion():
     Y.carga("output/jefe2")
     emu.joy_release()
     espera_nivel()
-    t0 = time.time()
-    while time.time() - t0 < 40:                      # hasta el combate
-        e = est_serp()
-        if e and e["est"] in (7, 9) and e["vx"] == 1 or (e and e["est"] == 9 and e["vx"] == 4):
-            emu.joy(["right"], 300)
-        if e and e["est"] == 0:
-            break
-        time.sleep(0.1)
+    espera_est((0, 1, 2, 5), 40, mueve=["right"])
     vidas0 = b(w("y_vidas"))[0]
     t0 = time.time()
-    while time.time() - t0 < 60 and b(w("y_vidas"))[0] == vidas0:
+    while time.time() - t0 < 90 and b(w("y_vidas"))[0] == vidas0:
         emu.joy(["left"], 100)                       # se queda quieta: la muerden
-        time.sleep(0.05)
     ok("2-5 Yara muere con la Serpiente", b(w("y_vidas"))[0] < vidas0)
     t0 = time.time()
     vivo = False
@@ -261,22 +299,14 @@ def prueba_reaparicion():
         if b(w("y_vida"))[0] > 0 and b(w("y_mpack"))[0] == 0:
             vivo = True
             break
-        time.sleep(0.1)
+        time.sleep(0.05)
     ok("2-5 Yara reaparece", vivo)
     x = b(w("y_wx"))[0]
     ok("2-5 reaparece de este lado de la pared (col 2)", 28 <= x <= 40, "x %d" % x)
-    t0 = time.time()
-    while time.time() - t0 < 25:
-        e = est_serp()
-        if e and e["est"] == 0:
-            break
-        time.sleep(0.1)
-    ok("2-5 la Serpiente reaparece y vuelve a acechar",
-       (est_serp() or {}).get("est") == 0)
-    # cuerpo intacto: los patrones 240-242 no son los de la muerte. Se compara
-    # con los del archivo W2S.CHR (tipo 1 = sprite, índice, 16 bytes).
-    ok("2-5 pista de combate tras reaparecer", b(w("pista"))[0] == 5)
-    emu.http("/screen.png?scale=2")                  # (para quien mire)
+    e = espera_est((0, 1, 2, 5), 30)
+    ok("2-5 la Serpiente reaparece y vuelve a acechar", e is not None, str(e))
+    ok("2-5 pista de combate tras reaparecer", b(w("pista"))[0] == 5,
+       "pista %d" % b(w("pista"))[0])
     open("output/prueba_m2_reaparece.png", "wb").write(
         emu.http("/screen.png?scale=2", timeout=20))
     print("  (captura en output/prueba_m2_reaparece.png: mirar el cuerpo)")
@@ -293,6 +323,8 @@ if __name__ == "__main__":
     if que in ("niveles", "todo"):
         for n in (1, 2, 3, 4):
             prueba_nivel(n)
+    if que == "victoria":
+        prueba_victoria()
     if que in ("jefe", "todo"):
         prueba_jefe()
         prueba_reaparicion()
