@@ -630,19 +630,6 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ; (sigue)
 .endproc
 
-; Tras morir (player.s, muerte_fin): la muerte de Yara pisa los patrones de sprite
-; 232-244 (su búfer doble), que en el templo son fijos (la salpicadura de la piraña,
-; el cuerpo de la Serpiente y su polvo): se vuelve a leer WmS.CHR entero.
-.proc carga_spr_tras_morir
-    lda mundo
-    cmp #2
-    bne @r
-    lda #<n_spr
-    ldx #>n_spr
-    jmp chr_a_vram
-@r: rts
-.endproc
-
 ; El nivel niv_num (W1Ln.LVL): niv_ps = dónde está.
 .proc carga_nivel
     jsr nombre_nivel
@@ -659,6 +646,19 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda PS_DATA             ; versión (4: con río)
     sta niv_ver
     rts
+.endproc
+
+; Tras morir (player.s, muerte_fin): la muerte de Yara pisa los patrones de sprite
+; 232-244 (su búfer doble), que en el templo son fijos (la salpicadura de la piraña,
+; el cuerpo de la Serpiente y su polvo): se vuelve a leer WmS.CHR entero.
+.proc carga_spr_tras_morir
+    lda mundo
+    cmp #2
+    bne @r
+    lda #<n_spr
+    ldx #>n_spr
+    jmp chr_a_vram
+@r: rts
 .endproc
 
 ; (No va entre carga_juego y carga_nivel: carga_juego sigue en carga_nivel.)
