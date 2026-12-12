@@ -123,6 +123,8 @@
     if (dim && dim.w) return m;
     const pelo = Array.from({ length: H }, () => new Array(W).fill(false));
     const sombra = Array.from({ length: H }, () => new Array(W).fill(false));
+    const expl = m.g.map((f) => f.map((v) => v >= 7));       // r / 4 pintados a mano: pelo y su sombra
+    m.g = m.g.map((f) => f.map((v) => (v === 7 ? 1 : v === 8 ? 2 : v)));
     capas.forEach((c) => {
       const gg = monta([c], dim).g, es = PELO.test(c.nombre);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (gg[y][x]) {
@@ -131,6 +133,7 @@
         sombra[y][x] = pelo[y][x] && c.nombre !== "CARA";
       }
     });
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (expl[y][x]) { pelo[y][x] = m.g[y][x] === 1; sombra[y][x] = false; }
     const g = m.g;
     const esPelo = (y, x) => y >= 0 && y < H && x >= 0 && x < W && pelo[y][x] && g[y][x] === 1;
     const v = g.map((f) => f.slice());
@@ -140,13 +143,13 @@
     const hair = Array.from({ length: H }, () => new Array(W).fill(false));
     for (let k = 0; k < 8; k++) {
       const ty = k >> 1, tx = k & 1;
-      let p = 0, o = 0;
+      let p = 0, o = 0, e = 0;
       for (let y = ty * 8; y < ty * 8 + 8; y++) for (let x = X0 + tx * 8; x < X0 + tx * 8 + 8; x++) {
-        if (y < H && x < W && g[y][x] === 1) { if (pelo[y][x]) p++; else o++; }
+        if (y < H && x < W) { if (expl[y][x]) e++; if (g[y][x] === 1) { if (pelo[y][x]) p++; else o++; } }
       }
-      if (p > o || (p === o && p >= 4)) {
+      if (e || p > o || (p === o && p >= 4)) {
         for (let y = ty * 8; y < ty * 8 + 8; y++) for (let x = X0 + tx * 8; x < X0 + tx * 8 + 8; x++) {
-          if (y < H && x < W) { hair[y][x] = true; if (v[y][x] === 1 && !pelo[y][x]) v[y][x] = 2; }
+          if (y < H && x < W) { hair[y][x] = true; if (v[y][x] === 1 && !pelo[y][x] && !expl[y][x]) v[y][x] = 2; }
         }
       }
     }
@@ -333,7 +336,6 @@
     const d = destino(x, y); if (!d) return;
     let o = v;
     if (d.inv && (v === 2 || v === 3)) o = v === 2 ? 3 : 2;
-    if (o >= 7 && !/^M[AC]\d+$/.test(d.p.blk.nombre)) { estado("El pelo r/4 sólo vale en las piezas de la muerte.", true); return; }
     const antes = d.p.blk.px[d.py][d.px];
     if (antes === o) return;
     const bloquea = $("bloqueo").checked && esMuerte(d.p.blk.nombre);

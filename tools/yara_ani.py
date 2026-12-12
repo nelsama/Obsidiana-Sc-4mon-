@@ -33,6 +33,10 @@ def pelo_de(cfg, capas, g):
     devuelve, para las 8 baldosas del frame (16 px desde X0), un bit si en
     ella manda el pelo: esas van con la paleta del pelo (s5: rojo, caoba y
     piel con luz), y lo oscuro que no es pelo pasa a caoba (tinta 2)."""
+    # r / 4 pintados a mano en las piezas: pelo rojo y su sombra (como en la muerte).
+    # Valen como tinta 1 y 2 de una baldosa de pelo, y no se sombrean solos.
+    expl = [[ch in "r4" for ch in fila] for fila in g]
+    g = [["1" if ch == "r" else "2" if ch == "4" else ch for ch in fila] for fila in g]
     pelo = [[False] * len(g[0]) for _ in g]
     sombra = [[False] * len(g[0]) for _ in g]
     for capa in capas:
@@ -44,6 +48,11 @@ def pelo_de(cfg, capas, g):
                     ojo = capa[0] == "CARA" and x - capa[1] >= 11
                     pelo[y][x] = es and gg[y][x] == "1" and not ojo
                     sombra[y][x] = pelo[y][x] and capa[0] != "CARA"
+    for y in range(len(g)):
+        for x in range(len(g[0])):
+            if expl[y][x]:
+                pelo[y][x] = g[y][x] == "1"
+                sombra[y][x] = False
     H, W = len(g), len(g[0])
 
     def es_pelo(y, x):
@@ -57,9 +66,10 @@ def pelo_de(cfg, capas, g):
     mascara = 0
     for k in range(8):
         ty, tx = k >> 1, k & 1
-        p = o = 0
+        p = o = e = 0
         for y in range(ty * 8, ty * 8 + 8):
             for x in range(X0 + tx * 8, X0 + tx * 8 + 8):
+                e += expl[y][x]
                 if g[y][x] == "1":
                     if pelo[y][x]:
                         p += 1
@@ -67,11 +77,11 @@ def pelo_de(cfg, capas, g):
                         o += 1
         # (un empate con mucho pelo también cuenta: la azagaya vertical de la
         # herida con lanza empataba 8 a 8 y media cabeza salía marrón)
-        if p > o or (p == o and p >= 4):
+        if e or p > o or (p == o and p >= 4):
             mascara |= 1 << k
             for y in range(ty * 8, ty * 8 + 8):
                 for x in range(X0 + tx * 8, X0 + tx * 8 + 8):
-                    if nuevo[y][x] == "1" and not pelo[y][x]:
+                    if nuevo[y][x] == "1" and not pelo[y][x] and not expl[y][x]:
                         nuevo[y][x] = "2"          # (bikini, lanza: caoba)
     return nuevo, mascara
 

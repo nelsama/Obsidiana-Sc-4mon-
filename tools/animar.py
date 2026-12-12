@@ -10,7 +10,7 @@ Formato:
     arma c1 c2 c3                                  colores de la lanza (a b c)
     bandas 0112                                    paleta de cada franja
     marco 16x32
-    parte NOMBRE ANCHOxALTO   + ALTO filas (. 1 2 3, y a b c para la lanza)
+    parte NOMBRE ANCHOxALTO   + ALTO filas (. 1 2 3, a b c para la lanza, r = pelo rojo, 4 = su sombra)
     anim NOMBRE ms
       f PARTE x y [inv] [bN] [m=ABC], ...          un frame; inv cambia 2 <-> 3,
                                                    bN mueve el busto, m= cambia las
@@ -46,7 +46,7 @@ def lee(ruta):
             w, h = map(int, p[2].split("x"))
             filas = lineas[i + 1:i + 1 + h]
             for f in filas:
-                assert len(f) == w and set(f) <= set(".123abc"), (p[1], f, len(f))
+                assert len(f) == w and set(f) <= set(".123abcr4"), (p[1], f, len(f))
             cfg["partes"][p[1]] = filas
             i += h
         elif p[0] == "anim":
@@ -119,6 +119,8 @@ def a_rgb(cfg, g):
                 r.append(gfx.rgb(cfg["fondo"]))
             elif c in "abc":
                 r.append(gfx.rgb(cfg["arma"]["abc".index(c)]))
+            elif c in "r4":                    # pelo rojo y su sombra (como en el juego)
+                r.append(gfx.rgb(0xC42 if c == "r" else 0x821))
             else:
                 r.append(gfx.rgb(cfg["franjas"][cfg["bandas"][y // 8]][int(c) - 1]))
         out.append(r)
