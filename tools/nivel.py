@@ -385,6 +385,8 @@ def main(argv):
         out.append("MT_PLACA = %d" % idx2["PLACA"])     # y PLACA_P (pisada)
         out.append("MT_EST = %d" % idx2["EST"])         # EST_T (temblando), EST_M (el muñón)
         out.append("MT_HUNDE = %d" % idx2["HUNDE_I"])   # HUNDE_D, HUNDEA_I, HUNDEA_D (agrietada)
+        out.append("MT_SILLAR = %d" % idx2["SILLAR"])   # la pared que sube en el 2-5
+        out.append("MT_SILLAR_TOPE = %d" % idx2["SILLAR_TOPE"])
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()

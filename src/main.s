@@ -16,6 +16,10 @@
 .importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
 .importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1, y_resp_c
 .exportzp us_cpu_max, us_vbl_max, frames, no_cuenta
+.export cine_on, cine_joy
+.bss
+cine_on:  .res 1            ; 1 = lo que se pulsa lo manda el juego (presentación del 2-5)
+cine_joy: .res 1            ; y esto es lo que «pulsa»
 .zeropage
 llegando:  .res 1           ; 1 = Yara llega caminando (2-1)
 frames:     .res 2
@@ -297,6 +301,8 @@ con_ram:
     inx
 @llega:
     stx llegando
+    lda #0
+    sta cine_on
     jsr spr_prepara
     lda #0                  ; el nivel sale del negro
     ldx #2
@@ -335,6 +341,14 @@ bucle:
     sta SYSFLAGS
     jmp (RESET_VEC)
 @sigue:
+    lda cine_on             ; presentación del jefe: el juego maneja a Yara
+    beq @sin_cine
+    lda cine_joy
+    sta joy
+    lda #0
+    sta joy_new
+    jmp @manda
+@sin_cine:
     lda llegando            ; entra sola hasta la columna 3
     beq @manda
     lda #J_RIGHT
