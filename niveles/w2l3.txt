@@ -13,10 +13,10 @@
 ......................................................................................................................................................
 ......................................................................................................................................................
 ......................................................................................................................................................
-........BBC.........j......................j...........SS.....j................................SS......................j.......................EEE...C
-........BBC.............................................K..........a...........................m...................f...........................EEE...C
+........BBC.........j......................j...........SS.....j................................SS....................SSj.......................EEE...C
+........BBC.............................................K..........a...........................m...................f..m........................EEE...C
 P......S..C..M.f..t.....M.........................x.........SSSSSSSS................M...............f.....x......SSS..SSS..SSS........M...t....EEE...C
 SSZSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..SSSSSSSSSSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSS.................SSSWWSSSSSSSSSSSSSSSSS
-SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.........p.....p..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.................SSSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.........p.....p..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..p..............SSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSS

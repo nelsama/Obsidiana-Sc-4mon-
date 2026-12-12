@@ -16,7 +16,7 @@
 .import a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
 .import x5, spr_x8, sl_fin
 .import w2e_ps
-.importzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl, px, py, cam_x, cam_cols, y_wx, y_wy, frames
+.importzp niv_num, i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl, px, py, cam_x, cam_cols, y_wx, y_wy, frames
 .export w2_init, w2_piensa, w2_dibuja
 .import tr_init, w2_serp_piensa, w2_serp_dibuja
 
@@ -752,12 +752,28 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     bne @r
     lda #A_PATRULLA
     sta a_est,x
-    lda #50
+    jsr dif
+    lda rest_pir,y          ; descansa menos a cada nivel
     sta a_t,x
     lda #AGUA
     sta a_y,x
     rts
 .endproc
+
+; La dificultad sube con el nivel del mundo (2-1..2-4): Y = niv_num - 1 (0-3). Los descansos y avisos
+; de los enemigos salen de las tablas de abajo, que se acortan nivel a nivel.
+.proc dif
+    ldy niv_num
+    dey
+    cpy #4
+    bcc @r
+    ldy #3
+@r: rts
+.endproc
+rest_pir: .byte 50, 42, 34, 26      ; piraña: frames bajo el agua entre saltos
+avisa_cul: .byte 30, 26, 22, 18     ; culebra: frames que se alza antes de lanzarse
+rest_cul:  .byte 60, 50, 40, 30     ; culebra: frames que descansa
+rest_arq:  .byte 80, 66, 52, 40     ; arquero: frames entre tiro y tiro
 
 ; Culebra de agua: nada de un lado a otro; cuando Yara se acerca se alza en S
 ; y lanza la cabeza fuera del agua.
@@ -789,7 +805,8 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     jsr mira
     lda #A_APUNTA
     sta a_est,x
-    lda #30
+    jsr dif
+    lda avisa_cul,y
     sta a_t,x
 @r: rts
 @nada:
@@ -860,7 +877,8 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     sta a_y,x
     lda #A_PATRULLA
     sta a_est,x
-    lda #60
+    jsr dif
+    lda rest_cul,y
     sta a_t,x
     rts
 .endproc
@@ -933,7 +951,8 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     bne @r
     lda #A_PATRULLA
     sta a_est,x
-    lda #80
+    jsr dif
+    lda rest_arq,y
     sta a_t,x
     rts
 @quieto:

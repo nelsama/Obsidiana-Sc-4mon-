@@ -10,10 +10,10 @@
 ......................................................................................................................................................
 ......................................................................................................................................................
 ......................................................................................................................................................
-.......................j.................j................j........................j.......j........................j.........................EEE...C.
-....................................M.Z.........x.t.........M...............................................a.................................EEE...C.
-P.....M........f....c.....M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x.....SSSS..M...............f......m......EEE...C.
-SSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..HH.SSSSSSSWWSSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSS
-SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..........v..........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+.....................SSj......SS.........j................j........................j.......j........................j.............SS..........EEE...C.
+......................m.......m.....M.Z.........x.t.........M...............................................a.....................m...........EEE...C.
+P.....M........f..........M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x.....SSSS..M...............f......m......EEE...C.
+SSSSSSSSSSSSWWSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..HH.SSSSSSSWWSSSSSSSSSSSWWSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....p....v..........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
