@@ -192,7 +192,12 @@ hundidos, hasta la fortaleza del volcán.
     - **3-4 La colada** (río de lava): lava que sube y plataformas flotantes;
       persecución vertical con calderos que vuelcan; ondas de calor por línea,
       fundido a blanco en erupciones y lava palpitante por paleta; mezcla
-      densa de todos los enemigos (aprovecha los 48 sprites).
+      densa de todos los enemigos (aprovecha los 48 sprites). **Arte general
+      aprobado el 2026-12-13** (`tools/propuesta_w3_4.py`), con la lava
+      líquida (cresta, burbujas y costra negra con grietas): HUD 8-23, cráter
+      24-71 (cam/8), ladera 72-103 (cam/4, ondas de calor), juego 104-231
+      (cornisas, cadena, caldero). Falta programar la lava que sube (a saltos
+      de 4 px) y las balsas (sprites de 32x8). 302 patrones, hasta 44 sprites.
     - **3-5 La sala de la máscara:** el jefe, ya cerrado.
     Cada nivel con su música (hacen falta 3-4 pistas nuevas).
   - Arte del interludio 2 → 3 aprobado el 2026-12-06
