@@ -166,6 +166,15 @@ hundidos, hasta la fortaleza del volcán.
       entrada 15 es el color 3 de la paleta 3, que queda con 2 colores). Las 8
       paletas de fondo (el HUD usa la del bronce) y 232 patrones. Losa que se
       derrumba, carro de mineral (6 sprites), brasas (16; reducir con enemigos).
+    **Dificultad (pedido del usuario, 2026-12-13):** como en los clásicos,
+    mayor que la de los mundos 1 y 2, y creciente dentro del mundo 3 (3-1 <
+    3-2 < 3-3 < 3-4 < jefe). Ningún camino es gratis: si Yara salta o sube
+    para esquivar una trampa, arriba hay otro obstáculo o enemigo.
+    **Diseño de niveles (pendiente, después del arte):** por nivel, un mapa
+    con los caminos de Yara, enemigos, trampas, reglas y trofeos ocultos.
+    En el 3-2 ya se quieren dos niveles: se trepa por una cadena (como las
+    lianas) a la viga de hierro, con su propio peligro arriba
+    (`tools/propuesta_w3_2.py`).
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas
@@ -174,7 +183,12 @@ hundidos, hasta la fortaleza del volcán.
     - **3-3 Las murallas** (noche, lava abajo): puentes de cuerda que arden;
       asedio con Arqueros en ráfaga y Escuderos; humo y columnas por delante
       de Yara (prioridad frente al fondo); cielo con degradado por IRQ de línea.
-      Murciélagos.
+      Murciélagos. **Arte general aprobado el 2026-12-13**
+      (`tools/propuesta_w3_3.py`): HUD 8-23, cielo 24-95 (cam/8: luna, humo),
+      ciudad ardiendo 96-135 (cam/4), juego 136-231 (torres a varias alturas,
+      puentes de cuerda, lava; el segundo puente arde y cae); columnas y humo
+      con prioridad delante de Yara. 256 patrones, hasta 46 sprites: los
+      enemigos se alternan, no se suman.
     - **3-4 La colada** (río de lava): lava que sube y plataformas flotantes;
       persecución vertical con calderos que vuelcan; ondas de calor por línea,
       fundido a blanco en erupciones y lava palpitante por paleta; mezcla
