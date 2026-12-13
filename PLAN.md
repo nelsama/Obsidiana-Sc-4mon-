@@ -157,7 +157,15 @@ hundidos, hasta la fortaleza del volcán.
     - **3-1 Las rampas** (atardecer): plataformas que se derrumban sobre lava;
       carros de mineral que bajan por las rampas; parallax de 4 franjas con la
       tabla de scroll por línea y brasas con los sprites 32-47. Soldados y
-      Perros de guerra.
+      Perros de guerra. **Arte aprobado el 2026-12-13**
+      (`tools/propuesta_w3.py`), **con rampas inclinadas 1:2** (el motor no
+      tiene pendientes: hay que programarlas). Franjas: HUD 8-23, nubes 24-55
+      (cam/8), volcán y fortaleza 56-111 (cam/4), murallas 112-143 (cam/2),
+      juego 144-231 (cam; unas 5 losas de alto). Cielo y sombra del fondo con el
+      color de fondo cambiado por IRQ cada 4 líneas (coste sin medir; la
+      entrada 15 es el color 3 de la paleta 3, que queda con 2 colores). Las 8
+      paletas de fondo (el HUD usa la del bronce) y 232 patrones. Losa que se
+      derrumba, carro de mineral (6 sprites), brasas (16; reducir con enemigos).
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas
