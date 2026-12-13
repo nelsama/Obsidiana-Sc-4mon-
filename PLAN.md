@@ -198,7 +198,13 @@ hundidos, hasta la fortaleza del volcán.
       24-71 (cam/8), ladera 72-103 (cam/4, ondas de calor), juego 104-231
       (cornisas, cadena, caldero). Falta programar la lava que sube (a saltos
       de 4 px) y las balsas (sprites de 32x8). 302 patrones, hasta 44 sprites.
-    - **3-5 La sala de la máscara:** el jefe, ya cerrado.
+    - **3-5 La sala de la máscara:** el jefe, ya cerrado. **Sala y
+      coreografía de las 3 fases aprobadas el 2026-12-13**
+      (`tools/propuesta_w3_5.py`): pantalla fija; máscara gigante dorada
+      (`mascara_oro`) que se agrieta y se parte, columnas, braseros,
+      estandartes, ventanas, losas sobre lava que caen; barra de vida del
+      General (3). 375 patrones, hasta 44 sprites. Faltan cuadros de Yara con
+      la Lanza y decidir ritmo, ataques y reglas en el diseño de niveles.
     Cada nivel con su música (hacen falta 3-4 pistas nuevas).
   - Arte del interludio 2 → 3 aprobado el 2026-12-06
     (`tools/propuesta_interludio2.py` → `graficos/propuestas/interludio2/`):
