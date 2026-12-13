@@ -1,5 +1,5 @@
-"""Propuesta: los enemigos nuevos del mundo 3 (Forjador, Escudero y Arquero de
-las murallas), 2026-12-13. No se usa en el build.
+"""Propuesta: los enemigos nuevos del mundo 3 (Forjador, Escudero, Lancero y
+Arquero de las murallas), 2026-12-13. No se usa en el build.
 
 Uso: python tools/propuesta_enemigos3.py [carpeta]
 
@@ -10,7 +10,7 @@ la escolta (bronce, cuero, hierro, carmesí) con el oscuro común; cada celda de
 8x8 usa la del material que más tiene.
 
 Escribe enemigos3_hoja.png (todos los cuadros), enemigos3_zoom.png (junto a
-Yara, para la escala) y enemigos3.gif (los tres moviéndose).
+Yara, para la escala) y enemigos3.gif (los cuatro moviéndose).
 """
 import math
 import os
@@ -446,6 +446,78 @@ def arquero(pose, paso=None):
     return L
 
 
+# ------------------------------------------------------------ Lancero
+CAB_LANCERO = """
+..KKKK.....
+KRRRRRRK...
+RRRKKRRRK..
+RRK.KKKKKK.
+RK.KMMMMmmK
+K..KmmmmmmK
+...KmKKKKKK
+...KmKmKKmK
+...KmKmMMKm
+...KKKmmmmK
+....KKmKKK.
+....KmmmK..
+"""
+
+
+def lancero(pose, paso=None):
+    """La lanza va a la altura del pecho: Yara la esquiva rodando."""
+    lean, mano, ang, dos, fija = {
+        "anda": (4, (6, 5), 174, False, None),
+        "guardia": (8, (6, 6), 91, True, ((28, 20, 0), (-24, 14, 8))),
+        "carga": (-8, (0, 5), 91, True, ((20, 30, 0), (-30, 30, 14))),
+        "estocada": (24, (11, 4), 90, True, ((48, 50, 0), (-40, 8, 24))),
+        "alta": (-6, (8, 2), 130, True, ((34, 40, 0), (-28, 12, 10))),
+        "herido": (-18, (4, 9), 148, False, ((26, 14, 0), (-22, 24, 10))),
+    }[pose]
+    L = Lienzo()
+    hx = 22
+    cy = piernas(L, hx, paso, fija, muslo=7.0, esp=6.6, rm=(2.3, 1.9), re=(1.8, 1.5), greba="b")
+    rl = math.radians(lean)
+    pel = (hx, cy)
+    hom = (hx + 8 * math.sin(rl), cy - 8 * math.cos(rl))
+    mn = (hom[0] + mano[0], hom[1] + mano[1])
+    d = punto((0, 0), ang, 1)
+    n = (-d[1], d[0])
+    atras = (mn[0] - d[0] * 7.5, mn[1] - d[1] * 7.5)
+    # capa corta, al viento según la inclinación
+    vuelo = 6 + max(0, lean) * .2
+    capa = [(hom[0] - 1, hom[1] - 1), (hom[0] - vuelo, hom[1] + 7), (hom[0] - vuelo + 1, hom[1] + 12),
+            (hom[0] - 3, hom[1] + 9), (hom[0], hom[1] + 5)]
+    L.parte(lambda x, y: en_poli(x, y, capa), "r")
+    brazo(L, (hom[0] - 2, hom[1] + 1), atras if dos else (pel[0] - 2, pel[1]), 4.6, 1.6, "l", "b", atras=True)
+    # torso: peto de láminas de bronce
+    L.parte(lambda x, y: cap(x, y, pel, hom, 3.1, 4.0), "b")
+    for dy in (3, 5):
+        for dx in range(-2, 3):
+            L.px(hom[0] + dx - dy * math.sin(rl), hom[1] + dy, "1", "b")
+    L.parte(lambda x, y: en_poli(x, y, [(pel[0] - 3.2, pel[1] - 1), (pel[0] + 3.2, pel[1] - 1),
+                                         (pel[0] + 3.9, pel[1] + 4), (pel[0] - 3.9, pel[1] + 4)]), "r")
+    L.parte(lambda x, y: cap(x, y, (pel[0] - 2.9, pel[1] - 1), (pel[0] + 2.9, pel[1] - 1), 1.2), "b")
+    L.arte(hom[0] - 5, hom[1] - 11, CAB_LANCERO, giro=-.1 if pose == "herido" else 0)
+    # la lanza: asta, hoja de hierro y borla carmesí
+    largo = 19
+    cola, cuello = (mn[0] - d[0] * 13, mn[1] - d[1] * 13), (mn[0] + d[0] * largo, mn[1] + d[1] * largo)
+    for t in range(65):
+        x = cola[0] + (cuello[0] - cola[0]) * t / 64
+        y = cola[1] + (cuello[1] - cola[1]) * t / 64
+        L.px(x + n[0], y + n[1], "1", "l")
+        L.px(x, y, "3", "l")
+
+    def Q(a, b):
+        return (cuello[0] + d[0] * a + n[0] * b, cuello[1] + d[1] * a + n[1] * b)
+    hoja = [Q(0, -1.4), Q(2.5, -2.6), Q(8, 0), Q(2.5, 2.6), Q(0, 1.4)]
+    L.parte(lambda x, y: en_poli(x, y, hoja), "i", "3", luz=False)
+    for a, b, v in ((-1, 1, "2"), (-2, 2, "2"), (-3, 3, "3"), (-1, 2, "2"), (-2, 3, "2")):
+        L.px(*Q(a, b), v, "r")
+    brazo(L, (hom[0] + 1.2, hom[1] + 1.5), mn, 4.8, 1.7, "l", "b")
+    L.parte(lambda x, y: math.hypot(x - hom[0] - .4, y - hom[1] - 1) < 2.5, "r")            # hombrera
+    return L
+
+
 # ------------------------------------------------------------ animaciones
 ANIMS = {
     "FORJADOR": (forjador, {
@@ -458,6 +530,12 @@ ANIMS = {
         "ATAQUE": [("bloquea", None), ("prepara", None), ("estocada", None)],
         "HERIDO": [("herido", None)],
     }, ["bloquea", "bloquea", "bloquea", "prepara", "prepara", "estocada", "estocada", "estocada", "bloquea", "herido", "herido", "bloquea"]),
+    "LANCERO": (lancero, {
+        "ANDA": [("anda", k / 6) for k in range(6)],
+        "ATAQUE": [("guardia", None), ("carga", None), ("estocada", None)],
+        "ALTA": [("alta", None)],
+        "HERIDO": [("herido", None)],
+    }, ["guardia", "guardia", "carga", "carga", "estocada", "estocada", "estocada", "guardia", "alta", "alta", "herido", "guardia"]),
     "ARQUERO": (arquero, {
         "ESPERA": [("quieto1", None), ("quieto2", None)],
         "TIRO": [("tensa1", None), ("tensa2", None), ("tensa3", None), ("suelta", None)],
@@ -532,26 +610,26 @@ def main(carpeta):
         print("%s: %d cuadros, peor cuadro %d sprites" % (n, sum(len(v) for v in anims.values()), peor))
     gfx.png(os.path.join(carpeta, "enemigos3_hoja.png"), img, 3)
     # zoom con Yara al lado
-    z = pm.lienzo(248, 70, FONDO)
+    z = pm.lienzo(314, 70, FONDO)
     am.pinta(z, yara(), 4, 8 + H - am.H, 1)
     pj.etiqueta(z, 4, 1, "YARA", 0x000)
-    for k, (n, a, i) in enumerate((("FORJADOR", "ANDA", 0), ("ESCUDERO", "ANDA", 0), ("ARQUERO", "TIRO", 2))):
+    for k, (n, a, i) in enumerate((("FORJADOR", "ANDA", 0), ("ESCUDERO", "ANDA", 0), ("LANCERO", "ATAQUE", 0), ("ARQUERO", "TIRO", 2))):
         pinta(z, hechos[n][a][i], 26 + k * 66, 8)
         pj.etiqueta(z, 40 + k * 66, 1, n, 0x000)
-    for x in range(248):
+    for x in range(314):
         z[8 + H][x] = gfx.rgb(0x877)
     gfx.png(os.path.join(carpeta, "enemigos3_zoom.png"), z, 6)
     # GIF: los tres a la vez
     cuadros = []
     for t in range(12):
-        f = pm.lienzo(200, 66, FONDO)
+        f = pm.lienzo(266, 66, FONDO)
         for k, (n, (fun, _, guion)) in enumerate(ANIMS.items()):
             p = guion[t]
             paso = (t / 6) % 1 if p == "anda" else None
             pinta(f, fun(p, paso), 4 + k * 66, 6)
-        for x in range(200):
+        for x in range(266):
             f[6 + H][x] = gfx.rgb(0x877)
-        cuadros.append(animar.escala(f, 4))
+        cuadros.append(animar.escala(f, 3))
     animar.gif(os.path.join(carpeta, "enemigos3.gif"), cuadros, 140)
 
 

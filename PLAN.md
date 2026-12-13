@@ -112,8 +112,11 @@ hundidos, hasta la fortaleza del volcán.
     ANDA 6, ATAQUE 3, HERIDO 1; 12-15) y **Arquero de las murallas** (33-34 px,
     flechas incendiarias; ESPERA 2, TIRO 4, ARRIBA 2, HERIDO 1; 11-13). Con
     Yara caben dos a la vez con holgura, tres muy justos. El Forjador va a
-    resolución normal (sin `SCALE2X`). Falta pasarlos al juego, medir sus
-    patrones y decidir el Lancero del 3-2.
+    resolución normal (sin `SCALE2X`). **Lancero** del 3-2, aprobado el mismo
+    día (~34 px; ANDA 6, ATAQUE 3, ALTA 1, HERIDO 1; 11-15 sprites): la lanza
+    llega unos 40 px por delante, a 15-19 px del suelo (se esquiva rodando;
+    agachada no) y la estocada alta, en diagonal, castiga los saltos. Falta
+    pasarlos al juego y medir sus patrones.
   - **Amazonas aprobadas el 2026-12-13** (`tools/propuesta_amazonas.py`), sobre
     el cuerpo de Yara: Naia, Irupé, Amancay, Taina, Suyai y Karai. Al pasarlas
     al juego: 3 colores por sprite y 8 paletas; unos 8-10 sprites cada una,
