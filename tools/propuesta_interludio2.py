@@ -346,12 +346,82 @@ def pagina2(lava, fase):
 
 
 # ------------------------------------------------------------ página 3
+def mascara_oro(esc, CX, y0, k):
+    """La máscara del General (diseño del 2026-12-12), de frente, centrada en
+    CX y desde y0, a escala k (1 = 96 px de alto): moño, cuernos de media luna,
+    yelmo con el medallón redondo de la frente, orejas en punta, ceño en V,
+    ojos de brasa, nariz, bigote de oro y la boca con los dientes. '1' sombra,
+    '2' oro, '3' el borde encendido por la lava (de abajo)."""
+    def P(pts, s=1):
+        return poli([(CX + s * x * k, y0 + y * k) for x, y in pts])
+
+    def forma(pts, s=1, textura=None):
+        xs = [CX + s * x * k for x, _ in pts]
+        ys = [y0 + y * k for _, y in pts]
+        relleno(esc, P(pts, s), int(min(xs)) - 2, int(min(ys)) - 2, int(max(xs)) + 3, int(max(ys)) + 3,
+                luz=(0, 1), textura=textura)
+
+    def punto(x, y, v, s=1):
+        esc.px(CX + round(s * x * k), y0 + round(y * k), v)
+
+    def trazo(x0, ya, x1, yb, v, grosor=1, s=1):
+        n = int(max(abs(x1 - x0), abs(yb - ya)) * k) + 1
+        for i in range(n + 1):
+            for g in range(grosor):
+                punto(x0 + (x1 - x0) * i / n, ya + (yb - ya) * i / n + g / k, v, s)
+
+    forma([(-12, 2), (-5, 0), (5, 0), (12, 2), (16, 12), (10, 20), (-10, 20), (-16, 12)],   # moño
+          textura=lambda x, y: "1" if (x // 2) % 2 else "2")
+    for s in (-1, 1):                                                                       # cuernos
+        forma([(16, 30), (27, 28), (35, 19), (37, 4), (44, 14), (45, 28), (36, 39), (21, 43)], s)
+        forma([(22, 52), (40, 42), (34, 60), (24, 68)], s)                                  # orejas
+    forma([(-25, 46), (-24, 30), (-15, 19), (0, 15), (15, 19), (24, 30), (25, 46)])          # yelmo
+    for dy in range(-11, 12):                                                               # medallón
+        for dx in range(-11, 12):
+            d = math.hypot(dx, dy)
+            if d <= 11:
+                punto(dx, 29 + dy, "1" if d > 8.5 or 4.5 < d <= 6 else ("3" if d <= 4.5 and dy >= -1 else "2"))
+    forma([(-25, 45), (25, 45), (26, 62), (21, 76), (12, 89), (0, 96), (-12, 89), (-21, 76), (-26, 62)])
+    for x in range(-25, 26):                                                                # banda
+        for y, v in ((43, "1"), (44, "3"), (45, "3"), (46, "1"), (47, "1")):
+            punto(x, y, v)
+    for s in (-1, 1):
+        for g, v in enumerate(("1", "1", "1", "1", "3", "3")):                              # ceño en V
+            trazo(2, 57 + g, 22, 48 + g, v, 1, s)
+        for i in range(60):                                                                 # cuenca y brasa
+            x = 5 + 15 * i / 59
+            y = 63 - (x - 5) * .45
+            for a in range(6):
+                punto(x, y + a, "0", s)
+        for dx in (0, 1, 2, 3):
+            punto(10 + dx, 63, "3", s)
+            punto(10 + dx, 64, "3" if dx in (1, 2) else "0", s)
+        trazo(3, 60, 5, 73, "1", 1, s)                                                      # nariz
+        trazo(2, 76, 12, 72, "3", 2, s)                                                     # bigote de oro
+        trazo(12, 72, 20, 74, "3", 1, s)
+        trazo(12, 74, 20, 76, "1", 1, s)
+        trazo(21, 62, 16, 74, "1", 1, s)                                                    # pliegue
+        trazo(17, 84, 8, 92, "1", 1, s)
+    trazo(-5, 73, 5, 73, "1", 2)
+    for y in range(78, 86):                                                                 # la boca
+        for x in range(-13, 14):
+            if abs(x) <= 14 - max(0, y - 82) * 2:
+                punto(x, y, "0")
+    for x in range(-12, 13):
+        if x % 3 == 0:
+            for y in (78, 79, 80):
+                punto(x, y, "3")
+        elif x % 3 == 1:
+            for y in (84, 85):
+                punto(x, y, "2")
+    trazo(-13, 87, 13, 87, "3", 1)
+    trazo(-9, 91, 9, 91, "1", 1)
+
+
 def pagina3(luz, fase):
-    """El General, visto desde abajo: corona de rayos de bronce, máscara de
-    mandíbula ancha con los colmillos al aire y dos brasas por ojos en las
-    cuencas negras. La luz de la lava le da de abajo: lo de arriba queda en
-    sombra y se encienden los bordes de abajo (ceño, pómulos, dientes)."""
-    esc = Escena([[0x200, 0x753, luz],          # 0 el bronce (luz de la lava, de abajo)
+    """El General, de frente, con la máscara de oro (mascara_oro). La luz de la
+    lava le da de abajo."""
+    esc = Escena([[0x200, 0x970, luz],          # 0 el oro (luz de la lava, de abajo)
                   [0x100, 0x602, 0xB23],        # 1 capa carmesí y brasas de los ojos
                   TXT,                          # 2 texto
                   [0x200, 0x720, FONDO]])       # 3 la muralla y las chispas
@@ -388,114 +458,18 @@ def pagina3(luz, fase):
     relleno(esc, lambda x, y: capa(x + .5, y + .5), CX - 100, 94, CX + 100, HI, luz=(0, 1),
             textura=lambda x, y: "1" if x % 8 == 0 else None)
 
-    def hombrera(x, y, s):
-        """Hombreras enormes que suben hasta la mandíbula, con dos púas."""
-        x, y = x + .5, y + .5
-        d = s * (x - CX)
-        top = 92 + max(0, d - 54) ** 2 * .25
-        if 14 <= d <= 66 and top <= y:
-            return True
-        for pd, alto in ((40, 18), (56, 12)):
-            base = 93
-            if base - alto <= y <= base and abs(d - pd - (base - y) * .35) <= (y - base + alto) / alto * 3.2:
-                return True
-        return False
-    for s in (-1, 1):
-        relleno(esc, lambda x, y, s=s: hombrera(x, y, s), CX - 80, 70, CX + 80, HI, luz=(0, 1),
-                textura=lambda x, y: "3" if y in (103, 111) else ("1" if y < 102 or y in (104, 112) else None))
+    for s in (-1, 1):                            # hombreras de láminas con borde de oro
+        for i, (dx, dy, r) in enumerate(((50, 112, 24), (44, 103, 20), (38, 95, 15))):
+            def lamina(x, y, s=s, dx=dx, dy=dy, r=r):
+                x, y = x + .5, y + .5
+                return ((x - CX - s * dx) / (r * 1.25)) ** 2 + ((y - dy) / (r * .8)) ** 2 <= 1 and y < dy + 8
+            relleno(esc, lamina, CX - 90, 70, CX + 90, HI, luz=(0, 1),
+                    textura=lambda x, y, dy=dy: "3" if y == dy + 4 else "1")
     # la gorguera
-    relleno(esc, lambda x, y: abs(x + .5 - CX) < 18 and 90 <= y < 120, CX - 24, 88, CX + 24, 120,
-            luz=(0, 1), textura=lambda x, y: "1" if y % 4 == 0 else None)
+    relleno(esc, lambda x, y: abs(x + .5 - CX) < 17 and 86 <= y < 120, CX - 24, 84, CX + 24, 120,
+            luz=(0, 1), textura=lambda x, y: "1" if y % 5 == 0 else ("3" if y % 5 == 1 else None))
+    mascara_oro(esc, CX, 0, 1.0)
 
-    # la corona: rayos de bronce que salen de detrás del yelmo
-    def corona(x, y):
-        x, y = x + .5, y + .5
-        for k in range(5):
-            a = -1.0 + k * .5
-            largo = (40, 42, 46, 42, 40)[k]
-            ex, ey = CX + largo * math.sin(a), 30 - largo * math.cos(a)
-            t = max(0, min(1, ((x - CX) * (ex - CX) + (y - 30) * (ey - 30)) / largo ** 2))
-            r = 5.0 * (1 - t)
-            if t > .25 and math.hypot(x - CX - t * (ex - CX), y - 30 - t * (ey - 30)) <= r:
-                return True
-        return False
-    relleno(esc, corona, CX - 44, 0, CX + 44, 32, luz=(0, 1),
-            textura=None)
-    # el yelmo: cúpula con banda
-    def yelmo(x, y):
-        x, y = x + .5, y + .5
-        return 14 <= y <= 34 and abs(x - CX) <= 26 * math.sqrt(max(0, 1 - ((y - 34) / 20) ** 2))
-    relleno(esc, yelmo, CX - 30, 12, CX + 30, 36, luz=(0, 1),
-            textura=lambda x, y: "2" if y in (28, 29) else ("3" if y == 30 else "1"))
-
-    # la máscara: mandíbula ancha y cuadrada, barbilla en punta
-    MASC = [(CX - 25, 32), (CX + 25, 32), (CX + 28, 46), (CX + 29, 60), (CX + 26, 76), (CX + 16, 92),
-            (CX, 98), (CX - 16, 92), (CX - 26, 76), (CX - 29, 60), (CX - 28, 46)]
-    masc = poli(MASC)
-
-    def tex_masc(x, y):
-        dx = x - CX
-        if y < 47:
-            return "1"                                # la frente, en sombra
-        if 47 <= y < 54 and abs(dx) > 20:
-            return "1"                                # las sienes
-        if y >= 88:
-            return "3"                                # la barbilla recibe la lava de lleno
-        return None
-    relleno(esc, masc, CX - 32, 30, CX + 32, 100, luz=(0, 1), textura=tex_masc)
-    for x in range(CX - 26, CX + 27):            # el borde del yelmo sobre la máscara
-        esc.px(x, 32, "1")
-        esc.px(x, 33, "3" if x % 2 else "2")
-    for s in (-1, 1):
-        # el ceño: barra gruesa en V, la luz de abajo enciende su borde inferior
-        for i in range(22):
-            x = CX + s * (1 + i)
-            y = 48 - i * .55
-            esc.px(x, y - 3, "1")
-            esc.px(x, y - 2, "2")
-            esc.px(x, y - 1, "2")
-            esc.px(x, y, "3")
-        # la cuenca: una cuña negra bajo el ceño
-        for i in range(2, 20):
-            x = CX + s * (1 + i)
-            y = 48 - i * .55
-            hondo = 5 - abs(i - 10) * .4
-            for a in range(1, int(hondo) + 1):
-                esc.px(x, y + a, "0")
-            esc.px(x, y + int(hondo) + 1, "3")        # el pómulo, encendido
-        # el ojo: una brasa (tile en la paleta 1: el carmesí claro y un punto blanco-rojo)
-        ex = CX + s * 11
-        for a in range(-3, 4):
-            esc.px(ex + a, 44 - a * s * .3, "3")
-            if abs(a) < 2:
-                esc.px(ex + a, 45 - a * s * .3, "3")
-        # surcos de la nariz a la boca
-        for i in range(12):
-            esc.px(CX + s * (8 + i * .5), 64 + i, "1")
-    for y in range(50, 70):                       # la nariz: ancha, con la arista encendida abajo
-        w = 2 + (y - 50) * .2
-        esc.px(CX - w, y, "1")
-        esc.px(CX + w, y, "1")
-    for x in range(CX - 6, CX + 7):
-        esc.px(x, 70, "1" if abs(x - CX) in (3, 4) else "3")
-    # la boca abierta: colmillos arriba y abajo
-    for y in range(76, 86):
-        for x in range(CX - 14, CX + 15):
-            if abs(x - CX) <= 14 - max(0, y - 82) * 2 - max(0, 78 - y) * 2:
-                esc.px(x, y, "0")
-    for x in range(CX - 13, CX + 14):
-        dx = abs(x - CX)
-        if dx % 3 == 1:
-            largo = 5 if dx in (7, 10) else 2         # dos colmillos largos arriba
-            for k in range(largo):
-                esc.px(x, 77 + k, "3" if k < largo - 1 else "2")
-        if dx % 3 == 2 and dx < 12:
-            largo = 4 if dx == 8 else 2
-            for k in range(largo):
-                esc.px(x, 84 - k, "3")
-    for x in range(CX - 15, CX + 16):
-        esc.px(x, 75, "1")
-        esc.px(x, 87, "3")                         # el labio de abajo, encendido
     # paletas
     esc.paleta(0, 0, 40, 15, 3)
     esc.paleta((CX - 48) // 8, 0, (CX + 48) // 8, 15, 0)

@@ -30,14 +30,14 @@ import gfx  # noqa: E402
 import menu  # noqa: E402
 import propuesta_interludio1 as i1  # noqa: E402
 from propuesta_interludio1 import Escena, cap, cuenta, imagen  # noqa: E402
-from propuesta_interludio2 import poli, relleno  # noqa: E402
+from propuesta_interludio2 import mascara_oro, poli, relleno  # noqa: E402
 
 FONDO = i1.FONDO
 W, HI = i1.W, i1.HI
 TXT = [0x211, 0xA86, 0xEDB]
 TEXTOS = [
     ["La máscara del General se partió",
-     "contra el basalto. Bajo el bronce",
+     "contra el basalto. Bajo el oro",
      "no había ningún dios: sólo un",
      "hombre que ya no daría órdenes."],
     ["Yara rompió las cadenas una a",
@@ -98,49 +98,14 @@ def silueta_mujer(esc, x0, pie, paso, alto=30, brazo=None, v="1", trenza=1):
 # ------------------------------------------------------------ página 1
 def mascara_lienzo():
     """La máscara del General (la de la página 3 del interludio 2, a menor
-    escala), en un lienzo aparte, para partirla. Luz: la lava, de abajo a la
-    derecha."""
+    escala), en un lienzo aparte, para partirla."""
     m = Escena([[0] * 3] * 4)
-    CX = 32
-    MASC = [(CX - 22, 4), (CX + 22, 4), (CX + 25, 16), (CX + 26, 28), (CX + 23, 42), (CX + 14, 56),
-            (CX, 62), (CX - 14, 56), (CX - 23, 42), (CX - 26, 28), (CX - 25, 16)]
-    masc = poli(MASC)
-    relleno(m, masc, 0, 0, 64, 66, luz=(1, 1),
-            textura=lambda x, y: "1" if y < 16 else None)
-    for s in (-1, 1):
-        for i in range(19):
-            x = CX + s * (1 + i)
-            y = 19 - i * .5
-            m.px(x, y - 2, "1")
-            m.px(x, y - 1, "2")
-            m.px(x, y, "3")
-        for i in range(2, 17):
-            x = CX + s * (1 + i)
-            y = 19 - i * .5
-            for a in range(1, int(4.5 - abs(i - 9) * .35) + 1):
-                m.px(x, y + a, "0")                       # la cuenca, vacía
-        for i in range(10):
-            m.px(CX + s * (7 + i * .45), 32 + i, "1")
-    for y in range(20, 36):
-        w = 2 + (y - 20) * .2
-        m.px(CX - w, y, "1")
-        m.px(CX + w, y, "1")
-    for x in range(CX - 5, CX + 6):
-        m.px(x, 36, "3")
-    for y in range(41, 49):                               # la boca y los colmillos
-        for x in range(CX - 12, CX + 13):
-            if abs(x - CX) <= 12 - max(0, y - 46) * 2 - max(0, 43 - y) * 2:
-                m.px(x, y, "0")
-    for x in range(CX - 11, CX + 12):
-        dx = abs(x - CX)
-        if dx % 3 == 1:
-            for k in range(4 if dx in (7, 10) else 2):
-                m.px(x, 42 + k, "3")
+    mascara_oro(m, 32, 1, .66)
     return m
 
 
 def pagina1(lava):
-    esc = Escena([[0x200, 0x753, 0xEC7],        # 0 el bronce de la máscara
+    esc = Escena([[0x200, 0x970, 0xFE6],        # 0 el oro de la máscara
                   [0x100, 0x312, lava],         # 1 el basalto, la lava y la Lanza (la obsidiana refleja la lava)
                   TXT,                          # 2 texto
                   [0x100, 0x211, FONDO]])       # 3 (libre)

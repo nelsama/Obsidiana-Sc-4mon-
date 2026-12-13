@@ -105,6 +105,19 @@ hundidos, hasta la fortaleza del volcán.
     color de pelo y ropa, y siempre de aspecto atractivo (el usuario lo pidió
     expresamente). Hay que diseñarlas como variantes, con el presupuesto de
     sprites en cuenta (cuerpo común + cabeza/pelo/ropa con paleta propia).
+  - **Enemigos nuevos aprobados el 2026-12-13**
+    (`tools/propuesta_enemigos3.py`), de perfil, por esqueleto y con las 4
+    paletas de la escolta: **Forjador** (37-38 px, 49 con el martillo alzado;
+    ANDA 6, GOLPE 5, HERIDO 1; 14 sprites, hasta 20), **Escudero** (32-35 px;
+    ANDA 6, ATAQUE 3, HERIDO 1; 12-15) y **Arquero de las murallas** (33-34 px,
+    flechas incendiarias; ESPERA 2, TIRO 4, ARRIBA 2, HERIDO 1; 11-13). Con
+    Yara caben dos a la vez con holgura, tres muy justos. El Forjador va a
+    resolución normal (sin `SCALE2X`). Falta pasarlos al juego, medir sus
+    patrones y decidir el Lancero del 3-2.
+  - **Amazonas aprobadas el 2026-12-13** (`tools/propuesta_amazonas.py`), sobre
+    el cuerpo de Yara: Naia, Irupé, Amancay, Taina, Suyai y Karai. Al pasarlas
+    al juego: 3 colores por sprite y 8 paletas; unos 8-10 sprites cada una,
+    así que con Yara se mueven unas 4 a la vez (las quietas, como fondo).
   - **Mundo 3 y final: el más épico, aprovechando todo el vídeo (pedido del
     usuario, 2026-12-12).** Presupuestar con **48 sprites** (0-47; 16 por línea)
     y usar: tabla de scroll por línea (parallax de varias franjas, ondas de
@@ -124,6 +137,19 @@ hundidos, hasta la fortaleza del volcán.
     el arte): `tools/propuesta_jefe3.py`. Falta el arte definitivo del General
     (propuestas a tamaño de juego), el de las amazonas variadas y el diseño de
     los niveles 3-1 a 3-4 (aprobados abajo).
+  - **Diseño del General (elegido el 2026-12-12):** el de la imagen de
+    referencia del usuario (yelmo dorado con cuernos y moño oscuro, máscara
+    dorada de rejilla, hombreras de acero con borde de oro, peto y faldón
+    rojos, grebas con rodilleras, postura abierta, la Lanza en una mano y la
+    otra abierta con resplandor), **reducido** a ~40x56 px (unos 35 sprites).
+    **Sustituye** a la máscara de la página 3 del interludio 2 (corona de
+    rayos y colmillos): la página 3 y la 1 del final (la máscara partida) se
+    rehicieron con la máscara nueva (`mascara_oro`), **aprobadas el
+    2026-12-13**; la 3 ya está en el juego (sin probar en el emulador) y la del
+    final sigue como propuesta. **Diseño aprobado el 2026-12-12** (a 32x48 px = 24 sprites, con el medallón
+    redondo en la frente): `tools/propuesta_general.py` (`variante_k`). Falta
+    pasarlo a `gfx/` (para el editor de sprites) y hacer sus poses (guardia,
+    estocada, desarmado, aturdido).
   - **Niveles del mundo 3, aprobados el 2026-12-12** (sin código aún):
     - **3-1 Las rampas** (atardecer): plataformas que se derrumban sobre lava;
       carros de mineral que bajan por las rampas; parallax de 4 franjas con la
