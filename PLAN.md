@@ -100,7 +100,13 @@ hundidos, hasta la fortaleza del volcán.
     Yara** (ya no la tiene el General al terminar). Tras las 4 páginas
     ilustradas del final, **animación final de buena calidad** (aprovechando
     el vídeo al máximo: capas, sprites, paletas, scroll) con Yara y algunas
-    de las cautivas liberadas en la aldea ya recuperada.
+    de las cautivas liberadas en la aldea ya recuperada. **Aprobada el
+    2026-12-13** (`tools/propuesta_fin.py`): pantalla sin HUD, amanecer en 3
+    franjas (cielo cam/8, selva y cascada cam/3, aldea cam 1), Yara y 4
+    amazonas en sprites (2 más en el fondo), la Lanza en alto, guacamayos y
+    FIN; todas con rebote sutil (1 px) del busto (pedido del usuario; el
+    sprite de Yara en el juego no cambia). 488 patrones, 48 sprites justos.
+    Falta su música y pasarla al código.
   - **Las amazonas (cautivas y aldeanas) no son iguales:** distintos peinados,
     color de pelo y ropa, y siempre de aspecto atractivo (el usuario lo pidió
     expresamente). Hay que diseñarlas como variantes, con el presupuesto de
@@ -170,11 +176,62 @@ hundidos, hasta la fortaleza del volcán.
     mayor que la de los mundos 1 y 2, y creciente dentro del mundo 3 (3-1 <
     3-2 < 3-3 < 3-4 < jefe). Ningún camino es gratis: si Yara salta o sube
     para esquivar una trampa, arriba hay otro obstáculo o enemigo.
-    **Diseño de niveles (pendiente, después del arte):** por nivel, un mapa
+    **Diseño de niveles (hecho el 2026-12-13):** por nivel, un mapa
     con los caminos de Yara, enemigos, trampas, reglas y trofeos ocultos.
     En el 3-2 ya se quieren dos niveles: se trepa por una cadena (como las
     lianas) a la viga de hierro, con su propio peligro arriba
     (`tools/propuesta_w3_2.py`).
+    **Trofeos:** 3 «cuentas del cordón» ocultas por nivel; las 3 de un nivel
+    dan una vida extra y las de todo el mundo 3 añaden una amazona a la
+    animación final (propuesto junto al 3-1).
+    - **3-1, diseño aprobado el 2026-12-13** (`tools/mapa_w3l1.py`, dibuja el
+      mapa y comprueba las reglas de salto; aún no es un `niveles/w3l1.txt`):
+      176 columnas en seis tramos (aprender la rampa; losas y flechas; el
+      primer carro; arriba o abajo; carros cruzados; la huida), 12 enemigos,
+      altares en las columnas 88 y 149. Cuentas: tablón roto bajo la primera
+      rampa, lanza clavada sobre la lava, losa baja fuera del camino.
+    - **3-2, diseño aprobado el 2026-12-13** (`tools/mapa_w3l2.py`): 176
+      columnas, suelo (fila 11) y viga (fila 6) unidos por cadenas; 14
+      enemigos; martillos y chorros por tiempo; canales de 3 columnas; en la
+      viga, un gancho con un lingote a la altura de la cabeza (agacharse o
+      rodar); la reja de la celda cierra el paso y la llave está en la viga
+      (mecanismo de sello y puerta); altares en 75 y 124. Cuentas: el primer
+      yunque, las bóvedas (segunda cadena) y la viga hacia atrás. **El arte
+      del 3-2 sube 8 px** para que viga y suelo caigan en la rejilla.
+    - **3-3, diseño aprobado el 2026-12-13** (`tools/mapa_w3l3.py`): 180
+      columnas de torres y puentes; el fuego de los puentes avanza desde
+      atrás, algo más lento que Yara; ráfagas de tres flechas a ritmo fijo;
+      15 enemigos (escuderos, arqueros y 4 murciélagos; como mucho 2 de a pie
+      en pantalla); altares en 68 y 127. Cuentas: el puesto de vigía (cuerda),
+      en alto sobre el puente largo y tras una columna de primer plano. La
+      comba de los puentes usa el código de alturas de las rampas; si sale
+      caro, van rectos.
+    - **3-4, diseño aprobado el 2026-12-13** (`tools/mapa_w3l4.py`): 180
+      columnas; balsas sobre el río; dos subidas de lava (columnas 60-95 y
+      135-163, a saltos de 4 px, con altar antes); tres calderos por tiempo;
+      19 enemigos de todos los tipos (como mucho 2 grandes en pantalla);
+      altares en 55, 99 y 128. Cuentas: sobre el río (desde una balsa), arriba
+      de una cadena en plena subida y en una repisa bajo un caldero.
+    - **3-5, reglas del jefe aprobadas el 2026-12-13** (tiempos de partida,
+      sin probar). Yara con 4 corazones; cada golpe quita 1; si muere, se
+      reinicia **la fase en la que estaba**.
+      Fase 1 (sin la Lanza, el General es invulnerable y los golpes rebotan):
+      estocada (aviso: echa la lanza atrás y le brillan los ojos; se salta),
+      patada voladora (se agacha; se rueda por debajo) y barrido bajo (gira;
+      se salta y rompe dos losas); caídos los tres pares de losas, fase 2.
+      Fase 2: su estocada más fuerte, con aviso largo; FIRE de cara a él en
+      una ventana de ~0,2 s la desvía con la azagaya (si falla, -1 y repite);
+      la Lanza vuela al otro extremo y Yara corre a por ella, saltando un
+      hueco, con el General detrás. Pista de la cautiva del 3-2: «cuando le
+      brillen los ojos, no huyas».
+      Fase 3: sólo se le hiere justo después de fallar un ataque. Golpe 1
+      rompe la armadura (después caen brasas del techo; aviso 0,5 s, ventana
+      1 s), golpe 2 agrieta la máscara (salta lava por los huecos; 0,4 s y
+      0,75 s), golpe 3 la parte y cae de rodillas (0,3 s y 0,6 s).
+    **Diseño de niveles del mundo 3 completo.** Faltan la música, el nombre del
+    General, los cuadros de Yara con la Lanza, pasar el arte a `gfx/` y el
+    código (rampas, losas, carros, lava que sube, balsas, fuego de puentes,
+    gancho, martillos y chorros, escudero, jefe, trofeos).
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas
