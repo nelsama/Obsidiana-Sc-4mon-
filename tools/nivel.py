@@ -10,6 +10,8 @@ Cada nivel es una rejilla de 13 filas de metatiles (16x16). Leyenda:
     l  liana (la última de una columna lleva la punta)
     R  bloque de ruina (izquierda, centro, glifo o derecha según los vecinos)
     P  posición inicial de Yara (es aire)
+    / \\  rampa 1:2 que sube / baja, de dos en dos (// o \\\\ suben o bajan una
+       fila); debajo, suelo (#). Son los metatiles 252-255 (tools/rampas.py)
     s  soldado, p  perro, a  arquero, c  el Cazador (jefe: sólo en su
        campamento, que trae sus patrones) (son aire; el enemigo está de pie ahí)
     E  pórtico de salida: un bloque de 3x3 E (el hueco central de las dos filas
@@ -71,6 +73,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rampas  # noqa: E402
 
 FILAS = 13
 ALDEA = "build/aldea.json"                 # la aldea del 1-1 (tools/aldea.py)
@@ -145,7 +148,7 @@ def construye(ruta, idx):
             if ch == ".":
                 n = aire(r, c)
             elif ch == "#":
-                n = "SUELO" if r == 0 or g[r - 1][c] not in "#u" else "TIERRA"
+                n = "SUELO" if r == 0 or g[r - 1][c] not in "#u/\\" else "TIERRA"
             elif ch == "m":
                 n = "MATA"
             elif ch == "h":                  # el casco tirado (final del 1-1), sobre el suelo
@@ -168,6 +171,11 @@ def construye(ruta, idx):
                     "RUINA_D" if izq else "RUINA_I" if der else "RUINA_1"
             elif ch == "T":
                 n = "TRONCO"
+            elif ch in "/\\":              # rampa 1:2: parejas (16 px cada mitad)
+                a = c
+                while a > 0 and g[r][a - 1] == ch:
+                    a -= 1
+                n = "RAMPA%d" % ((ch == "\\") * 2 + (c - a) % 2)
             elif ch == "~":
                 assert r in (11, 12), "%s: agua fuera de las filas 11-12 (col %d)" % (ruta, c)
                 n = "AGUA" if r == 11 else "HONDA"
@@ -355,11 +363,104 @@ def anim_w2():
             for g in (t0, t0 + 8)]
 
 
+VOLCAN = "build/volcan.json"                # el mundo 3 (tools/volcan.py)
+BASE_W3 = 72
+
+
+def tabla_w3(mts):
+    """La tabla del mundo 3: los objetos comunes en los índices del motor (en
+    bronce; la fruta, en la paleta de la lava), lo del volcán desde BASE_W3 y
+    las rampas al final."""
+    import json
+    t = json.load(open(VOLCAN))["metatiles"]
+    vacio = ("VACIO", [0, 0, 0, 0], 0, 0)
+    tabla, idx = [], {}
+    for n, tiles, pal, prop in mts:
+        if n.startswith(COMUNES):
+            tabla.append((n, tiles, (0x55 if n == "FRUTA" else 0xAA), prop))
+        else:
+            tabla.append(vacio)
+        idx.setdefault(n, len(tabla) - 1)
+    while len(tabla) < BASE_W3:
+        tabla.append(vacio)
+    def de_volcan(n):
+        tiles, pals, props = t[n]
+        return (n, tiles, sum(int(c) << (2 * k) for k, c in enumerate(pals)),
+                sum(PROPS[c] for c in props))
+    for n in t:
+        if not n.startswith("RAMPA"):
+            idx[n] = len(tabla)
+            tabla.append(de_volcan(n))
+    tabla += [vacio] * (rampas.MT_RAMPA - len(tabla))
+    for k in range(4):
+        idx["RAMPA%d" % k] = len(tabla)
+        tabla.append(de_volcan("RAMPA%d" % k))
+    return tabla, idx
+
+
+def construye_w3(ruta, idx):
+    filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
+             if l.strip() and not l.startswith(";")]
+    assert len(filas) == FILAS, (ruta, len(filas))
+    ancho = max(len(f) for f in filas)
+    assert 20 <= ancho <= 182, ancho
+    g = [list(f.ljust(ancho, ".")) for f in filas]
+    m = [[0] * ancho for _ in range(FILAS)]
+    ini = (1, 10)
+    for c in range(ancho):
+        for r in range(FILAS):
+            ch = g[r][c]
+            if ch == "P":
+                ini = (c, r)
+                continue
+            if ch == ".":
+                continue
+            assert r >= 7, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            par = 0                             # posición en su tira de iguales
+            while c > par and g[r][c - par - 1] == ch:
+                par += 1
+            if ch == "#":
+                k = r - 1                       # ¿hay una rampa encima de esta tira?
+                while g[k][c] == "#":
+                    k -= 1
+                if g[k][c] in "/\\":
+                    q = 0
+                    while c > q and g[k][c - q - 1] == g[k][c]:
+                        q += 1
+                    n = ("RBAJO%d" % ((g[k][c] == "\\") * 2 + q % 2)) if k == r - 1 \
+                        else "CAB_D" if q % 2 else "CAB_I"
+                else:
+                    n = ("BAS_TOP" if k == r - 1 else "BAS") + ("P" if r == 11 else "")
+            elif ch in "/\\":
+                n = "RAMPA%d" % ((ch == "\\") * 2 + par % 2)
+            elif ch == "=":
+                n = "CORN"
+            elif ch == "L":
+                n = "LOSA_D" if par % 2 else "LOSA_I"
+            elif ch == "~":
+                assert r == 12, "%s: lava fuera de la fila 12 (col %d)" % (ruta, c)
+                n = "LAVA_B" if c % 2 else "LAVA_A"
+            elif ch == "E":
+                r0 = r
+                while g[r0 - 1][c] == "E":
+                    r0 -= 1
+                n = "PUERTA_%d%d" % (r - r0, par)
+            elif ch in OBJETOS:
+                n = OBJETOS[ch]
+            else:
+                raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
+            m[r][c] = idx[n]
+    return ancho, ini, m, []
+
+
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
     idx = {n: k for k, (n, *_r) in enumerate(mts)}
     out = ["MT_%s = %d" % (n, k) for n, k in idx.items()]
+    out.append("MT_RAMPA = %d" % rampas.MT_RAMPA)
+    for k in range(4):
+        idx["RAMPA%d" % k] = rampas.MT_RAMPA + k
     out.append("N_MT = %d" % len(mts))
     # el río (1-4): sus metatiles van tras los del mundo; el grupo «detrás»
     # (la barandilla) primero, de N_MT a MT_DETRAS_FIN - 1
@@ -387,6 +488,9 @@ def main(argv):
         out.append("MT_HUNDE = %d" % idx2["HUNDE_I"])   # HUNDE_D, HUNDEA_I, HUNDEA_D (agrietada)
         out.append("MT_SILLAR = %d" % idx2["SILLAR"])   # la pared que sube en el 2-5
         out.append("MT_SILLAR_TOPE = %d" % idx2["SILLAR_TOPE"])
+    w3 = [r for r in argv[4:] if re.match(r"w3l\d\.txt$", os.path.basename(r).lower())]
+    if w3:
+        tabla3, idx3 = tabla_w3(mts)
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()
@@ -403,10 +507,15 @@ def main(argv):
             ancho, (ci, ri), m, enemigos = construye_w2(ruta, idx2)
             mts_n = tabla2
             anim, version = anim_w2(), 3        # el agua (W2Ln.AN1 y .AN2)
+        elif ruta in w3:
+            import json
+            ancho, (ci, ri), m, enemigos = construye_w3(ruta, idx3)
+            mts_n = tabla3
+            anim, version = json.load(open(VOLCAN))["anim"], 3   # lava y llamas
         else:
             ancho, (ci, ri), m, enemigos = construye(ruta, idx_n)
             mts_n = mts
-        if ruta not in w2 and any(v >= len(mts) for f in m for v in f):
+        if ruta not in w2 + w3 and any(len(mts) <= v < rampas.MT_RAMPA for f in m for v in f):
             mts_n = mts + mts_rio
             anim, version = rio["anim"], 4
         if nombre in PROPIOS and os.path.exists(PROPIOS[nombre]):
@@ -423,7 +532,11 @@ def main(argv):
             for r in range(FILAS):
                 for c, k in enumerate(al.get("rejilla", [[]] * FILAS)[r]):
                     m[r][c] = base + k
-        blob = [ord("L"), 2, ancho & 255, len(mts_n), ci, ri]
+        if ruta not in w2 + w3 and any(v >= rampas.MT_RAMPA for f in m for v in f):
+            # las rampas van al final de la tabla (el motor las conoce por el índice)
+            mts_n = mts_n + [("HUECO", [0, 0, 0, 0], 0, 0)] * (rampas.MT_RAMPA - len(mts_n))
+            mts_n += rampas.metatiles(sim)
+        blob = [ord("L"), 2, ancho & 255, len(mts_n) & 255, ci, ri]
         for k in range(4):
             blob += [t[1][k] for t in mts_n]
         blob += [t[2] for t in mts_n] + [t[3] for t in mts_n]

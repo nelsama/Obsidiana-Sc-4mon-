@@ -10,6 +10,7 @@
 ; agacharse, FIRE = golpe (agachada: estocada baja), ARRIBA + FIRE = lanzar o
 ; recuperar la lanza, ABAJO + botón 2 o pulsador A = rodar.
 .include "hardware.s"
+.include "nivel.inc"
 .include "gfx.inc"
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, anim_res, snd_play
@@ -103,6 +104,8 @@ k0:       .res 1
 k1:       .res 1
 k2:       .res 1
 .bss
+y_rampa:  .res 1            ; 1 = de pie en una rampa
+y_antes:  .res 2            ; mover_y: y_suelo e y_rampa del frame anterior
 y_agacha: .res 1            ; 0 de pie; 1..AG_MAX agachándose / agachada
 y_pelo:   .res 1            ; baldosas de pelo del frame a la vista (bit k: sprite k)
 y_prep:   .res 1            ; saltando: frames que lleva agachándose para tomar impulso
@@ -169,6 +172,7 @@ m_py:     .res 1
     sta y_vy
     sta y_vy+1
     sta y_suelo
+    sta y_rampa
     sta y_coyote
     sta y_buf
     sta y_est
@@ -1022,7 +1026,12 @@ m_py:     .res 1
     sta k2
 @b: ldx k1
     lda alturas,x
-    clc
+    cmp #30                 ; en una rampa los pies no chocan con el relleno
+    bne @a                  ; de al lado: el punto de abajo, 4 px más arriba
+    ldy y_rampa
+    beq @a
+    lda #26
+@a: clc
     adc y_wy
     sta py
     jsr prop
@@ -1061,8 +1070,13 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     lda #>VCAIDA
     sta y_vy+1
 @suma:
+    lda y_suelo
+    sta y_antes
+    lda y_rampa
+    sta y_antes+1
     lda #0
     sta y_suelo
+    sta y_rampa
     lda y_wyf
     clc
     adc y_vy
@@ -1106,6 +1120,9 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     lda y_wy
     cmp #256-32
     bcs @fin
+    jsr rampa               ; la rampa bajo el centro manda sobre los bordes
+    bcs @suelo
+    bne @fin                ; sobre una rampa, todavía en el aire
     ldx #3
     jsr pisa
     bne @aterriza
@@ -1113,7 +1130,21 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     jsr pisa
     bne @aterriza
     jsr pisa_lanza
-    bcc @fin
+    bcs @lanza
+    lda y_antes+1           ; al pie de una rampa el suelo llano queda hasta 3 px
+    beq @fin                ; más abajo: bajar pegada, sin caerse
+    ldx #3
+    lda #36
+    jsr prop_xy
+    and #P_SOLIDO
+    bne @aterriza           ; (py & $F0 es la cara de arriba de ese suelo)
+    ldx #12
+    lda #36
+    jsr prop_xy
+    and #P_SOLIDO
+    bne @aterriza
+    rts
+@lanza:
     lda l_y                 ; de pie sobre el asta: Y = l_y + 3 - 32
     sec
     sbc #29
@@ -1135,6 +1166,101 @@ alturas: .byte 2, 16, 30, 18, 24, 30
     sta y_vy+1
 @fin:
     rts
+.endproc
+
+; Rampas 1:2 (los 4 metatiles desde MT_RAMPA: sube A y B, baja A y B). La
+; altura la da la columna de píxeles del centro de Yara. C = 1: de pie en una
+; (y_wy ya puesta). C = 0 y A != 0: está sobre una, en el aire; A = 0: no hay.
+.proc rampa
+    lda #8
+    jsr px_de
+    lda y_wy
+    clc
+    adc #28                 ; 4 px por encima de los pies...
+    sta py
+    jsr celda
+    bcs @hay
+    lda py
+    clc
+    adc #8                  ; ...y 4 por debajo
+    sta py
+    jsr celda
+    bcs @hay
+    lda #0
+    clc
+    rts
+@hay:
+    sta k2                  ; k2 = Y de la superficie
+    lda pie0
+    sec
+    sbc #4
+    cmp k2
+    beq @venia
+    bcs @aire               ; los pies ya estaban muy por debajo
+@venia:
+    lda y_wy
+    clc
+    adc #32
+    cmp k2
+    bcs @pisa               ; han llegado
+    lda y_antes             ; venía andando: pegada si le faltan 3 px o menos
+    beq @aire
+    lda y_wy
+    clc
+    adc #35
+    cmp k2
+    bcc @aire
+@pisa:
+    lda k2
+    sec
+    sbc #32
+    sta y_wy
+    lda #1
+    sta y_rampa
+    sec
+    rts
+@aire:
+    lda #1
+    clc
+    rts
+; C = 1 si (px, py) está en una rampa; A = Y de su superficie en esa columna.
+celda:
+    lda py
+    cmp #FONDO
+    bcs @no
+    jsr prop                ; deja en X el índice del metatile
+    cmp #0
+    bne @no
+    cpx #MT_RAMPA
+    bcc @no
+    lda px
+    and #15
+    lsr
+    sta k1                  ; h = 0..7
+    txa
+    sec
+    sbc #MT_RAMPA
+    tay
+    lda base,y
+    cpy #2
+    bcs @baja
+    sec
+    sbc k1                  ; sube: base - h
+    jmp @s
+@baja:
+    clc
+    adc k1
+@s: sta k1
+    lda py
+    and #$F0
+    clc
+    adc k1
+    sec
+    rts
+@no:
+    clc
+    rts
+base: .byte 16, 8, 0, 8
 .endproc
 
 ; ¿Pisa algo en la columna y_wx + X? A != 0: sí. Sólido, o "sólo por

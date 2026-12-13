@@ -30,7 +30,9 @@
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export w2e_ps, carga_spr_tras_morir
-.import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__
+.import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__, __OVL4_SIZE__
+.import w3_entra
+.export carga_w3, abre
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -543,6 +545,18 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     rts
 .endproc
 
+; El mundo 3: su módulo (OVL4, W3.OVL) a la ventana, y a él.
+.proc carga_w3
+    lda #BANCO_OVL
+    sta ovl_bk
+    lda #<n_ovw
+    ldx #>n_ovw
+    jsr abre
+    ldx #>(__OVL4_SIZE__ + 255)
+    jsr copia_ovl
+    jmp w3_entra
+.endproc
+
 ; El puerto está en el archivo; lo copia a la ventana, banco ovl_bk, X páginas.
 .proc copia_ovl
     lda ovl_bk
@@ -600,8 +614,12 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldy #>txt_carga
     lda mundo
     cmp #2
+    bcc @t
+    beq @w2
+    ldx #<txt_carga3
+    ldy #>txt_carga3
     bne @t
-    ldx #<txt_carga2
+@w2:ldx #<txt_carga2
     ldy #>txt_carga2
 @t: jsr texto
     lda #FILA_TXT
@@ -699,6 +717,11 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 ; Tiles propios del nivel (W1Ln.CHR, tools/chr_nivel.py), si existen: se
 ; vuelcan encima de los del mundo y ocupan sus huecos.
 .proc chr_propio
+.ifdef RAMPAS               ; los tiles provisionales de las rampas
+    lda #<n_ramp
+    ldx #>n_ramp
+    jmp chr_a_vram
+.endif
 .ifndef NIVEL_FIJO
     jsr nombre_nivel
     lda #'C'                ; "W1Ln.CHR"
@@ -1052,6 +1075,7 @@ n_sol:  .byte "W2.SOL", 0
 n_ene:  .byte "W2.ENE", 0
 n_ovl:  .byte "W2.OVL", 0
 n_ovt:  .byte "W2.OVT", 0
+n_ovw:  .byte "W3.OVL", 0
 n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0
@@ -1063,7 +1087,10 @@ n_menu: .byte "MENU.CHR", 0
 n_menu2: .byte "MENU2.CHR", 0
 n_hchr: .byte "H?.CHR", 0
 n_sav:  .byte "OBSIDIAN.SAV", 0
-.ifdef PUERTAS
+.ifdef RAMPAS
+n_ramp: .byte "RAMPAS.CHR", 0
+t_lvl: .byte "RAMPAS.LVL", 0, 0   ; (12 bytes, como n_lvl)
+.elseif .defined(PUERTAS)
 t_lvl: .byte "PUERTAS.LVL", 0     ; (12 bytes, como n_lvl)
 .elseif .defined(NIVEL_FIJO)
 t_lvl: .byte "PRUEBA.LVL", 0, 0
@@ -1072,6 +1099,9 @@ t_lvl: .byte "W1L?.LVL", 0, 0, 0, 0
 .endif
 txt_carga:
     .byte FILA_TXT, 15, "SELVA 1-", 0
+    .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
+txt_carga3:
+    .byte FILA_TXT, 16, "VOLCAN 3-", 0
     .byte FILA_TXT + 2, 15, "CARGANDO", 0, $FF
 txt_carga2:
     .byte FILA_TXT, 15, "TEMPLO 2-", 0

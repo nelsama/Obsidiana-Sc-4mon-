@@ -27,7 +27,7 @@ def carga(dire="output"):
     fin = time.time() + 6
     while time.time() < fin and listo():
         time.sleep(0.05)
-    fin = time.time() + 12
+    fin = time.time() + 25
     while time.time() < fin and not listo():
         time.sleep(0.05)
     vista(4)

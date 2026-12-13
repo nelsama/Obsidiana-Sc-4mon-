@@ -8,6 +8,7 @@
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
+.import carga_w3, w3_hud
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2
 .import hud_init, hud_frame, pon_celda
@@ -79,11 +80,14 @@ con_ram:
 .ifdef TEMPLO
     lda #2
 .endif
+.ifdef W3
+    lda #3
+.endif
     sta mundo
 .ifdef DEPURA
     jsr borra_max
 .endif
-.if .defined(NIVEL_FIJO) .or .defined(TEMPLO)
+.if .defined(NIVEL_FIJO) .or .defined(TEMPLO) .or .defined(W3)
     ; Variantes de prueba (TEMPLO=1: directa al 2-1, con sus archivos): directas al nivel. Superado, otra vez con las
     ; mismas vidas y jade; fin de partida, partida nueva.
     lda #1
@@ -249,6 +253,11 @@ con_ram:
     bne @sin_fondo
     jsr carga_fondo         ; el templo: cielo, tabla de scroll y sol
 @sin_fondo:
+    lda mundo
+    cmp #3
+    bne @sin_volcan
+    jsr carga_w3            ; el volcán: su módulo, el fondo y la IRQ
+@sin_volcan:
     jsr carga_anim_nivel    ; las llamas del 1-1, el agua del río... si tiene
     lda #PISTA_VIAJE        ; la música del nivel: la aldea, el camino o el jefe
     ldx mundo               ; (el mundo 2: la del templo, A en el 2-1/2-2 y B en el 2-3/2-4, y en el 2-5 la del jefe)
@@ -289,6 +298,11 @@ con_ram:
 @nt:sta niv_tapa
     jsr niv_carga
     jsr hud_init
+    lda mundo
+    cmp #3
+    bne @hud
+    jsr w3_hud
+@hud:
     lda #0
     sta no_cuenta
     jsr anim_init

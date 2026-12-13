@@ -232,6 +232,34 @@ hundidos, hasta la fortaleza del volcán.
     General, los cuadros de Yara con la Lanza, pasar el arte a `gfx/` y el
     código (rampas, losas, carros, lava que sube, balsas, fuego de puentes,
     gancho, martillos y chorros, escudero, jefe, trofeos).
+    **Programación del 3-1, por fases:** (1) rampas; (2) arte, parallax y el
+    nivel `w3l1.txt`; (3) losas que se derrumban; (4) carros; (5) enemigos,
+    altares, cuentas, salida y el paso desde el mapa.
+    - **Fase 1, rampas 1:2, hecha el 2026-12-13** (probada en el emulador,
+      falta la placa): `//` y `\\` en el nivel = metatiles 252-255, que
+      `player.s` reconoce por el índice; Yara anda, rueda, salta y cae en
+      ellas. Nivel de prueba `niveles/rampas.txt` (`make RAMPAS=1`,
+      `tools/probar_rampas.py output/rampas`), con tiles provisionales
+      (`tools/rampas.py`). Los enemigos no andan por rampas y la lanza no se
+      clava en ellas. Quedan unos 390 B libres de código: lo que sigue del
+      mundo 3 irá en un overlay.
+    - **Fase 2, arte, parallax y nivel, hecha el 2026-12-13** (probada en el
+      emulador, falta la placa). `make W3=1` entra directo al 3-1
+      (`tools/probar_w3.py output/w3`). `niveles/w3l1.txt` sale del mapa
+      aprobado; `tools/volcan.py` pasa `propuesta_w3.py` a `W3.CHR`, `W3.SKY`,
+      `W3S.CHR`, los metatiles y la tabla del cielo. El código va en
+      `src/mundo3.s` (overlay `OVL4`, `W3.OVL`): tabla de scroll por línea,
+      IRQ de línea para el cielo (32 cambios por frame) y 16 brasas en los
+      sprites 32-47.
+      - Cambios sobre la propuesta: el volcán y las murallas suben 8 px (nubes
+        24-47, volcán 48-103, murallas 104-135, juego 136-231) para que el
+        juego empiece en la rejilla. La banda de juego sólo tiene las paletas
+        0-3, así que jade, fruta y altar van en bronce o lava (sin verde).
+      - Falta: enemigos, losas que se derrumban (ahora son fijas), carros,
+        cuentas, música propia (suena la del templo) y entrar desde el mapa.
+      - Espacio: quedan 285 B de código en el juego normal y 96 B en la
+        variante `FANTASMA=1 REAL=1`. `OBSIDIAN.DAT` sube a 175 KB y la carga
+        tarda más (`yara_dbg.carga` espera ahora hasta 25 s).
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

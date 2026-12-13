@@ -9,6 +9,8 @@
 .import sol_ps
 .importzp cam_x
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
+.export vc_lo, vc_hi, vc_x, v_w3, onda, franja
+.import w3_frame
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat_ps
 .export x5, spr_so, spr_x8, vid_colores, vid_spat_i
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
@@ -57,6 +59,7 @@ vc_lo:  .res 1              ; vid_col: dirección de la fila donde empieza y su
 vc_hi:  .res 1              ; índice en col_t (mundo 1: fila 3; mundo 2: la 15)
 vc_x:   .res 1
 v_w2:   .res 1              ; 1 = mundo 2 en pantalla (cielo, tabla y sol)
+v_w3:   .res 1              ; $80 = mundo 3 en pantalla (mundo3.s)
 v_tiem: .res 1              ; frames de temblor del suelo que quedan
 v_t:    .res 1              ; frames (nubes y onda del agua)
 v_nub:  .res 2              ; deriva de las nubes
@@ -110,7 +113,10 @@ sol_b:  .res 1              ; y su búfer (0 / 2)
 .endproc
 
 .proc vid_init
+    sei                     ; la IRQ del cielo del mundo 3, fuera
     lda #0
+    sta $D81E               ; IRQ_CTRL
+    sta v_w3
     sta v_w2
     sta v_tiem
     sta LS_CTRL             ; sin tabla de scroll por línea
@@ -274,6 +280,14 @@ sol_b:  .res 1              ; y su búfer (0 / 2)
     sta VID_B2X_HI
     sta VID_B2Y_LO
     sta VID_B2Y_HI
+    ldx #15*5               ; y los sprites 32-47 (las brasas del mundo 3)
+@b: lda #SPR_OFF
+    sta OAM_Y + 32*5,x
+    txa
+    sec
+    sbc #5
+    tax
+    bcs @b
     lda #LINEA_HUD
     sta VID_LINE0
     lda #$FF                ; sin banda inferior
@@ -373,8 +387,11 @@ x5: .repeat NSPR, i
     inc tarde
 @ok:
     lda v_w2                ; mundo 2: la tabla, por delante del haz (no
-    beq @r                  ; cuenta para «tarde»: puede acabar tras el VBLANK)
+    beq @w3                 ; cuenta para «tarde»: puede acabar tras el VBLANK)
     jmp lineas
+@w3:bit v_w3                ; mundo 3: la suya (en la ventana)
+    bpl @r
+    jmp w3_frame
 @r: rts
 .endproc
 

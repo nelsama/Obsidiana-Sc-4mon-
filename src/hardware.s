@@ -7,8 +7,8 @@ HARDWARE_S = 1
 DEPURA = 1
 .endif
 ; Nivel fijo, sin título ni mapa: las variantes de prueba (PRUEBA.LVL, salvo
-; con REAL=1) y PUERTAS=1 (PUERTAS.LVL).
-.if .defined(PUERTAS) .or ((.defined(PRUEBA) .or .defined(FANTASMA) .or .defined(SIN_ENEMIGOS)) .and .not .defined(REAL))
+; con REAL=1), PUERTAS=1 (PUERTAS.LVL) y RAMPAS=1 (RAMPAS.LVL).
+.if .defined(PUERTAS) .or .defined(RAMPAS) .or ((.defined(PRUEBA) .or .defined(FANTASMA) .or .defined(SIN_ENEMIGOS)) .and .not .defined(REAL))
 NIVEL_FIJO = 1
 .endif
 
