@@ -1262,6 +1262,8 @@ celda:
     rts
 base: .byte 16, 8, 0, 8
 .endproc
+celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
+.export celda_rampa
 
 ; ¿Pisa algo en la columna y_wx + X? A != 0: sí. Sólido, o "sólo por
 ; arriba" si antes los pies estaban encima.

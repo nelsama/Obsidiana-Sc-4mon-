@@ -14,6 +14,7 @@
 .include "enemigos.inc"
 .include "cazador.inc"      ; el jefe del mundo 1 (tools/cazador.py)
 .include "efectos.inc"      ; destellos de golpe y chispas (tools/efectos.py)
+.include "nivel.inc"        ; (MT_RAMPA)
 .import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
@@ -21,6 +22,7 @@
 .importzp niv_num, frames
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
 .import w3_arq, w3_flecha  ; (mundo 3, mundo3.s)
+.import celda_rampa         ; (player.s)
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
 .exportzp sl
@@ -527,9 +529,24 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     clc
     adc #16
     sta py
-    jsr prop
-    ldx i
+    jsr prop                ; (deja en X el metatile)
     and #P_SOLIDO
+    bne @si
+    cpx #MT_RAMPA           ; las rampas, pared para los enemigos (se metían
+    bcc @si                 ; debajo), salvo el perro andando: sube y baja
+    ldx i
+    lda a_tipo,x
+    cmp #T_PERRO
+    bne @muro
+    lda a_est,x
+    cmp #A_SALTA
+    beq @muro
+    lda #0
+    beq @si
+@muro:
+    lda #P_SOLIDO
+@si:
+    ldx i
     cmp #1
     rts
 .endproc
@@ -669,6 +686,98 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
 .endproc
 
 ; Perro: patrulla rápido, corre hacia Yara y salta cuando está cerca.
+; C = 0 si Yara está a una altura que el perro persigue (en el mundo 3 más:
+; las rampas suben 48 px).
+.proc cerca_y
+    lda mundo
+    cmp #3
+    bne @l
+    lda dyab
+    cmp #64
+    rts
+@l: lda dyab
+    cmp #40
+    rts
+.endproc
+
+.segment "OVL4"            ; (con el mundo 3: en CODE no cabían)
+; Un paso (a_vx) del perro por suelo o rampa. C = 1: no puede (pared o borde).
+.proc paso_rampa
+    jsr pared
+    bcs @fin
+    lda a_xl,x
+    pha
+    lda a_xh,x
+    pha
+    lda a_xf,x
+    pha
+    jsr mueve_x
+    jsr apoya
+    bcc @no
+    pla
+    pla
+    pla
+    clc
+    rts
+@no:
+    pla
+    sta a_xf,x
+    pla
+    sta a_xh,x
+    pla
+    sta a_xl,x
+    sec
+@fin:
+    rts
+.endproc
+
+; Pone los pies del perro en lo que hay bajo su centro: rampa (mirando de 8 px
+; por encima a 8 por debajo) o suelo llano. C = 0: no hay nada (a_y sin tocar).
+.proc apoya
+    lda #8
+    jsr px_act
+    lda a_y,x
+    clc
+    adc #24
+    sta py
+    lda #3
+    sta k2
+@r: jsr celda_rampa
+    bcs @pone               ; A = Y de la superficie
+    lda py
+    clc
+    adc #8
+    sta py
+    dec k2
+    bne @r
+    ldx i
+    lda a_y,x               ; suelo llano: su cara de arriba, a 4 px como mucho
+    clc
+    adc #36
+    and #$F0
+    sta py
+    jsr prop
+    ldx i
+    and #P_SOLIDO
+    beq @no
+    lda py
+    and #$F0
+@pone:
+    ldx i
+    sec
+    sbc #32
+    sta a_y,x
+    sta a_suelo,x
+    sec
+    rts
+@no:
+    ldx i
+    clc
+    rts
+.endproc
+
+.code
+
 .proc perro
     lda a_est,x
     cmp #A_HERIDO
@@ -676,7 +785,9 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     jmp herido
 @no_her:
     cmp #A_SALTA
-    beq @salta
+    bne @no_salta
+    jmp @salta
+@no_salta:
     jsr mide
     lda a_t,x
     beq @t
@@ -684,8 +795,7 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
 @t: lda dist
     cmp #96
     bcs @pat
-    lda dyab
-    cmp #40
+    jsr cerca_y
     bcs @pat
     lda dist
     cmp #4                  ; casi encima de ella no se da la vuelta (cambiaba de
@@ -696,6 +806,13 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     bcs @corre
     lda a_t,x
     bne @espera
+    lda mundo               ; mundo 3: en una rampa no salta, le corre encima
+    cmp #3
+    bne @salto
+    lda a_y,x
+    and #15
+    bne @espera
+@salto:
     lda #FX_PERRO
     jsr snd_play
     lda #A_SALTA            ; salto hacia ella
@@ -717,19 +834,40 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     lda #16
 @ve:
     jsr anda
+    lda mundo               ; mundo 3: anda también por las rampas
+    cmp #3
+    bne @llano
+    jsr paso_rampa
+    bcs @cortado
+    bcc @anim
+@llano:
     jsr tope
-    bcc @mueve
+    bcs @vuelta
+    jsr mueve_x
+@anim:
+    inc a_anim,x
+    inc a_anim,x
+    rts
+@cortado:                   ; no puede seguir y la tiene cerca: se planta
+    lda dist                ; mirándola (no le da la espalda)
+    cmp #96
+    bcs @vuelta
+    jsr cerca_y
+    bcs @vuelta
+    rts
+@vuelta:
     lda a_izq,x
     eor #1
     sta a_izq,x
     rts
-@mueve:
-    jsr mueve_x
-    inc a_anim,x
-    inc a_anim,x
-    rts
 @salta:
-    jsr pared               ; en el aire también choca con las paredes
+    lda a_y,x               ; en el aire avanza sólo por donde podría ir andando
+    pha                     ; (ni paredes, ni rampas, ni bordes): si no, caía
+    lda a_suelo,x           ; dentro del caballete de una rampa y no salía
+    sta a_y,x
+    jsr tope
+    pla
+    sta a_y,x
     bcs @quieto
     jsr mueve_x
 @quieto:
@@ -794,7 +932,9 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     adc #32
     sta py
     jsr prop
+    cpx #MT_RAMPA           ; en una rampa (celdas sin propiedad) hay suelo
     ldx i
+    bcs @fin
     and #P_SOLIDO|P_ARRIBA
     bne @fin
     lda #A_CAE
@@ -1240,6 +1380,15 @@ j_fin:
 
 ; Herido: retrocede parpadeando y vuelve a perseguir.
 .proc herido
+    lda mundo               ; (el perro en el mundo 3, siguiendo la rampa)
+    cmp #3
+    bne @llano
+    lda a_tipo,x
+    cmp #T_PERRO
+    bne @llano
+    jsr paso_rampa
+    jmp @t
+@llano:
     jsr pared               ; retrocede, pero no dentro de un muro
     bcs @t
     jsr mueve_x
