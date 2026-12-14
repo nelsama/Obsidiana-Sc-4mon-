@@ -10,7 +10,18 @@
 .include "hardware.s"
 .include "forjas.inc"
 .import cambia, snd_play, jug_dano, abre, vid_gfx, y_mpack
-.importzp o_col, o_fil, o_sellos, y_vidas, y_suelo, y_wx, y_wy, y_vy
+.import agarra, prop_xy, cine_on, cine_joy, vid_spat_ps
+.import a_tipo, a_est, a_xl, a_xh, a_y, a_t, a_ori, a_izq, a_anim, a_dist, a_vida
+.import x5
+MAX_ACT   = 8               ; (actors.s)
+T_SOLDADO = 1
+A_PERSIGUE = 1
+A_ATACA   = 2
+A_HERIDO  = 3
+N_ENE     = 3               ; enemigos a la vista a la vez
+V_FORJ    = 4               ; la vida del Forjador (el Lancero, la del soldado)
+E_TREPA = 1                 ; (player.s)
+.importzp o_col, o_fil, o_sellos, y_vidas, y_suelo, y_wx, y_wy, y_vy, y_est, y_oculta, joy
 .importzp sl, cam_x, cam_mt, v_lo, v_hi, c_fila, c_col, c_pal
 .import vc_lo, vc_hi, vc_x, v_w3, franja, vid_celda, pon_celda, y_agacha
 
@@ -19,7 +30,7 @@ IRQ_CTRL  = $D81E
 IRQ_LINEA = $D81F
 IRQ_STAT  = $D820
 IRQ_DE_LINEA = $02
-S_FIN     = 40              ; sprites: tras los enemigos, hasta aquí
+S_FIN     = 48              ; sprites: tras los enemigos, hasta aquí
 N_TRAMPAS = 16              ; las de su lista
 N_GANCHOS = 4
 N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
@@ -29,7 +40,7 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     jmp w3_frame            ; y W3_FLECHA: aquí no hay arqueros (ni perros:
     jmp w3_juego            ; actors.s usa código del volcán para ellos)
     jmp w3_hud
-    jmp nada
+    jmp enemigo             ; W3_ARQ: soldados (Lanceros y Forjadores)
     jmp nada
 
 .segment "OVL5"
@@ -45,8 +56,11 @@ nada:
     lda #AREA_ATTR          ; ...y sus atributos
     jsr area
     jsr sprites
+    jsr ene_ini
     lda #0
     sta mp_antes
+    lda #8
+    sta rj_h
     lda #<(13 * 64)         ; el nivel, desde la fila 13 (col_t desde la 10:
     sta vc_lo               ; la fila 5 de metatiles, línea 104)
     lda #>(13 * 64)
@@ -64,6 +78,11 @@ nada:
     stx LS_CTRL
     sta f_i
     sta f_t
+    sta con_llave           ; la celda: cerrada (8 filas de reja) y sin pista
+    sta rj_t
+    sta pi_e
+    sta es_e
+    sta bj_n
     sta cu_dada
     ldx #N_GANCHOS-1        ; los ganchos, sin colocar; martillos y chorros,
 @g: sta gx_d,x              ; desacompasados y sin dibujar
@@ -120,6 +139,452 @@ nada:
     dex
     bne @c
     rts
+.endproc
+
+; ------------------------------------------------------------ enemigos
+; actors.s los mueve como a soldados; aquí se dibujan (W3L2E.DAT: cada uno carga
+; en un búfer libre el cuadro que toca) y tienen su alcance y su ataque.
+
+.proc ene_ini
+    lda #<n_ene
+    ldx #>n_ene
+    jsr abre
+    lda PS_PTR0
+    sta en_base
+    lda PS_PTR1
+    sta en_base+1
+    lda PS_PTR2
+    sta en_base+2
+    ldx #N_ENE-1
+@l: lda #$FF
+    sta en_a,x
+    txa
+    sta en_b,x
+    dex
+    bpl @l
+    lda #N_ENE              ; el búfer libre
+    sta en_libre
+    lda #0
+    sta en_subio
+    ; (sigue: ningún búfer tiene todavía nada)
+.endproc
+.proc ene_olvida
+    lda #$FF
+    sta en_f
+    sta en_f+1
+    sta en_f+2
+    rts
+.endproc
+
+; El puerto de la PSRAM, en el trozo A (cuadro * 4 + búfer); Y = 0 sus patrones,
+; 1 su colocación (+384).
+.proc ene_ptr
+    asl                     ; trozos de 512
+    sta en_t
+    lda #0
+    rol
+    sta en_t+1
+    lda #0
+    cpy #0
+    beq @p
+    inc en_t                ; (en_t era par)
+    lda #$80
+@p: clc
+    adc en_base
+    sta PS_PTR0
+    lda en_t
+    adc en_base+1
+    sta PS_PTR1
+    lda en_t+1
+    adc en_base+2
+    sta PS_PTR2
+    rts
+.endproc
+
+; El actor X (desde act_dibuja). Muriendo Yara no se dibujan: su animación usa
+; esos patrones.
+.proc enemigo
+    lda y_mpack
+    bne @no
+    stx en_x_
+    ldy #N_ENE-1            ; su hueco
+@b: lda en_a,y
+    cmp en_x_
+    beq @mio
+    dey
+    bpl @b
+    ldy #N_ENE-1            ; no tiene: uno libre (o de uno que ya no está)
+@l: lda en_a,y
+    bmi @coge
+    tax
+    lda a_tipo,x
+    beq @coge
+    dey
+    bpl @l
+@no:ldx en_x_
+    rts
+@coge:
+    lda en_x_
+    sta en_a,y
+    lda #$FF
+    sta en_f,y
+@mio:
+    sty en_s
+    ldx en_x_
+    jsr ataque
+    jsr cual
+    jsr carga_cuadro
+    jsr pinta
+    ldx en_x_
+    rts
+.endproc
+
+; en_forj = 1 si el actor X es un Forjador (bit 7 de la fila en la lista).
+.proc es_forj
+    lda a_ori,x
+    sta en_t
+    asl
+    clc
+    adc en_t                ; * 3
+    tay
+    lda #0
+    sta en_forj
+    lda ACT_LISTA+3,y       ; (entradas desde +1: tipo, columna, fila)
+    bpl @r
+    inc en_forj
+@r: rts
+.endproc
+
+; dx16 (en_t) = y_wx - a_x.
+.proc donde
+    lda y_wx
+    sec
+    sbc a_xl,x
+    sta en_t
+    lda y_wx+1
+    sbc a_xh,x
+    sta en_t+1
+    rts
+.endproc
+
+; C = 1 si Yara está delante a menos de en_alc px y a su altura.
+.proc alcanza
+    jsr donde
+    lda a_izq,x
+    beq @d
+    lda #0                  ; mira a la izquierda: al revés
+    sec
+    sbc en_t
+    sta en_t
+    lda #0
+    sbc en_t+1
+    sta en_t+1
+@d: lda en_t+1
+    bne @no
+    lda en_t
+    cmp en_alc
+    bcs @no
+    ldy en_s
+    lda y_wy                ; misma altura (+-19); la estocada alta, hasta 40
+    sec                     ; por encima
+    sbc a_y,x
+    clc
+    adc #19
+    cmp #39
+    bcc @si
+    lda en_alta,y
+    beq @no
+    lda a_y,x
+    sec
+    sbc y_wy
+    cmp #48
+    bcs @no
+@si:sec
+    rts
+@no:clc
+    rts
+.endproc
+
+; El Lancero llega a 44 px (se esquiva rodando); si Yara salta, estocada alta.
+; El Forjador, a 40 y con más vida.
+.proc ataque
+    jsr es_forj
+    lda a_dist,x            ; recién salido
+    bne @ya
+    inc a_dist,x
+    lda en_forj
+    beq @ya
+    lda #V_FORJ
+    sta a_vida,x
+@ya:lda #44
+    ldy en_forj
+    beq @a
+    lda #40
+@a: sta en_alc
+    lda a_est,x
+    cmp #A_ATACA
+    bne @nogolpe
+    jmp golpe_ene
+@nogolpe:
+    cmp #A_PERSIGUE
+    bne @r
+    lda a_t,x
+    bne @r
+    ldy en_s
+    lda #0
+    sta en_alta,y
+    lda en_forj
+    bne @v
+    lda y_suelo
+    bne @v
+    lda #1
+    sta en_alta,y
+@v: jsr alcanza
+    bcc @r
+    lda #A_ATACA
+    sta a_est,x
+    lda #28
+    sta a_t,x
+    lda #FX_ESPADA
+    jmp snd_play
+@r: rts
+.endproc
+
+; A mitad del ataque (a_t del 12 al 5), si la alcanza, la hiere.
+.proc golpe_ene
+    lda a_t,x               ; el golpe, del 12 al 5
+    cmp #13
+    bcs @r
+    cmp #5
+    bcc @r
+    jsr alcanza
+    bcc @r
+    jsr donde
+    lda en_t+1              ; 1: Yara a la izquierda (el golpe le viene de la
+    asl                     ; derecha)
+    lda #0
+    rol
+    jsr jug_dano
+    ldx en_x_
+@r: rts
+.endproc
+
+; en_cf = el cuadro que toca.
+.proc cual
+    lda a_est,x
+    cmp #A_HERIDO
+    bne @n
+    lda #10
+    ldy en_forj
+    beq @p
+    lda #F_FORJ+11
+@p: sta en_cf
+    rts
+@n: cmp #A_ATACA
+    bne @anda
+    lda en_forj
+    bne @forj
+    ldy en_s                ; Lancero: guardia, carga y estocada (o la alta)
+    lda a_t,x
+    ldx #6
+    cmp #21
+    bcs @f
+    inx
+    cmp #13
+    bcs @f
+    inx
+    lda en_alta,y
+    beq @f
+    inx
+    bne @f
+@forj:
+    lda a_t,x               ; Forjador: lo alza y lo deja caer
+    ldx #F_FORJ+6
+    cmp #22
+    bcs @f
+    inx
+    cmp #16
+    bcs @f
+    inx
+    cmp #13
+    bcs @f
+    inx
+    cmp #9
+    bcs @f
+    inx
+@f: stx en_cf
+    ldx en_x_
+    rts
+@anda:
+    lda a_anim,x            ; 6 cuadros, uno cada 6 frames
+@m: cmp #36
+    bcc @d
+    sbc #36
+    bcs @m
+@d: ldy #$FF
+@s: iny
+    sec
+    sbc #6
+    bcs @s
+    tya
+    ldy en_forj
+    beq @q
+    clc
+    adc #F_FORJ
+@q: sta en_cf
+    rts
+.endproc
+
+; Si el hueco en_s no tiene el cuadro en_cf, lo sube al búfer libre.
+.proc carga_cuadro
+    ldy en_s
+    lda en_cf
+    cmp en_f,y
+    beq @r
+    lda en_subio
+    bne @r
+    inc en_subio
+    lda en_cf
+    asl
+    asl
+    ora en_libre
+    pha
+    ldy #1
+    jsr ene_ptr             ; la colocación
+    lda PS_DATA
+    sta en_n
+    ldy en_s
+    ldx en_col0,y
+    sta lay,x
+    asl
+    adc en_n                ; * 3
+    sta en_t
+@c: lda PS_DATA
+    inx
+    sta lay,x
+    dec en_t
+    bne @c
+    pla
+    ldy #0
+    jsr ene_ptr             ; y los patrones
+    lda en_libre
+    jsr pat_de
+    sta en_p
+@p: lda en_p
+    jsr vid_spat_ps
+    inc en_p
+    dec en_n
+    bne @p
+    ldy en_s                ; el búfer que tenía queda libre
+    ldx en_b,y
+    lda en_libre
+    sta en_b,y
+    stx en_libre
+    lda en_cf
+    sta en_f,y
+@r: rts
+.endproc
+
+; A = primer patrón del búfer A.
+.proc pat_de
+    tax
+    lda en_pat,x
+    rts
+.endproc
+
+; Dibuja el cuadro cargado en el hueco en_s.
+.proc pinta
+    ldx en_x_
+    ldy en_s
+    lda en_f,y
+    cmp #$FF
+    bne @hay
+    rts
+@hay:
+    lda a_est,x             ; herido: parpadea
+    cmp #A_HERIDO
+    bne @v
+    lda a_t,x
+    and #2
+    beq @v
+    rts
+@v: lda a_xl,x
+    sec
+    sbc cam_x
+    sta en_px
+    lda a_xh,x
+    sbc cam_x+1
+    sta en_px+1
+    lda a_y,x
+    clc
+    adc #24
+    sta en_py
+    lda a_izq,x
+    sta en_izq
+    lda en_b,y
+    jsr pat_de
+    sta en_p
+    ldy en_s
+    ldx en_col0,y
+    lda lay,x
+    sta en_n
+    inx
+    stx en_i
+@s: ldx en_i
+    lda lay,x               ; dx (en espejo: 8 - dx)
+    ldy en_izq
+    beq @d
+    eor #$FF
+    clc
+    adc #9
+@d: ldy #0                  ; X = en_px + dx (con signo)
+    cmp #$80
+    bcc @e
+    dey
+@e: clc
+    adc en_px
+    sta en_t
+    tya
+    adc en_px+1
+    beq @cabe
+    cmp #1
+    bne @sig
+    lda en_t
+    cmp #64
+    bcs @sig
+    lda #1
+@cabe:
+    sta en_t+1              ; bit 8
+    jsr toma
+    bcc @r
+    ldx en_i
+    lda lay+1,x
+    clc
+    adc en_py
+    sta OAM_SHADOW+1,y
+    lda en_t
+    sta OAM_SHADOW,y
+    lda en_p
+    sta OAM_SHADOW+2,y
+    lda #0
+    sta OAM_SHADOW+4,y
+    lda lay+2,x
+    ldx en_izq
+    beq @f
+    eor #FLIP_X
+@f: ldx en_t+1
+    beq @g
+    ora #SPR_X8
+@g: sta OAM_SHADOW+3,y
+@sig:
+    inc en_p
+    lda en_i
+    clc
+    adc #3
+    sta en_i
+    dec en_n
+    bne @s
+@r: rts
 .endproc
 
 ; Los sprites del lingote (W3L2S.CHR).
@@ -211,6 +676,8 @@ nada:
 .endproc
 
 .proc w3_juego
+    lda #0                  ; (un cuadro de enemigo por frame como mucho)
+    sta en_subio
     lda y_mpack             ; al reaparecer (player.s ha vuelto a leer W3S.CHR,
     cmp mp_antes            ; que pisa el lingote): otra vez los suyos
     beq @m
@@ -218,6 +685,7 @@ nada:
     cmp #0
     bne @m
     jsr sprites
+    jsr ene_olvida          ; (la muerte pisó sus búferes)
 @m: lda sl                  ; (en el primer frame aún no se ha puesto)
     cmp #11
     bcs @s
@@ -235,7 +703,21 @@ nada:
     inc y_vidas
     lda #FX_VIDA
     jsr snd_play
-@c: jmp forja
+@c: jsr bajada
+    jsr pista
+    jsr forja
+    ldx sl                  ; del 40 al 47 no los apaga actors.s: los que no se
+    cpx #40                 ; han usado este frame, aquí
+    bcs @a
+    ldx #40
+@a: cpx #S_FIN
+    bcs @r
+    ldy x5,x
+    lda #SPR_OFF
+    sta OAM_SHADOW+1,y
+    inx
+    bne @a
+@r: rts
 .endproc
 
 ; Las trampas del 3-2 (la lista del nivel). Martillos y chorros van por tiempo y
@@ -255,7 +737,17 @@ nada:
     sta l_f
     sty l_y
     lda ACT_LISTA,y
-    cmp #T_TRAMPA_MARTILLO
+    cmp #T_TRAMPA
+    bcc @otra               ; (un enemigo: no cuenta)
+    cmp #T_TRAMPA_LLAVE
+    bne @r0
+    jsr llave
+    jmp @sig
+@r0:cmp #T_TRAMPA_REJA
+    bne @m0
+    jsr reja
+    jmp @sig
+@m0:cmp #T_TRAMPA_MARTILLO
     bne @c
     jsr martillo
     jmp @sig
@@ -268,6 +760,7 @@ nada:
     jsr gancho
 @sig:
     inc fo_k
+@otra:
     ldy l_y
     iny
     iny
@@ -276,6 +769,449 @@ nada:
     bne @e
 @fin:
     rts
+.endproc
+
+; ca_sx = fo_bx - cam_x; C = 1 si cae en la pantalla (o entra por la derecha).
+.proc en_pantalla
+    lda fo_bx
+    sec
+    sbc cam_x
+    sta ca_sx
+    lda fo_bx+1
+    sbc cam_x+1
+    sta ca_sx+1
+    beq @si
+    cmp #1
+    bne @no
+    lda ca_sx
+    cmp #64
+    bcs @no
+@si:sec
+    rts
+@no:clc
+    rts
+.endproc
+
+; La llave, en la viga (fila 5): al tocarla se quita del mapa.
+.proc llave
+    lda con_llave
+    bne @r
+    lda y_wy
+    cmp #49
+    bcc @r
+    cmp #94
+    bcs @r
+    lda #0
+    jsr base_col
+    lda #12
+    ldx #25
+    jsr en_x
+    bcc @r
+    inc con_llave
+    lda l_c
+    sta o_col
+    lda l_f
+    sta o_fil
+    lda #0
+    jsr cambia
+    lda #FX_SELLO
+    jmp snd_play
+@r: rts
+.endproc
+
+; La celda (columnas c..c+2): la cautiva dentro y la reja delante. Sólo sube
+; cuando Yara llega a ella con la llave (para que se vea), fila a fila (rj_h
+; filas de tile quedan; rj_t != 0 = subiendo); sin la llave, la cautiva dice
+; dónde está. Los barrotes van en el tilemap con prioridad; lo que no deja pasar
+; es la columna c del mapa.
+.proc reja
+    lda rj_h
+    cmp #3
+    beq @dib
+    lda rj_t
+    bne @sube
+    jsr cerca
+    bcc @dib
+    lda con_llave
+    bne @sube
+    lda pi_e                ; (se repite mientras siga ahí)
+    bne @dib
+    ldx #0
+    jsr di
+    jmp @dib
+@sube:
+    inc rj_t
+    lda rj_t
+    cmp #11
+    bcc @dib
+    lda #1
+    sta rj_t
+    lda #FX_CLAVA
+    jsr snd_play
+    dec rj_h
+    lda rj_h
+    cmp #3                  ; hasta aquí: la jaula se sigue viendo
+    bne @dib
+    lda #FX_PUERTA
+    jsr snd_play
+    lda #7                  ; arriba del todo: ya se pasa
+    sta fo_r
+@q: lda l_c
+    sta o_col
+    lda fo_r
+    sta o_fil
+    lda #0
+    jsr cambia
+    inc fo_r
+    lda fo_r
+    cmp #11
+    bcc @q
+@dib:
+    jsr cautiva
+@b: lda rj_h
+    jsr toca
+    bcc @r
+    lda #0
+    sta fo_r
+@f: lda fo_r
+    clc
+    adc #17
+    jsr fila
+    lda l_c
+    asl
+    sta fo_col
+    lda #6
+    sta fo_n
+@k: lda fo_r
+    cmp rj_h
+    bcs @aire
+    ldx #2                  ; la punta, en la última fila que queda
+    adc #1                  ; (C = 0)
+    cmp rj_h
+    beq @t
+    dex                     ; y un travesaño de cada 4
+    lda fo_r
+    and #3
+    cmp #1
+    beq @t
+    dex
+@t: lda rej_t,x
+    ldy #$88                ; (delante de los sprites)
+    bne @p
+@aire:
+    lda #0
+    ldy #$08
+@p: jsr celda
+    dec fo_n
+    bne @k
+    inc fo_r
+    lda fo_r
+    cmp #8
+    bcc @f
+@r: rts
+.endproc
+
+; C = 1 si Yara está en el suelo junto a la celda (desde 2 columnas antes).
+.proc cerca
+    lda y_wy
+    cmp #96
+    bcc @r                  ; (en la viga, no)
+    lda #0
+    jsr base_col
+    lda #32
+    ldx #96
+    jmp en_x
+@r: rts
+.endproc
+
+; Empieza a escribir la frase X (desplazamiento desde txt_llave).
+.proc di
+    stx pi_b
+    lda #1
+    sta pi_e
+    lda #0
+    sta pi_i
+    rts
+.endproc
+
+; La cautiva y la escena: es_e 0 espera tras la reja, 1 habla (Yara quieta),
+; 2 Yara se acerca, 3 abrazadas, 4 huye por la izquierda, 5 ya no está.
+.proc cautiva
+    ldx es_e
+    cpx #3
+    bcc @v
+    bne @f
+    jmp @abrazo
+@f: cpx #4
+    bne @nada
+    jmp @huye
+@nada:
+    rts
+@v:
+    lda #20
+    jsr base_col
+    lda es_e
+    bne @e1
+    lda rj_h                ; abierta y Yara entra: la cautiva habla
+    cmp #3
+    bne @q
+    lda #32                 ; (frena un poco más allá)
+    ldx #40
+    jsr ya_en
+    bcc @q
+    lda #200
+    jsr escena
+    ldx #txt_pista - txt_llave
+    jsr di
+    jmp @q
+@e1:cmp #1
+    bne @e2
+    dec es_t
+    bne @q
+    inc es_e
+    lda #0
+    sta cine_on
+    beq @q
+@e2:lda #8                  ; se abrazan
+    jsr base_col
+    lda #0
+    ldx #40
+    jsr ya_en
+    php
+    lda #20
+    jsr base_col
+    plp
+    bcc @q
+    lda y_est
+    bne @q
+    lda #90
+    jsr escena
+    lda #1
+    sta y_oculta
+    lda #FX_JADE
+    jsr snd_play
+@q: ldx #C_QUIETA
+    ldy #N_QUIETA
+    jmp figura
+@abrazo:
+    lda #8
+    jsr base_col
+    dec es_t
+    bne @ab
+    inc es_e                ; se suelta y huye
+    lda #0
+    sta y_oculta
+    sta cine_on
+    lda fo_bx
+    sta y_wx
+    lda fo_bx+1
+    sta y_wx+1
+    lda #12
+    clc
+    adc fo_bx
+    sta cx
+    lda fo_bx+1
+    adc #0
+    sta cx+1
+    lda #FX_SILBIDO
+    jsr snd_play
+@ab:ldx #C_ABRAZO
+    ldy #N_ABRAZO
+    jmp figura
+@huye:
+    lda cx
+    sec
+    sbc #3
+    sta cx
+    sta fo_bx
+    lda cx+1
+    sbc #0
+    sta cx+1
+    sta fo_bx+1
+    lda fo_bx               ; ya se salió por la izquierda
+    sec
+    sbc cam_x
+    tax
+    lda fo_bx+1
+    sbc cam_x+1
+    beq @corre
+    cmp #$FF
+    bne @ido
+    cpx #$F0
+    bcc @ido
+@corre:
+    lda f_t
+    and #4
+    beq @q
+    ldx #C_PASO
+    ldy #N_PASO
+    jmp figura
+@ido:
+    inc es_e
+    rts
+.endproc
+
+; C = 1 si Yara está en el suelo con y_wx en [fo_bx - A, fo_bx - A + X).
+.proc ya_en
+    ldy y_suelo
+    beq @no
+    jmp en_x
+@no:clc
+    rts
+.endproc
+
+; Pasa al siguiente estado de la escena, con Yara quieta A frames.
+.proc escena
+    sta es_t
+    inc es_e
+    lda #0
+    sta cine_joy
+    lda #1
+    sta cine_on
+    rts
+.endproc
+
+; Dibuja la pose caut_t+X (Y sprites) con su esquina en (fo_bx, 168).
+.proc figura
+    stx fo_n
+    sty fo_r
+    lda fo_bx
+    sec
+    sbc cam_x
+    sta ca_sx
+    lda fo_bx+1
+    sbc cam_x+1
+    sta ca_sx+1
+    beq @s
+    cmp #1
+    bne @izq
+    lda ca_sx
+    cmp #64
+    bcc @s
+    rts
+@izq:
+    cmp #$FF                ; medio fuera por la izquierda
+    bne @r
+    lda ca_sx
+    cmp #$E8
+    bcc @r
+@s: jsr toma
+    bcc @r
+    ldx fo_n
+    lda caut_t+2,x
+    sta OAM_SHADOW+2,y
+    lda caut_t+1,x
+    clc
+    adc #168
+    sta OAM_SHADOW+1,y
+    lda #0
+    sta OAM_SHADOW+4,y
+    lda caut_t+3,x
+    sta fo_tmp
+    lda caut_t,x
+    ldx fo_tmp
+    jsr pon_x
+    lda fo_n
+    clc
+    adc #4
+    sta fo_n
+    dec fo_r
+    bne @s
+@r: rts
+.endproc
+
+; En la viga, ABAJO sobre una cadena: Yara se descuelga (32 px, con el juego
+; de su parte) hasta quedar agarrada, y ya trepa como siempre.
+.proc bajada
+    lda bj_n
+    beq @ver
+    dec bj_n
+    lda y_wy
+    clc
+    adc #2
+    sta y_wy
+    lda #E_TREPA
+    sta y_est
+    lda bj_n
+    bne @r
+    sta cine_on
+@r: rts
+@ver:
+    lda joy
+    and #J_DOWN
+    beq @r
+    lda y_est
+    bne @r
+    lda y_suelo
+    beq @r
+    lda y_wy
+    cmp #64                 ; (de pie sobre la viga)
+    bne @r
+    ldx #8
+    lda #48                 ; ¿sigue la cadena por debajo?
+    jsr prop_xy
+    and #P_TREPA
+    beq @r
+    jsr agarra
+    lda #0
+    sta y_agacha
+    sta cine_joy
+    lda #1
+    sta cine_on
+    lda #16
+    sta bj_n
+    rts
+.endproc
+
+; Lo que dice la cautiva (dónde está la llave; la pista para el jefe), en la
+; fila 0 del HUD: una letra por frame, se queda unos 6 s y se borra igual.
+; pi_e: 0 nada, 1 escribiendo, 2 a la vista, 3 borrando.
+.proc pista
+    lda pi_e
+    beq @r
+    cmp #2
+    bne @letra
+    lda f_t
+    and #1
+    bne @r
+    dec pi_t
+    bne @r
+    inc pi_e
+    lda #0
+    sta pi_i
+@r: rts
+@letra:
+    lda #0
+    sta c_fila
+    lda pi_i
+    clc
+    adc #2
+    sta c_col
+    lda #PAL_TEXTO
+    sta c_pal
+    lda pi_b
+    clc
+    adc pi_i
+    tax
+    lda txt_llave,x
+    beq @fin
+    ldy pi_e
+    cpy #1
+    beq @pon
+    lda #' '
+@pon:
+    inc pi_i
+    jmp pon_celda
+@fin:
+    lda #180
+    sta pi_t
+    inc pi_e
+    lda pi_e
+    cmp #4                  ; borrada
+    bcc @r2
+    lda #0
+    sta pi_e
+@r2:rts
 .endproc
 
 ; fo_bx = columna l_c * 16 + A.
@@ -430,10 +1366,10 @@ nada:
     beq @g
 @a: cmp #130
     bcs @b
-    lsr
-    lsr
-    and #1
-    jmp @g
+    and #4
+    beq @g
+    lda #7                  ; (7: la cabeza 2 px más abajo)
+    bne @g
 @b: cmp #134
     bcs @c
     lda #3
@@ -456,8 +1392,11 @@ nada:
     jsr en_x
     bcc @dib
     sta fo_tmp              ; (el lado)
-    lda fo_g
-    asl
+    lda fo_g                ; (temblando cuenta como arriba)
+    cmp #7
+    bne @h
+    lda #0
+@h: asl
     asl
     asl
     clc
@@ -471,8 +1410,10 @@ nada:
     lda fo_tmp
     jsr jug_dano
     lda fo_g                ; arriba sólo se llega saltando: rebota hacia abajo
-    cmp #3
-    bcs @dib
+    sec
+    sbc #3
+    cmp #4                  ; (de 3 a 6, bajando: no)
+    bcc @dib
     lda #0
     sta y_vy
     lda #1
@@ -483,7 +1424,22 @@ nada:
     bcc @r
     lda #0
     sta fo_r
-@f: lda fo_r                ; qué fila de la tabla: cabeza, émbolo, guías, yunque
+@f: lda fo_g                ; temblando: sus 4 filas, aparte
+    cmp #7
+    bne @q
+    lda fo_r
+    cmp #4
+    bcs @baja
+    sta fo_tmp
+    asl
+    asl
+    asl
+    sec
+    sbc fo_tmp
+    clc
+    adc #6*7
+    bne @pon
+@q: lda fo_r                ; qué fila de la tabla: cabeza, émbolo, guías, yunque
     sec
     sbc fo_g
     bcc @emb
@@ -715,20 +1671,9 @@ nada:
     lda fo_g
     jsr jug_dano
 @dib:
-    lda fo_bx
-    sec
-    sbc cam_x
-    sta ca_sx
-    lda fo_bx+1
-    sbc cam_x+1
-    sta ca_sx+1
-    beq @s                  ; (fuera de la pantalla, sin sprites)
-    cmp #1
-    bne @r
-    lda ca_sx
-    cmp #64
-    bcs @r
-@s: lda #0
+    jsr en_pantalla
+    bcc @r
+    lda #0
     sta fo_n
 @p: jsr toma
     bcc @r
@@ -802,19 +1747,57 @@ nada:
 cielo2_l:  CIELO2_LINEAS
 cielo2_lo: CIELO2_LO
 cielo2_hi: CIELO2_HI
-mart_t: MART_T              ; 6 filas de 7: cabeza (3), émbolo, guías y yunque
+mart_t: MART_T              ; filas de 7: cabeza (3), émbolo, guías, yunque y temblor (4)
 mart_p: MART_P
 chor_t: CHOR_T              ; cae (2 cuadros), salpica (2 cuadros x 3) y la gota
 ga_x:   .byte 0, 8, 16, 8, 8        ; el lingote (3) y su cadena (2)
 ga_y:   .byte 92, 92, 92, 76, 84
 ga_tile: .byte T_LINGOTE, T_LINGOTE+1, T_LINGOTE+2, T_LINGOTE+3, T_LINGOTE+3
 ga_fl:  .byte $0A, $0A, $0A, $01, $01
+rej_t:  REJA_T              ; barrotes, con travesaño y la punta
+caut_t: CAUT_T
+txt_llave: .byte "LA LLAVE ESTA EN LA VIGA", 0
+txt_pista: .byte "CUANDO LE BRILLEN LOS OJOS, NO HUYAS", 0
+en_col0: .byte 0, 61, 122       ; la colocación de cada hueco (n y 20 x 3)
+en_pat:  E_PATS                 ; (nunca del 155 al 232: ahí está Yara)
+n_ene:      .byte "W3L2E.DAT", 0
 n_sky:      .byte "W3B.SKY", 0
 n_ling:     .byte "W3L2S.CHR", 0
 txt_forjas: .byte " VOLCAN 3- ", 0  ; (el último, para la paleta del dígito)
 
 ; Las variables, en la ventana (en la RAM no quedan): w3_entra las pone a cero o
 ; las escribe antes de usarlas.
+con_llave: .res 1           ; la celda: la llave, las filas de reja y su reloj
+rj_h:     .res 1
+rj_t:     .res 1
+pi_e:     .res 1            ; la pista: estado, letra y tiempo
+pi_i:     .res 1
+pi_b:     .res 1            ; qué frase
+es_e:     .res 1            ; la escena de la cautiva y su reloj
+es_t:     .res 1
+cx:       .res 2            ; por dónde va al huir
+bj_n:     .res 1
+en_base:  .res 3            ; W3L2E.DAT en la PSRAM
+en_a:     .res 3            ; por hueco: actor, cuadro cargado y su búfer
+en_f:     .res 3
+en_b:     .res 3
+en_alta:  .res 3
+en_libre: .res 1
+en_subio: .res 1
+en_x_:    .res 1
+en_s:     .res 1
+en_cf:    .res 1
+en_forj:  .res 1
+en_alc:   .res 1
+en_t:     .res 2
+en_n:     .res 1
+en_p:     .res 1
+en_i:     .res 1
+en_izq:   .res 1
+en_px:    .res 2
+en_py:    .res 1
+lay:      .res 3*61            ; frames de descolgarse de la viga
+pi_t:     .res 1
 mp_antes: .res 1            ; y_mpack en el frame anterior
 f_i:     .res 1             ; (IRQ) el próximo cambio del cielo
 f_t:     .res 1             ; frames

@@ -13,6 +13,8 @@
 .include "hardware.s"
 .include "volcan.inc"
 .include "nivel.inc"
+.import a_tipo, dibuja_w1
+T_ARQUERO = 3               ; (actors.s)
 .import niv_mt, cambia, snd_play, jug_dano
 .importzp o_col, o_fil, o_sellos, y_vidas, y_suelo, y_wx, y_wy
 .importzp sl
@@ -1157,6 +1159,11 @@ ramp_b: .byte 16, 8, 0, 8
 ; El Arquero de las murallas (actor X): el comportamiento es el del arquero de
 ; siempre (actors.s); aquí, su dibujo, sprite a sprite y cada uno con su paleta.
 .proc w3_arq
+    lda a_tipo,x
+    cmp #T_ARQUERO
+    beq @arq
+    jmp dibuja_w1           ; soldados y perros: como siempre
+@arq:
     lda a_est,x
     cmp #A_HERIDO           ; parpadea
     bne @v

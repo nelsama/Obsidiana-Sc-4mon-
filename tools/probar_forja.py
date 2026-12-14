@@ -1,5 +1,6 @@
 """El 3-2: el nivel en pantalla, la cadena hasta la viga, el canal de metal
-fundido y las trampas (martillo, chorro y gancho) (make W3=2).
+fundido, las trampas (martillo, chorro y gancho) y la celda (make W3=2). El
+nivel se carga sin sus enemigos (ésos, en probar_enemigos_w3.py).
 
 Uso: python tools/probar_forja.py output/forja
 
@@ -25,12 +26,18 @@ def dice(n, c, d=""):
     print("OK   " if c else "FALLO", n, d, flush=True)
 
 
-def carga(col, fila=10):
+def carga(col, fila=10, enemigos=False):
     shutil.rmtree(TMP, ignore_errors=True)
     shutil.copytree("output/sd", TMP + "/sd")
     lvl = TMP + "/sd/W3L2.LVL"
     d = bytearray(open(lvl, "rb").read())
     d[4:6] = col, fila
+    if not enemigos:                    # la lista, tras los metatiles y el mapa
+        k = 6 + 6 * (d[3] or 256) + 13 * d[2]
+        n = d[k]
+        lista = [d[k + 1 + 3 * i:k + 4 + 3 * i] for i in range(n)]
+        quedan = [e for e in lista if e[0] != 1]
+        d[k:k + 1 + 3 * n] = bytes([len(quedan)]) + b"".join(quedan)
     open(lvl, "wb").write(d)
     for a in ("obsidian.bin", "obsidian.dbg"):
         shutil.copy(DIR + "/" + a, TMP)
@@ -68,7 +75,7 @@ e = Y.estado()
 dice("trepa hasta quedar de pie en la viga", trepa != 0 and e["y"] == 64 and e["suelo"] and e["est"] == 0,
      (trepa, e["y"], e["suelo"], e["est"]))
 emu.pantalla(DIR + "/forja_viga.png")
-e = pulsa(["right"], lambda e: e["x"] >= 500)    # (más allá ronda el gancho)
+e = pulsa(["right"], lambda e: e["x"] >= 480)    # (más allá ronda el gancho)
 time.sleep(0.3)
 e = Y.estado()
 dice("camina por la viga", e["y"] == 64 and e["suelo"], (e["x"], e["y"]))
@@ -165,6 +172,81 @@ time.sleep(1.0)
 emu.pantalla(DIR + "/forja_lingote_despues.png")
 dice("muere (con su animación) y reaparece", murio and Y.v("y_vidas") == vidas - 1 and not Y.v("y_mpack"),
      (murio, vidas, Y.v("y_vidas")))
+
+# la celda (columna 117): sin la llave, la reja no deja pasar, ni saltando
+carga(112)
+time.sleep(0.5)
+emu.joy(["right"], 0)
+time.sleep(2.5)
+emu.joy(["right", "fire2"], 0)
+time.sleep(0.6)
+emu.joy(["right"], 0)
+time.sleep(1.0)
+emu.joy_release()
+e = Y.estado()
+dice("la reja cierra el paso", e["x"] < 117 * 16 - 10, e["x"])
+fila0 = "".join(chr(c) if 32 <= c < 127 else "." for c in emu.vram()["tilemap"][0])
+dice("sin llave, la cautiva dice dónde está", "EN LA VIGA" in fila0, fila0.strip(". "))
+emu.pantalla(DIR + "/forja_reja.png")
+
+# la llave está en la viga (columna 105): con ella, la reja sube
+carga(102, 5)
+time.sleep(0.5)
+emu.pantalla(DIR + "/forja_llave.png")
+emu.joy(["right"], 0)                   # la coge, sigue y cae por el final de la viga
+e = Y.hasta(lambda e: e["x"] >= 110 * 16 and e["suelo"] and e["y"] == 144, 8)
+emu.joy_release()
+dice("coge la llave y baja", e, e and (e["x"], e["y"]))
+emu.joy(["right"], 0)
+e = Y.hasta(lambda e: e["x"] >= 116 * 16 - 20, 6)
+emu.joy_release()
+emu.pantalla(DIR + "/forja_llega.png")          # con la llave: aún cerrada
+time.sleep(2.0)
+emu.pantalla(DIR + "/forja_celda.png")
+
+# la escena: entra y se queda quieta mientras ella habla, aunque se pulse
+emu.joy(["right"], 0)
+time.sleep(1.2)
+x1 = Y.estado()["x"]
+emu.pantalla(DIR + "/forja_habla.png")
+time.sleep(1.0)
+x2 = Y.estado()["x"]
+fila0 = "".join(chr(c) if 32 <= c < 127 else "." for c in emu.vram()["tilemap"][0])
+dice("Yara se queda quieta mientras la cautiva habla", x1 == x2 and x1 < 117 * 16 + 4, (x1, x2))
+dice("la cautiva da la pista", "NO HUYAS" in fila0, fila0.strip(". "))
+# al recuperar el control sigue andando y se abrazan
+fin = time.time() + 6
+while time.time() < fin and not Y.v("y_oculta"):
+    time.sleep(0.05)
+dice("se abrazan", Y.v("y_oculta"))
+time.sleep(0.4)
+emu.pantalla(DIR + "/forja_abrazo.png")
+emu.joy_release()
+fin = time.time() + 6
+while time.time() < fin and Y.v("y_oculta"):
+    time.sleep(0.05)
+time.sleep(0.5)
+emu.pantalla(DIR + "/forja_huye.png")
+time.sleep(1.5)
+emu.pantalla(DIR + "/forja_sola.png")
+emu.joy(["right"], 0)
+e = Y.hasta(lambda e: e["x"] >= 121 * 16, 8)
+emu.joy_release()
+dice("y pasa por la celda", e, Y.estado()["x"])
+
+# desde la viga, ABAJO sobre una cadena (columna 94) baja hasta el suelo
+carga(97, 5)
+time.sleep(0.5)
+emu.joy(["left"], 0)
+e = Y.hasta(lambda e: e["x"] <= 94 * 16 + 10, 5)
+emu.joy_release()
+time.sleep(0.4)
+emu.joy(["down"], 0)
+time.sleep(0.15)
+emu.pantalla(DIR + "/forja_descuelga.png")
+e = Y.hasta(lambda e: e["suelo"] and e["y"] == 144 and e["est"] == 0, 6)
+emu.joy_release()
+dice("desde la viga baja por la cadena", e, Y.estado())
 
 # dos trampas y un gancho a la vista, corriendo: ningún frame tarde
 carga(40)

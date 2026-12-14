@@ -31,6 +31,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gfx  # noqa: E402
 import propuesta_w3 as pw  # noqa: E402
+import animar  # noqa: E402
+import propuesta_amazonas as am  # noqa: E402
+import propuesta_enemigos3 as e3  # noqa: E402
 import propuesta_w3_2 as p2  # noqa: E402
 import volcan  # noqa: E402
 
@@ -47,6 +50,12 @@ T_LLAMA = volcan.T_LLAMA                    # y las llamas de los hornos (hasta 
 # de los sellos y la losa del mundo 1/2
 LIBRES = volcan.HUECOS + list(range(212, 216)) + list(range(234, 250)) + [254, 255]
 T_LINGOTE = volcan.T_CARRO                  # sprites: 3 del lingote y su cadena
+
+# Patrones de sprite en el 3-2. Los del 155 al 232 son los frames fijos de Yara
+# (yara_ani.py): no se tocan. Quedan libres los de soldados, arqueros y perros
+# (aquí a los enemigos los dibuja forja.s con sus búferes) y del 233 arriba.
+T_CAUTIVA = 38                              # sprites: la cautiva quieta (2 x 4)
+T_POSES = 131                               # sus otras poses, donde van los perros
 
 rejilla = volcan.rejilla
 corta = volcan.corta
@@ -187,6 +196,220 @@ def lingote():
     return [[x[c:c + 8] for x in f] for c in (0, 8, 16)] + [eslabon]
 
 
+# ------------------------------------------------------------ los enemigos
+# Lancero y Forjador (arte aprobado, propuesta_enemigos3): no caben todos a la
+# vez en la memoria de sprites, así que cada enemigo en pantalla carga sólo el
+# cuadro que muestra. W3L2E.DAT: un trozo de 512 bytes por cuadro y búfer (hay
+# E_BUFS búferes de E_POR patrones): en +0 los patrones tal como van en ese
+# búfer (16 bytes cada uno) y en +384 la colocación (n y n x (dx, dy, flags)).
+E_POR, E_BUFS = 20, 4
+E_PATS = (18, 87, 107, 233)                 # el primer patrón de cada búfer
+ENE_PAL = {"b": 0x01, "l": 0x02, "i": 0x02, "r": 0x0B}     # s1, s2 y la s7
+CARMESI = (0x101, 0x612, 0xB34)
+ANDA = [("anda", k / 6) for k in range(6)]
+LAN = ANDA + [("guardia", None), ("carga", None), ("estocada", None), ("alta", None), ("herido", None)]
+FORJ = ANDA + [("alza1", None), ("alza2", None), ("golpe1", None), ("golpe2", None), ("golpe3", None),
+               ("herido", None)]
+
+
+def cuadro_ene(L, cadera):
+    """[(dx, dy, tile, flags)] del cuadro mirando a la derecha: sprites por
+    franjas de 8 px (la mejor altura), dx desde la X del enemigo y dy desde su Y."""
+    def celdas(oy):
+        out = []
+        for y0 in range(oy - 8, e3.H, 8):
+            ys = range(max(0, y0), min(e3.H, y0 + 8))
+            fin = -1
+            for x in range(e3.W):
+                if x > fin and any(L.g[y][x] != "." for y in ys):
+                    out.append((x, y0))
+                    fin = x + 7
+        return out
+
+    res = []
+    for x0, y0 in min((celdas(oy) for oy in range(8)), key=len):
+        g, mat = [], {}
+        for y in range(y0, y0 + 8):
+            f = ""
+            for x in range(x0, x0 + 8):
+                c = L.g[y][x] if 0 <= y < e3.H and x < e3.W else "."
+                if c in "23":
+                    k = L.m[y][x]
+                    mat[k] = mat.get(k, 0) + (1.6 if k == "b" else 1)
+                f += "0" if c == "." else c
+            g.append(f)
+        res.append((x0 - (cadera - 8), y0 - 24, g, ENE_PAL[max(mat, key=mat.get) if mat else "l"]))
+    assert len(res) <= E_POR, len(res)
+    return res
+
+
+def enemigos():
+    out = bytearray()
+    cuadros = [cuadro_ene(e3.lancero(p, s), 22) for p, s in LAN]
+    cuadros += [cuadro_ene(e3.forjador(p, s), 24) for p, s in FORJ]
+    for c in cuadros:
+        for _buf in range(E_BUFS):
+            trozo = bytearray(512)
+            trozo[0:16 * len(c)] = b"".join(bytes(gfx.planos(g)) for _x, _y, g, _f in c)
+            col = bytes([len(c)]) + b"".join(bytes([x & 255, y & 255, f]) for x, y, _g, f in c)
+            trozo[384:384 + len(col)] = col
+            out += trozo
+    open("output/sd/W3L2E.DAT", "wb").write(out)
+    print("enemigos: %d cuadros, hasta %d sprites" % (len(cuadros), max(map(len, cuadros))))
+
+
+# ------------------------------------------------------------ la celda
+LLAVE = """
+................
+................
+.....3333.......
+....32..23......
+....3....3......
+....32..23......
+.....3223.......
+......32........
+......32........
+......32........
+......3222......
+......32........
+......3222......
+......32........
+.......1........
+................
+"""
+
+
+def dintel():
+    """El dintel de hierro de la celda (16 x 16, macizo)."""
+    g = [[2] * 16 for _ in range(16)]
+    for x in range(16):
+        g[0][x] = 3
+        g[7][x] = g[15][x] = 1
+    for y, x in ((3, 3), (3, 11), (11, 7), (11, 15)):
+        g[y][x] = 3
+        g[y + 1][x] = 1
+    return g
+
+
+def barrote(tipo):
+    """8 x 8: 0 barrotes, 1 con travesaño, 2 la punta de abajo."""
+    g = rejilla(8, 8)
+    for y in range(8):
+        for x in (2, 3):
+            g[y][x] = 3 if x == 2 else 2
+    if tipo == 1:
+        for x in range(8):
+            g[2][x], g[3][x], g[4][x] = 3, 2, 1
+    if tipo == 2:
+        g[6][3] = g[7][3] = 0
+        g[7][2] = 2
+    return g
+
+
+# Las paletas de sprite que no cambian en el mundo 3 (gfx/paletas.txt).
+SPRITES = {0: (0x310, 0xA53, 0xE86), 1: (0x211, 0x863, 0xDB6), 5: (0xC42, 0x821, 0xE86)}
+
+
+# Las piernas a media zancada (mirando a la derecha, como las de Yara).
+PASO = """
+......2333332...
+......2333232...
+.....22333233...
+.....22...233...
+....22.....233..
+....22.....233..
+...22......233..
+...11......111..
+...11.......111.
+..111.......111.
+..11........111.
+.111........111.
+.11.........1111
+................
+"""
+
+
+def cautiva():
+    """(patrones, entradas): la amazona NAIA con la paleta de Yara en tres
+    poses: quieta, a media zancada (las dos mirando a la izquierda) y abrazada
+    con Yara (que va en el mismo dibujo, con su pelo en la paleta s5).
+    patrones = [(número, tile)]; entradas[pose] = [(dx, dy, patrón, flags)]."""
+    cfg = animar.lee("gfx/yara/animaciones.txt")
+    partes = cfg["partes"]
+    naia = am.AMAZONAS[0]
+
+    def dist(a, b):
+        return sum((((a >> s) & 15) - ((b >> s) & 15)) ** 2 for s in (8, 4, 0))
+
+    def s0(c):
+        return 0 if c is None else SPRITES[0].index(min(SPRITES[0], key=lambda q: dist(c, q))) + 1
+
+    def amazona(cambio):
+        otra = dict(cfg, partes=dict(partes, **cambio))
+        g = am.amazona(otra, naia)
+        return [[s0(c) for c in f[::-1]] for f in g]     # espejo: cuerpo en 4..19
+
+    quieta = [f[4:20] for f in amazona({})]
+    paso = [f[4:20] for f in amazona({"PIERNAS": PASO.strip("\n").split("\n")})]
+
+    # el abrazo: un lienzo de 24 x 32; la cautiva detrás y Yara delante
+    lienzo = [[0] * 24 for _ in range(32)]
+    pelo = [[0] * 24 for _ in range(32)]
+    for y, f in enumerate(amazona({"TORSO": partes["TORSO_ADELANTE"]})):
+        for x in range(4, 20):
+            if f[x]:
+                lienzo[y][x + 2] = f[x]              # (columnas 6..21)
+    for nombre, y0 in (("TRENZA", 1), ("CARA", 0), ("TORSO_ADELANTE", 8), ("PIERNAS", 18)):
+        for y, f in enumerate(partes[nombre]):
+            for x, c in enumerate(f):
+                if c not in "123r4" or y0 + y > 31:
+                    continue
+                cab = nombre == "TRENZA" or (nombre == "CARA" and c in "1r4")
+                if cab:
+                    pelo[y0 + y][x] = 2 if c == "4" else 1
+                    lienzo[y0 + y][x] = 0
+                else:
+                    lienzo[y0 + y][x] = int(c)
+                    pelo[y0 + y][x] = 0
+    for y, x0, x1, c in ((11, 11, 19, 3), (12, 11, 19, 2),     # el brazo de Yara
+                         (14, 4, 10, 3), (15, 4, 10, 2)):      # y el de la cautiva
+        for x in range(x0, x1):
+            lienzo[y][x] = c
+            pelo[y][x] = 0
+
+    def tiles(g, ancho):
+        for ty in range(4):
+            for tx in range(ancho):
+                t = ["".join(str(c) for c in g[ty * 8 + y][tx * 8:tx * 8 + 8]) for y in range(8)]
+                yield tx * 8, ty * 8, t
+
+    pats, entradas = [], {}
+
+    def pon(num, tile):
+        pats.append((num, tile))
+        return num
+
+    entradas["QUIETA"] = [(dx, dy, pon(T_CAUTIVA + k, t), 0) for k, (dx, dy, t) in enumerate(tiles(quieta, 2))]
+    libre = T_POSES
+    andando = []
+    for k, (dx, dy, t) in enumerate(tiles(paso, 2)):
+        if dy < 16:                                  # el cuerpo es el mismo
+            andando.append((dx, dy, T_CAUTIVA + k, 0))
+        else:
+            andando.append((dx, dy, pon(libre, t), 0))
+            libre += 1
+    entradas["PASO"] = andando
+    abrazo = []
+    for g, flags in ((pelo, 0x09), (lienzo, 0)):     # el pelo, delante
+        for dx, dy, t in tiles(g, 3):
+            if any(c != "0" for f in t for c in f):
+                abrazo.append((dx, dy, pon(libre, t), flags))
+                libre += 1
+    entradas["ABRAZO"] = abrazo
+    assert libre <= 155, libre                       # (los patrones de los perros)
+    return pats, entradas
+
+
 # ------------------------------------------------------------ fondo
 def bovedas():
     """La capa de la propuesta sin sus 16 líneas de arriba (256 x 32)."""
@@ -297,7 +520,17 @@ def main(ruta_json, ruta_inc):
             + trozo(alto, 136, 24, 56, 8, movil, "metal")     # la cara, al rojo
             + trozo(bajo, 136, 8, 56, 8, movil)
             + trozo(alto, 136, 40, 56, 8, movil) + trozo(alto, 136, 72, 56, 8, movil)]
-    assert len(mart) == 6 * 7, len(mart)
+    # y 4 filas con la cabeza 2 px más abajo: el temblor de aviso
+    temb = p2.juego(0, 0, False)
+    for y in range(8, 34):
+        temb.g[y][144:184] = bajo.g[y][144:184] if y < 10 else alto.g[y - 2][144:184]
+    mart += [(t, 0x08 | p) for t, p in
+             trozo(temb, 136, 8, 56, 16, movil)
+             + trozo(temb, 136, 24, 56, 16, movil, "metal")]
+    assert len(mart) == 10 * 7, len(mart)
+    for r, quieta in enumerate((0, 1, 2, 4)):       # las guías no tiemblan
+        for c in (0, 6):
+            mart[(6 + r) * 7 + c] = mart[quieta * 7 + c]
     # el crisol (3 metatiles): arriba la viga y sus cadenas
     cris = trozo(alto, 304, 8, 48, 40)
     viga_t = [(tile(corta(viga(), 8 * q, 0)), HIERRO) for q in range(2)]
@@ -335,6 +568,14 @@ def main(ruta_json, ruta_inc):
         gota[y][x] = 3 if y == 2 else 2
     chor = [chorro(0), chorro(1)] + salpica(0) + salpica(1) + [(movil(corta(gota, 0, 0)), METAL)]
     assert len(chor) == 9
+
+    # ---- la celda: la llave, el dintel, el hueco macizo de la reja y sus barrotes
+    g = [[0 if c == "." else int(c) for c in f] for f in LLAVE.strip("\n").split("\n")]
+    mt("LLAVE", g, 0, 0, BRONCE, "-")
+    mt("DINTEL", dintel(), 0, 0, HIERRO, "S")
+    meta["REJA"] = [[0, 0, 0, 0], "0000", "S"]     # (los barrotes los dibuja el código)
+    rej = [movil(corta(barrote(k), 0, 0)) for k in range(3)]
+    caut, poses = cautiva()
 
     fases = []                              # el canal: 8 tiles seguidos, 4 pasos
     for f in range(4):
@@ -403,6 +644,14 @@ def main(ruta_json, ruta_inc):
         e0 = p * 4 if p < 4 else 32 + (p - 4) * 4
         for k in range(2 if nombre == "suelo" else 3):      # (la entrada 15 es el fondo)
             pal[e0 + 1 + k] = COLORES[nombre][k]
+    for k in range(3):                      # la s7: el carmesí del imperio
+        pal[61 + k] = CARMESI[k]
+    enemigos()
+    yara = [int(l.split()[2]) for l in open("build/yara.txt", encoding="utf-8", errors="replace")
+            if l.startswith("s YR_")]
+    mios = [n for n, _t in caut] + [p + k for p in E_PATS for k in range(E_POR)]
+    assert not set(yara) & set(mios), "se pisan los fijos de Yara"
+    assert len(set(mios)) == len(mios) and max(mios) < 256, "patrones repetidos"
     out = b"".join(bytes([0, n] + gfx.planos(tiles[n])) for n in sorted(tiles))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
     out += bytes([255])
@@ -412,6 +661,7 @@ def main(ruta_json, ruta_inc):
     # (la recarga de W3S.CHR los pisa con los del carro)
     open("output/sd/W3L2S.CHR", "wb").write(
         b"".join(bytes([1, T_LINGOTE + n] + gfx.planos(t)) for n, t in enumerate(lingote()))
+        + b"".join(bytes([1, n] + gfx.planos(t)) for n, t in caut)
         + bytes([255, 255]))
 
     sky = bytes(mapa_t[f, c] for f in range(N_LEJOS) for c in range(64))
@@ -428,8 +678,19 @@ def main(ruta_json, ruta_inc):
     with open(ruta_inc, "w") as f:
         f.write("; Generado por tools/forjas.py\nN_CIELO2 = %d\n" % len(cambios))
         f.write("T_LINGOTE = %d\n" % T_LINGOTE)
+        f.write("E_POR = %d\nF_FORJ = %d\n" % (E_POR, len(LAN)))
+        f.write(".macro E_PATS\n  .byte %s\n.endmacro\n" % ",".join(map(str, E_PATS)))
+        # las poses: cada sprite (dx, dy, patrón, flags), una detrás de otra
+        datos = []
+        for nombre in ("QUIETA", "PASO", "ABRAZO"):
+            f.write("C_%s = %d\nN_%s = %d\n" % (nombre, len(datos), nombre, len(poses[nombre])))
+            datos += [v for e in poses[nombre] for v in e]
+        assert len(datos) <= 256
+        f.write(".macro CAUT_T\n%s.endmacro\n" % "".join(
+            "  .byte %s\n" % ",".join(str(v) for v in datos[k:k + 16]) for k in range(0, len(datos), 16)))
         for nombre, valores in (("MART_T", [t for t, _ in mart]), ("MART_P", [p for _, p in mart]),
-                                ("CHOR_T", [t for t, _ in chor])):
+                                ("CHOR_T", [t for t, _ in chor]),
+                                ("REJA_T", rej)):
             f.write(".macro %s\n  .byte %s\n.endmacro\n" % (nombre, ",".join(map(str, valores))))
         for nombre, valores in (("CIELO2_LINEAS", [c[0] for c in cambios]),
                                 ("CIELO2_LO", [c[1] & 255 for c in cambios]),

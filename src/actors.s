@@ -26,7 +26,7 @@
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
 .exportzp sl
 .export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
-.export w2_clase, a_vida
+.export w2_clase, a_vida, dibuja_w1
 .exportzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl
 .exportzp act_n, j_vida
 
@@ -2358,15 +2358,17 @@ br_tono_h: .byte $0F, $0F, $0F, $0E, $0F, $0F, $0F, $0F
     jmp w2_dibuja
 @w1:
     ldy mundo               ; mundo 3: el arquero de las murallas y su flecha
-    cpy #3
-    bne @n3
-    cmp #T_ARQUERO
-    bne @n1
-    jmp W3_ARQ
-@n1:cmp #T_FLECHA
+    cpy #3                  ; (en el mundo 3 el módulo dibuja a soldados,
+    bne @n3                 ; perros y arqueros: los suyos, o dibuja_w1)
+    cmp #T_FLECHA
+    bcc @arq
     bne @n3
     jmp W3_FLECHA
+@arq:
+    jmp W3_ARQ
 @n3:
+.endproc
+.proc dibuja_w1
     lda a_est,x             ; herido: parpadea
     cmp #A_HERIDO
     bne @v

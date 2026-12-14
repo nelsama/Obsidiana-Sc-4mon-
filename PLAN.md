@@ -352,6 +352,43 @@ hundidos, hasta la fortaleza del volcán.
         `CODE` y `RODATA` (la cifra de 247 B anotada en la fase 1 era la de la
         variante directa). `FANTASMA=1 REAL=1` se pasa ahora 178 B. Antes de
         la fase 3 hay que hacer sitio.
+    - **Fase 3, la reja, la llave y la cautiva, hecha el 2026-12-14** (probada
+      en el emulador con `probar_forja.py`; falta la placa). Todo en `forja.s`.
+      - La llave está sobre la viga (columna 105). Sin ella la reja de la
+        columna 117 cierra el paso y la cautiva dice «LA LLAVE ESTA EN LA
+        VIGA». La reja sólo sube cuando Yara llega con la llave, y se queda a
+        tres filas, para que se siga viendo la jaula.
+      - La escena: al entrar, Yara se queda quieta (el juego lleva el mando,
+        `cine_on`) mientras la cautiva dice «CUANDO LE BRILLEN LOS OJOS, NO
+        HUYAS»; el jugador sigue andando, se abrazan (dibujo conjunto, Yara
+        oculta) y la cautiva huye por la izquierda.
+      - La cautiva es la NAIA de `propuesta_amazonas.py` con la paleta de Yara:
+        quieta en los patrones 38-45; zancada y abrazo desde el 131 (los de
+        los perros, que no salen en el 3-2), todo en `W3L2S.CHR`. No quita
+        sprites a nadie. Llave, dintel, barrotes y estos dibujos, sin aprobar.
+      - El aviso del martillo tiembla 2 px (antes 8, un tile entero): la cabeza
+        desplazada es un cuadro aparte en `MART_T`.
+      - Desde la viga, ABAJO sobre una cadena baja por ella (`forja.s`, en la
+        ventana: no gasta CODE).
+
+    - **Fase 4, Lanceros y Forjadores, hecha el 2026-12-14** (probada en el
+      emulador con `probar_enemigos_w3.py`; falta la placa).
+      - 14 enemigos en los sitios de `mapa_w3l2.py` (letras L y F del nivel).
+        Para `actors.s` los dos son soldados; el Forjador lleva el bit 7 en la
+        fila. `forja.s` les da alcance (Lancero 44 px, Forjador 40), golpe,
+        vida (2 y 4) y dibujo. El Lancero tira la estocada alta si Yara salta.
+      - No caben todos en la memoria de sprites: cada uno en pantalla (hasta 3)
+        carga sólo el cuadro que muestra, en 4 búferes de 20 patrones (18, 87,
+        107 y 233; del 155 al 232 están los frames fijos de Yara) (como mucho un cuadro nuevo por frame). `W3L2E.DAT` (47 KB, en la
+        PSRAM). Están los 23 cuadros aprobados, con sus 4 paletas.
+      - En el 3-1, `actors.s` pasa soldados y perros por `mundo3.s`, que los
+        devuelve a `dibuja_w1`.
+      - El 3-2 usa los 48 sprites; `actors.s` sólo apaga hasta el 40, así que
+        `w3_juego` apaga los que sobran del 40 al 47 (sin eso quedaban trozos
+        del lingote congelados en pantalla).
+      - La ventana del 3-2 queda casi llena: 51 B libres de 4 KB (la fase 5,
+        cuentas, altares y cierre, tendrá que hacer sitio).
+
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

@@ -90,6 +90,8 @@ ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
 T_TRAMPA_DERRUMBE = 26                     # la losa que se derrumba (mundo 3, mundo3.s)
 CARROS = {"<": 27, ">": 28}                # los carros del mundo 3 (hacia dónde ruedan)
 T_TRAMPA_MARTILLO, T_TRAMPA_CHORRO, T_TRAMPA_GANCHO = 29, 30, 31   # las forjas
+T_TRAMPA_LLAVE, T_TRAMPA_REJA = 32, 33       # la celda de la cautiva
+T_SOLDADO = 1
 T_TRAMPA_SERP = 25                         # la Serpiente de piedra (jefe del mundo 2: letra Q)
 T_TRAMPA_ESTAL = 24                        # la estalactita (cuelga de una cornisa)
 T_TRAMPA_HUNDE = 23                        # la losa que se hunde (sobre el agua)
@@ -475,7 +477,7 @@ def construye_w3(ruta, idx):
 
 
 def construye_forja(ruta, idx):
-    """El 3-2: suelo, canales, viga, cadenas y trampas (sin enemigos aún)."""
+    """El 3-2: suelo, canales, viga, cadenas, trampas y enemigos."""
     filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
              if l.strip() and not l.startswith(";")]
     assert len(filas) == FILAS, (ruta, len(filas))
@@ -500,6 +502,22 @@ def construye_forja(ruta, idx):
             assert r >= 5, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
             if ch == "M":                       # un martillo (columnas c..c+3)
                 trampas.append((T_TRAMPA_MARTILLO, c, r))
+                continue
+            if ch in "LF":                      # Lancero y Forjador: soldados para
+                # actors.s; el Forjador, con el bit 7 en la fila (forja.s)
+                trampas.append((T_SOLDADO, c, r | (0x80 if ch == "F" else 0)))
+                continue
+            if ch == "R":                       # la celda (c..c+2): dintel y reja
+                trampas.append((T_TRAMPA_REJA, c, r))
+                for k in range(3):
+                    m[6][c + k] = idx["DINTEL"]
+                for f in range(7, 11):
+                    assert m[f][c] == 0
+                    m[f][c] = idx["REJA"]
+                continue
+            if ch == "k":
+                trampas.append((T_TRAMPA_LLAVE, c, r))
+                m[r][c] = idx["LLAVE"]
                 continue
             if ch == "K":                       # un crisol (c..c+2); el chorro, en c+1
                 trampas.append((T_TRAMPA_CHORRO, c, r))
