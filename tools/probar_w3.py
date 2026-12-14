@@ -86,7 +86,7 @@ emu.joy(["right"], 0)
 fin = time.time() + 12
 while time.time() < fin and byte("y_vidas") == 3:
     e = Y.estado()
-    if e["x"] < 24 * 16:
+    if e["x"] < 24 * 16 and e["suelo"]:     # (el soldado la hace saltar)
         alto = min(alto, e["y"] + 32)
     time.sleep(0.02)
 emu.joy_release()

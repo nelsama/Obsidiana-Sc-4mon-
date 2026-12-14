@@ -20,8 +20,10 @@
 .import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha, pq_put
 .importzp niv_num, frames
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
+.import w3_arq, w3_flecha  ; (mundo 3, mundo3.s)
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
+.exportzp sl
 .export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
 .export w2_clase, a_vida
 .exportzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl
@@ -1775,7 +1777,11 @@ j_fin:
     cpy #5
     bne @f
     lda #32
-@f: sta sl_fin
+@f: ldy mundo               ; (mundo 3: del 40 en adelante, las brasas; los tiros
+    cpy #3                  ; y los carros se ponen detrás de los enemigos)
+    bne @g
+    lda #40
+@g: sta sl_fin
     ldx #MAX_ACT-1          ; el jefe, antes que nada
 @j: lda a_tipo,x
     cmp #T_JEFE
@@ -2203,6 +2209,16 @@ br_tono_h: .byte $0F, $0F, $0F, $0E, $0F, $0F, $0F, $0F
     bcc @w1
     jmp w2_dibuja
 @w1:
+    ldy mundo               ; mundo 3: el arquero de las murallas y su flecha
+    cpy #3
+    bne @n3
+    cmp #T_ARQUERO
+    bne @n1
+    jmp w3_arq
+@n1:cmp #T_FLECHA
+    bne @n3
+    jmp w3_flecha
+@n3:
     lda a_est,x             ; herido: parpadea
     cmp #A_HERIDO
     bne @v

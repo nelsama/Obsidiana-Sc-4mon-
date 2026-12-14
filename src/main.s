@@ -8,7 +8,7 @@
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
-.import carga_w3, w3_hud
+.import carga_w3, w3_hud, w3_juego
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2
 .import hud_init, hud_frame, pon_celda
@@ -135,6 +135,10 @@ con_ram:
     lda sav+5
     sta o_jade
     lda progreso            ; el mundo 1 superado: al templo (sin mapa aún); con
+    cmp #N_NIV_W1+5         ; el 2-5, al volcán
+    bcc @sin_w3
+    jmp @volcan
+@sin_w3:
     cmp #N_NIV_W1+1         ; el 2-n superado, al siguiente
     bcs @sigue_w2
     cmp #N_NIV_W1
@@ -205,6 +209,16 @@ con_ram:
     cmp #5
     bne @mapa2
     jsr interludio2         ; vencida la Serpiente: la señal, el volcán y el General
+@volcan:
+    lda #3                  ; el 3-1 (sin mapa aún; el 3-2 no está hecho)
+    sta mundo
+    lda #1
+    sta niv_num
+    jsr jugar
+    bcc @al_titulo
+    lda #N_NIV_W1+6         ; (progreso: 11 = 3-1 superado)
+    jsr gana
+@al_titulo:
     jmp @titulo
 .endif
 
@@ -222,6 +236,10 @@ con_ram:
 ; ahí esos sprites son el polvo del impacto (trampas.s).
 .proc sol_nivel
     lda mundo
+    cmp #3                  ; (el volcán: sus losas)
+    bne @w2
+    jmp w3_juego
+@w2:
     cmp #2
     bne @sol
     lda niv_num

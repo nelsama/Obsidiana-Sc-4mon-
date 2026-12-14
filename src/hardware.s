@@ -114,7 +114,7 @@ J_BOT_A = $40               ; pulsador A
 J_FIRE2 = $80               ; botón 2 del joystick (bit 2 de $C000, pin 35)
 
 ; --- Sprites ---
-NSPR     = 32
+NSPR     = 48              ; (la placa tiene 48; el mundo 3 usa hasta el 47)
 SPR_OFF  = 248              ; Y >= 248 apaga el sprite
 FLIP_X   = $40
 FLIP_Y   = $80
@@ -222,6 +222,9 @@ S_MUERE    = 6
 S_DORMIDA  = 9              ; (2-5) aún no sale: la presentación (Yara entra, sube la pared...)
 S_ATURDE   = 8              ; tres golpes seguidos: la cabeza cae al suelo (luego, CLAVADA)
 S_SURGE    = 7              ; la aparición: sube de la poza, erguida (sólo con la vida entera)
+T_TRAMPA_DERRUMBE = 26      ; la losa que se derrumba (mundo 3, mundo3.s)
+T_TRAMPA_CARRO_D = 28
+T_TRAMPA_CARRO_I = 27       ; el carro de mineral (mundo 3): rueda a la izquierda o a la derecha
 T_TRAMPA_SERP = 25          ; en la lista del nivel: nace la Serpiente (letra Q)
 T_TRAMPA_ESTAL = 24
 T_TRAMPA_HUNDE = 23

@@ -260,6 +260,53 @@ hundidos, hasta la fortaleza del volcán.
       - Espacio: quedan 285 B de código en el juego normal y 96 B en la
         variante `FANTASMA=1 REAL=1`. `OBSIDIAN.DAT` sube a 175 KB y la carga
         tarda más (`yara_dbg.carga` espera ahora hasta 25 s).
+    - **Fase 3, losas que se derrumban, hecha el 2026-12-13** (probada en el
+      emulador, `tools/probar_derrumbe.py output/w3`; falta la placa). Las 7
+      del mapa: al pisarla tiembla 30 frames (esté Yara encima o no), cae a la
+      lava en 8 sprites (40-47, que las brasas le prestan) y salpica; vuelve a
+      los 150 frames si no hay nadie en su hueco. Van en la lista del nivel
+      (tipo 26, como las trampas del mundo 2) y las lleva `w3_juego`
+      (`mundo3.s`). Las variables del módulo están en la ventana: en la RAM
+      quedan 24 B.
+    - **Fase 4, carros de mineral, hecha el 2026-12-13** (probada en el
+      emulador, `tools/probar_carros.py output/w3`; falta la placa). El usuario
+      descartó la primera versión (carro quieto sin daño que arrancaba por
+      cercanía). Ahora: en cada sitio (columnas 69, 130 y 147) cuelga un tiro
+      (tolva de 32x32, 4 sprites al doble, 16-23; arte sin aprobar) y suelta
+      un carro tras otro, esté Yara donde esté: cae a la plataforma, rueda
+      (2 px/frame, 3 cuesta abajo; Yara, 1,75), se hunde en la lava y sale
+      otro. Tocarlo cuesta un corazón. Para que los de 130 y 147 acaben en la
+      lava se abrió un pozo de 2 columnas (138-139) en el valle; el enemigo
+      previsto en la 139 pasa a la 140. Carros en 24-35 (arte aprobado, con
+      una fila menos de caja); las brasas bajan de 16 a 12 (36-47).
+    - **Fase 5, enemigos, cuentas y paso, hecha el 2026-12-13** (probada en el
+      emulador: `probar_cuentas.py` y `probar_paso3.py`; falta la placa).
+      - Enemigos: 12 (soldados, perros y arqueros, letras s p a en el mapa;
+        el perro del valle pasó a la col. 51 por el pozo). No andan por
+        rampas: están en tramos llanos.
+      - Sprites del mundo 3 repartidos sobre la marcha: los enemigos desde el
+        11 hasta el 39, y detrás (`toma`, mundo3.s) los tiros y los carros;
+        brasas y losa que cae, 40-47. `NSPR` pasa de 32 a 48 (la tabla `x5`
+        no llegaba más allá del 31: escribía en el sprite 0).
+      - Patrones de sprite: losa 245-252, carro 53-61, tiro 126-127 (la mitad,
+        en espejo). Los 102-125 son del soldado y el arquero: no estaban libres.
+      - Cuentas = los sellos del motor (HUD ya los muestra); las 3 de un nivel
+        dan una vida (`w3_juego`). Arte propio de la cuenta, sin aprobar. La de
+        la lanza clavada no es posible (la lanza sale a la altura del pecho y
+        pasa por encima de la pared): saliente sobre la lava en la col. 74,
+        como el de la col. 24 (tras la 1.ª rampa); la tercera, en la losa baja.
+        No se hizo el tablón roto de la rampa.
+      - Paso: 2-5 superado (progreso 10) -> 3-1; superarlo = progreso 11 y
+        título. CONTINUAR con progreso >= 10 entra al 3-1. Sin mapa del mundo 3.
+      - **Arqueros: el Arquero de las murallas** (pedido del usuario,
+        2026-12-13; `probar_arquero.py`). Conducta la del arquero de siempre;
+        dibujo propio (`w3_arq`), 3 cuadros (espera, tensa, suelta) de 11-12
+        sprites con 27 patrones; flecha con llama. Paletas: bronce s1, cuero y
+        hierro s2 (aproximados), carmesí en la s7. No se pasaron el 2.º cuadro
+        de espera, los intermedios del tensado, el tiro alto ni el de herido
+        (parpadea). El cuadro de espera va en patrones que la muerte de Yara
+        no pisa, y es el único que se usa mientras muere. Con dos arqueros y
+        los carros a la vista los sprites van justos (no medido).
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

@@ -87,6 +87,8 @@ OBJETOS = {"j": "JADE", "f": "FRUTA", "x": "ALTAR",
            "1": "SELLO_SOL", "2": "SELLO_LUNA", "3": "SELLO_SERP"}
 PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
+T_TRAMPA_DERRUMBE = 26                     # la losa que se derrumba (mundo 3, mundo3.s)
+CARROS = {"<": 27, ">": 28}                # los carros del mundo 3 (hacia dónde ruedan)
 T_TRAMPA_SERP = 25                         # la Serpiente de piedra (jefe del mundo 2: letra Q)
 T_TRAMPA_ESTAL = 24                        # la estalactita (cuelga de una cornisa)
 T_TRAMPA_HUNDE = 23                        # la losa que se hunde (sobre el agua)
@@ -376,7 +378,9 @@ def tabla_w3(mts):
     vacio = ("VACIO", [0, 0, 0, 0], 0, 0)
     tabla, idx = [], {}
     for n, tiles, pal, prop in mts:
-        if n.startswith(COMUNES):
+        if n.startswith("SELLO_"):          # las 3 cuentas del cordón
+            tabla.append((n, t["CUENTA"][0], 0xAA, prop))
+        elif n.startswith(COMUNES):
             tabla.append((n, tiles, (0x55 if n == "FRUTA" else 0xAA), prop))
         else:
             tabla.append(vacio)
@@ -406,7 +410,7 @@ def construye_w3(ruta, idx):
     assert 20 <= ancho <= 182, ancho
     g = [list(f.ljust(ancho, ".")) for f in filas]
     m = [[0] * ancho for _ in range(FILAS)]
-    ini = (1, 10)
+    ini, trampas = (1, 10), []
     for c in range(ancho):
         for r in range(FILAS):
             ch = g[r][c]
@@ -416,6 +420,14 @@ def construye_w3(ruta, idx):
             if ch == ".":
                 continue
             assert r >= 7, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            if ch in ENEMIGOS:                  # de pie sobre el suelo de debajo
+                assert g[r + 1][c] in "#=", "%s: enemigo sin suelo (col %d)" % (ruta, c)
+                trampas.append((ENEMIGOS[ch], c, r))
+                continue
+            if ch in CARROS:                    # sale rodando desde el suelo de debajo
+                assert g[r + 1][c] in "#=", "%s: carro sin suelo (col %d)" % (ruta, c)
+                trampas.append((CARROS[ch], c, r + 1))
+                continue
             par = 0                             # posición en su tira de iguales
             while c > par and g[r][c - par - 1] == ch:
                 par += 1
@@ -450,7 +462,14 @@ def construye_w3(ruta, idx):
             else:
                 raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
             m[r][c] = idx[n]
-    return ancho, ini, m, []
+            if n == "LOSA_I":                   # la que se derrumba (mundo3.s)
+                trampas.append((T_TRAMPA_DERRUMBE, c, r))
+    tipos = [t for t, _, _ in trampas]
+    assert tipos.count(T_TRAMPA_DERRUMBE) <= 8, "%s: más de 8 losas" % ruta
+    assert len([t for t in tipos if t in CARROS.values()]) <= 3, "%s: más de 3 carros" % ruta
+    assert len(trampas) <= 32, len(trampas)
+    trampas.sort(key=lambda e: (e[1], e[0]))
+    return ancho, ini, m, trampas
 
 
 def main(argv):
@@ -491,6 +510,7 @@ def main(argv):
     w3 = [r for r in argv[4:] if re.match(r"w3l\d\.txt$", os.path.basename(r).lower())]
     if w3:
         tabla3, idx3 = tabla_w3(mts)
+        out.append("MT_W3_LOSA = %d" % idx3["LOSA_I"])  # _D, temblando _I y _D
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()

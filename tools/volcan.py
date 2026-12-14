@@ -39,6 +39,9 @@ F_LEJOS, N_LEJOS = 3, 14                    # filas 3-16 del tilemap
 T_LAVA = 192                                # 8 tiles animados (4 de ancho, 2 de alto)
 T_LLAMA = 200                               # y las llamas de los braseros
 T_BRASA = 125                               # patrón de sprite
+T_LOSA_S = 245                              # la losa que cae: 8 patrones (4 x 2)
+T_CARRO = 53                                # el carro de mineral: 9 patrones
+T_TIRO = 126                                # el tiro por donde salen: la mitad izquierda
 HUECOS = [n for n in list(range(128, 150)) + list(range(154, 164)) + list(range(178, 234))
           if not T_LAVA <= n < T_LLAMA + 16]
 
@@ -179,6 +182,134 @@ def lava(fase):
     return g
 
 
+# El carro de mineral: el arte aprobado (propuesta_w3.CARRO, 20 x 12) en 3 x 2
+# sprites de 24 x 16. Arriba, las 3 filas de carga (paleta s6, la de las
+# brasas); abajo, 8 filas de caja y ruedas (s1, bronce y cuero; se quita una
+# fila de la caja). Las ruedas, en dos pasos.
+def carro():
+    """9 patrones: los 3 de la carga y 2 x 3 de la caja (las ruedas giran)."""
+    arte = ["..%s.." % f for f in pw.CARRO.strip("\n").split("\n")]
+    assert len(arte) == 12 and all(len(f) == 24 for f in arte)
+    arriba = ["." * 24] * 5 + [f.translate(str.maketrans("23", "12")) for f in arte[:3]]
+    abajo = arte[3:6] + arte[7:]
+    giro = abajo[:6] + [abajo[6].replace("132231", "123321")] + abajo[7:]
+    return [[f[x:x + 8].replace(".", "0") for f in g] for g in (arriba, abajo, giro) for x in (0, 8, 16)]
+
+
+# El tiro por donde salen los carros: una tolva colgada de cadenas, de 16 x 16
+# que el juego dibuja al doble (32 x 32, 4 sprites; paleta s1).
+TIRO = """
+...3........3...
+...1........1...
+...3........3...
+..333......333..
+3333333333333333
+1222222222222221
+1111111111111111
+.12212212212221.
+.12212212212221.
+.12212212212221.
+.12212212212221.
+3333333333333333
+1222222222222221
+.11111111111111.
+..111111111111..
+..11........11..
+"""
+
+
+def tiro():
+    f = TIRO.strip("\n").split("\n")
+    assert len(f) == 16 and all(len(x) == 16 for x in f)
+    return [[x[c:c + 8].replace(".", "0") for x in f[r:r + 8]] for r in (0, 8) for c in (0, 8)]
+
+
+# Una cuenta del cordón (16 x 16, bronce): los 3 secretos de cada nivel.
+CUENTA = """
+................
+.....2....2.....
+......2..2......
+.......22.......
+.....111111.....
+....13333221....
+...1333322221...
+...1332112221...
+...1321111221...
+...1322112211...
+...1222222211...
+....12222111....
+.....111111.....
+.......22.......
+......2..2......
+................
+"""
+
+
+# El Arquero de las murallas (arte aprobado, propuesta_enemigos3.arquero): 3
+# cuadros (espera, arco tensado, disparo) en sprites sueltos, cada uno con su
+# paleta: bronce s1 y cuero y hierro s2 (las de los soldados y el humo, las más
+# parecidas) y el carmesí del imperio en la s7.
+ARQ_POSES = ("quieto1", "tensa3", "suelta")
+ARQ_PAL = {"b": 0x01, "l": 0x02, "i": 0x02, "r": 0x0B}
+CARMESI = (0x101, 0x612, 0xB34)
+# Los patrones libres de W1S en el mundo 3: primero los que nadie más pisa (el
+# 62, los del arquero del mundo 1 y los 3 del final), que se lleva el cuadro de
+# espera; después el búfer de la muerte de Yara (se vuelven a leer tras ella;
+# mientras dura, el arquero se queda en la espera).
+ARQ_FIJOS = [62] + list(range(114, 125)) + [253, 254, 255]
+ARQ_LIBRES = ARQ_FIJOS + list(range(233, 245))
+
+
+def arquero():
+    """(patrones {n: filas}, cuadros [[(dx, dy, tile, flags)]]): dx desde la X
+    del enemigo y dy desde su Y, mirando a la derecha."""
+    import propuesta_enemigos3 as e3
+    ls = [e3.arquero(p) for p in ARQ_POSES]
+
+    def celdas(L, ox, oy, umbral):
+        for y0 in range(oy - 8, e3.H, 8):
+            for x0 in range(ox - 8, e3.W, 8):
+                g, mat = [], {}
+                for y in range(y0, y0 + 8):
+                    f = ""
+                    for x in range(x0, x0 + 8):
+                        c = L.g[y][x] if 0 <= y < e3.H and 0 <= x < e3.W else "."
+                        if c in "23":
+                            k = L.m[y][x]
+                            mat[k] = mat.get(k, 0) + (1.6 if k == "b" else 1)
+                        f += "0" if c == "." else c
+                    g.append(f)
+                if sum(c != "0" for f in g for c in f) >= umbral:
+                    yield x0, y0, tuple(g), max(mat, key=mat.get) if mat else "l"
+
+    def unicos(ox, oy, umbral):
+        u = []
+        for L in ls:
+            for _x, _y, g, _m in celdas(L, ox, oy, umbral):
+                if g not in u and tuple(f[::-1] for f in g) not in u:
+                    u.append(g)
+        return u
+
+    for umbral in range(1, 12):             # (quitando las celdas casi vacías)
+        u, ox, oy = min(((unicos(ox, oy, umbral), ox, oy) for ox in range(8) for oy in range(8)),
+                        key=lambda t: len(t[0]))
+        if len(u) <= len(ARQ_LIBRES):
+            break
+    assert len(u) <= len(ARQ_LIBRES), len(u)
+    pats = dict(zip(ARQ_LIBRES, u))
+    num = {g: n for n, g in pats.items()}
+    cuadros = []
+    for L in ls:
+        c = []
+        for x0, y0, g, m in celdas(L, ox, oy, umbral):
+            espejo = tuple(f[::-1] for f in g)
+            t, fl = (num[g], ARQ_PAL[m]) if g in num else (num[espejo], ARQ_PAL[m] | 0x40)
+            c.append((x0 - 14, y0 - 24, t, fl))     # (la cadera, x 22; los pies, fila 55)
+        cuadros.append(c)
+    assert all(t in ARQ_FIJOS for _x, _y, t, _f in cuadros[0])
+    return pats, cuadros
+
+
 # ------------------------------------------------------------ salida
 def main(ruta_json, ruta_inc):
     tiles, indice, libres = {}, {}, iter(HUECOS)
@@ -213,10 +344,17 @@ def main(ruta_json, ruta_inc):
     g = losa()
     mt("LOSA_I", g, 0, 0, BRONCE, "A")
     mt("LOSA_D", g, 16, 0, BRONCE, "A")
+    t = [[0] + f[:-1] for f in g]                               # temblando: 1 px a un lado
+    mt("LOSAT_I", t, 0, 0, BRONCE, "A")
+    mt("LOSAT_D", t, 16, 0, BRONCE, "A")
+    cayendo = [corta(g, 8 * (q % 4), 8 * (q // 4)) for q in range(8)]   # y en sprites
     g = portico()
     for r in range(3):
         for c in range(3):
             mt("PUERTA_%d%d" % (r, c), g, 16 * c, 16 * r, BRONCE, "E" if c == 1 and r else "-")
+
+    g = [[0 if c == "." else int(c) for c in f] for f in CUENTA.strip("\n").split("\n")]
+    mt("CUENTA", g, 0, 0, BRONCE, "-")
 
     fases = []                                  # la lava: 8 tiles seguidos, 4 pasos
     for f in range(4):
@@ -298,6 +436,8 @@ def main(ruta_json, ruta_inc):
         for k in range(2 if nombre == "madera" else 3):     # (la entrada 15 es el fondo)
             pal[e0 + 1 + k] = cols[k]
     pal[15] = 0
+    for k in range(3):                      # la s7: el carmesí del arquero
+        pal[61 + k] = CARMESI[k]
     out = b"".join(bytes([t, n] + pats[t, n]) for t, n in sorted(pats))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
     out += bytes([255])
@@ -313,8 +453,13 @@ def main(ruta_json, ruta_inc):
     while spr[fin] != 255:
         fin += 18
     brasa = ["00000000"] * 3 + ["00033000", "00022000"] + ["00000000"] * 3
+    arq_pats, arq = arquero()
     open("output/sd/W3S.CHR", "wb").write(
-        spr[:fin] + bytes([1, T_BRASA] + gfx.planos(brasa)) + spr[fin:])
+        spr[:fin] + bytes([1, T_BRASA] + gfx.planos(brasa))
+        + b"".join(bytes([1, T_LOSA_S + k] + gfx.planos(t)) for k, t in enumerate(cayendo))
+        + b"".join(bytes([1, T_CARRO + k] + gfx.planos(t)) for k, t in enumerate(carro()))
+        + b"".join(bytes([1, T_TIRO + k] + gfx.planos(t)) for k, t in enumerate(tiro()[::2]))
+        + b"".join(bytes([1, n] + gfx.planos(g)) for n, g in arq_pats.items()) + spr[fin:])
 
     # ---- el cielo: el color de fondo, en las líneas donde cambia
     cambios, antes = [], None
@@ -324,11 +469,20 @@ def main(ruta_json, ruta_inc):
             cambios.append((y - 1, v))          # (la IRQ, una línea antes)
             antes = v
     with open(ruta_inc, "w") as f:
-        f.write("; Generado por tools/volcan.py\nT_BRASA = %d\nN_CIELO = %d\n" % (T_BRASA, len(cambios)))
+        f.write("; Generado por tools/volcan.py\nT_BRASA = %d\nT_LOSA_S = %d\nT_CARRO = %d\nT_TIRO = %d\nN_CIELO = %d\n" % (T_BRASA, T_LOSA_S, T_CARRO, T_TIRO, len(cambios)))
         for nombre, valores in (("CIELO_LINEAS", [c[0] for c in cambios]),
                                 ("CIELO_LO", [c[1] & 255 for c in cambios]),
                                 ("CIELO_HI", [c[1] >> 8 for c in cambios])):
             f.write(".macro %s\n  .byte %s\n.endmacro\n" % (nombre, ",".join(map(str, valores))))
+        datos = []                          # los cuadros del arquero: n y n x (dx, dy, tile, flags)
+        for nombre, c in zip(("AQ_ESPERA", "AQ_TENSA", "AQ_SUELTA"), arq):
+            f.write("%s = %d\n" % (nombre, len(datos)))
+            datos.append(len(c))
+            for dx, dy, t, fl in c:
+                datos += [dx & 255, dy & 255, t, fl]
+        assert len(datos) < 256, len(datos)
+        f.write(".macro ARQ_CUADROS\n  .byte %s\n.endmacro\n" % ",".join(map(str, datos)))
+        print("arquero: %d patrones, %s sprites por cuadro" % (len(arq_pats), [len(c) for c in arq]))
     print("volcán: %d tiles de juego, %d de fondo, %d de llamas, %d metatiles, %d cambios de cielo"
           % (len(tiles), len(fondo), len(llamas), len(meta), len(cambios)))
 

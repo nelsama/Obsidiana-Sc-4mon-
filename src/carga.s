@@ -670,9 +670,9 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
 ; 232-244 (su búfer doble), que en el templo son fijos (la salpicadura de la piraña,
 ; el cuerpo de la Serpiente y su polvo): se vuelve a leer WmS.CHR entero.
 .proc carga_spr_tras_morir
-    lda mundo
-    cmp #2
-    bne @r
+    lda mundo               ; (mundo 3: el arquero usa los del búfer de la muerte)
+    cmp #1
+    beq @r
     lda #<n_spr
     ldx #>n_spr
     jmp chr_a_vram
