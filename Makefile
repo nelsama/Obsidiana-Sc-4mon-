@@ -63,7 +63,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -74,7 +74,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5
 	@ls -l $(BIN)
 
 # Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes
@@ -148,7 +148,7 @@ $(B)/mundo3.o: $(G)/volcan.inc
 # El 3-2 (las forjas): W3L2.CHR y W3B.SKY encima de los del volcán.
 $(G)/forjas.json $(G)/forjas.inc output/sd/W3L2.CHR: tools/forjas.py tools/propuesta_w3_2.py tools/volcan.py $(G)/gfx.inc
 	python tools/forjas.py $(G)/forjas.json $(G)/forjas.inc
-$(B)/mundo3.o: $(G)/forjas.inc
+$(B)/forja.o: $(G)/forjas.inc
 
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) $(sort $(wildcard niveles/w3l*.txt)) niveles/prueba.txt niveles/puertas.txt niveles/rampas.txt
 $(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json $(G)/volcan.json $(G)/forjas.json tools/nivel.py tools/rampas.py tools/tiles_anim.py tools/templo.py

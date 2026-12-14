@@ -21,7 +21,6 @@
 .import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha, pq_put
 .importzp niv_num, frames
 .export act_init, act_reinicia, act_frame, act_dibuja, act_jefe
-.import w3_arq, w3_flecha  ; (mundo 3, mundo3.s)
 .import celda_rampa         ; (player.s)
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
@@ -2363,10 +2362,10 @@ br_tono_h: .byte $0F, $0F, $0F, $0E, $0F, $0F, $0F, $0F
     bne @n3
     cmp #T_ARQUERO
     bne @n1
-    jmp w3_arq
+    jmp W3_ARQ
 @n1:cmp #T_FLECHA
     bne @n3
-    jmp w3_flecha
+    jmp W3_FLECHA
 @n3:
     lda a_est,x             ; herido: parpadea
     cmp #A_HERIDO

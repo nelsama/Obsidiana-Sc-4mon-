@@ -1,5 +1,5 @@
-"""El 3-2, fase 1: el nivel en pantalla, la cadena hasta la viga y el canal
-de metal fundido (make W3=2).
+"""El 3-2: el nivel en pantalla, la cadena hasta la viga, el canal de metal
+fundido y las trampas (martillo, chorro y gancho) (make W3=2).
 
 Uso: python tools/probar_forja.py output/forja
 
@@ -34,7 +34,7 @@ def carga(col, fila=10):
     open(lvl, "wb").write(d)
     for a in ("obsidian.bin", "obsidian.dbg"):
         shutil.copy(DIR + "/" + a, TMP)
-    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4")))
+    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5")))
     Y.carga(TMP)
     time.sleep(0.5)
 
@@ -68,7 +68,7 @@ e = Y.estado()
 dice("trepa hasta quedar de pie en la viga", trepa != 0 and e["y"] == 64 and e["suelo"] and e["est"] == 0,
      (trepa, e["y"], e["suelo"], e["est"]))
 emu.pantalla(DIR + "/forja_viga.png")
-e = pulsa(["right"], lambda e: e["x"] >= 580)
+e = pulsa(["right"], lambda e: e["x"] >= 500)    # (más allá ronda el gancho)
 time.sleep(0.3)
 e = Y.estado()
 dice("camina por la viga", e["y"] == 64 and e["suelo"], (e["x"], e["y"]))
@@ -80,4 +80,64 @@ pulsa(["right"], lambda e: e["x"] >= 34 * 16, 4)
 time.sleep(3.0)
 emu.pantalla(DIR + "/forja_canal.png")
 dice("el metal fundido mata", Y.v("y_vidas") < vidas, (vidas, Y.v("y_vidas")))
+
+
+def corazones():
+    return Y.v("y_vida")
+
+
+def vigila(seg, foto=None, cada=0.45):
+    """Deja a Yara quieta: ¿cuántos golpes recibe? Con foto, una captura cada
+    tanto (foto_0.png, foto_1.png...)."""
+    golpes, antes, t0, n = 0, corazones(), time.time(), 0
+    while time.time() - t0 < seg:
+        h = corazones()
+        if h < antes:
+            golpes += 1
+        antes = h
+        if foto and time.time() - t0 > n * cada:
+            emu.pantalla(DIR + "/%s_%d.png" % (foto, n))
+            n += 1
+        time.sleep(0.03)
+    return golpes
+
+
+# el martillo de las columnas 14-17: la cabeza de x 232 a 272
+carga(15)
+Y.ir_a(15 * 16, 6, 6)
+g = vigila(7, "forja_martillo")
+dice("el martillo aplasta al que está debajo", g >= 1, g)
+
+carga(20)
+g = vigila(5)
+dice("y no al que está al lado", g == 0, g)
+
+# el chorro del crisol de la columna 64 (cae en la 65)
+carga(65)
+g = vigila(7, "forja_chorro")
+dice("el chorro quema", g >= 1, g)
+
+# el gancho de la viga (columnas 48-66)
+carga(52, 5)
+e = Y.estado()
+dice("en la viga", 40 <= e["y"] <= 64, (e["x"], e["y"]))    # (el lingote puede haberle dado ya)
+g = vigila(8, "forja_gancho")
+dice("el lingote golpea de pie", g >= 1, g)
+carga(52, 5)
+emu.joy(["down"], 0)
+time.sleep(0.3)
+g = vigila(8, "forja_agachada", 0.9)
+emu.joy_release()
+dice("y agachada pasa por encima", g == 0, g)
+
+# dos trampas y un gancho a la vista, corriendo: ningún frame tarde
+carga(40)
+emu.joy(["right"], 0)
+time.sleep(1.5)
+emu.joy(["left"], 0)
+time.sleep(1.5)
+emu.joy_release()
+time.sleep(3)
+tarde = Y.v("tarde")
+dice("sin frames tarde", tarde == 0, tarde)
 print("bien" if bien else "HAY FALLOS")

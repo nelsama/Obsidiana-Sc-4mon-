@@ -42,7 +42,7 @@ def carga(col, fila=10, pon=()):
     open(lvl, "wb").write(d)
     for a in ("obsidian.bin", "obsidian.dbg"):
         shutil.copy(DIR + "/" + a, TMP)
-    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4")))
+    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5")))
     Y.carga(TMP)
 
 
@@ -89,7 +89,11 @@ while time.time() < fin and not visto:
         time.sleep(0.6)
         emu.pantalla(DIR + "/arquero_muerte.png")
         arq = [x for x in actores() if x["tipo"] == T_ARQUERO]
-        s = [p["tile"] for p in emu.vram()["sprites"] if p["y"] < 240 and p["tile"] in pats]
+        # (sólo los de su sitio: Yara, muriendo, dibuja con los patrones 232-244)
+        yx = Y.estado()
+        yx = yx["x"] - yx["cam"]
+        s = [p["tile"] for p in emu.vram()["sprites"] if p["y"] < 240 and p["tile"] in pats
+             and not -24 <= p["x"] - yx <= 40]
         dice("muriendo Yara, sólo patrones que la muerte no pisa", arq and s and not any(233 <= t <= 244 for t in s), sorted(set(s)))
         visto = True
     time.sleep(0.1)

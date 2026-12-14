@@ -314,8 +314,7 @@ hundidos, hasta la fortaleza del volcán.
       `tools/probar_forja.py output/forja`; falta la placa). `make W3=2` entra
       directo al 3-2. `niveles/w3l2.txt` sale de `tools/mapa_w3l2.py`;
       `tools/forjas.py` pasa `propuesta_w3_2.py` a `W3L2.CHR`, `W3B.SKY`, los
-      metatiles y el cielo. Usa el módulo del volcán (`mundo3.s`, según
-      `niv_num`): bóvedas y hornos en parallax, sin brasas.
+      metatiles y el cielo: bóvedas y hornos en parallax, sin brasas.
       - Cambios sobre lo aprobado: el juego empieza en la línea 104 (no en la
         128) para que se vea la fila que hay sobre la viga; las bóvedas pierden
         16 líneas. La repisa y la 2.ª cadena de la columna 58 (con su cuenta)
@@ -326,9 +325,29 @@ hundidos, hasta la fortaleza del volcán.
       - Paso: el 3-1 superado entra al 3-2 (progreso 11); superarlo = 12 y
         título. CONTINUAR con 11 o más entra al 3-2.
       - Aún sin trampas, reja, llave, enemigos ni cuentas; suena la música del
-        templo. Quedan 247 B de código en el juego normal. La variante
+        templo. La variante
         `FANTASMA=1 REAL=1` del juego normal no enlaza: ya se pasaba 108 B
         antes de esta fase y ahora 153 B.
+    - **Fase 2, martillos, chorros y gancho, hecha el 2026-12-14** (probada en
+      el emulador, `tools/probar_forja.py output/forja`; falta la placa).
+      - El 3-2 tiene **módulo propio**, `src/forja.s` (OVL5, `W3B.OVL`):
+        `mundo3.s` vuelve a ser sólo del 3-1. Los dos empiezan con la misma
+        tabla de saltos (`W3_ENTRA`..., `hardware.s`) y `carga_w3` elige. El
+        del 3-2 ocupa 1,6 KB de 4 (quedan para los enemigos).
+      - 5 martillos (ciclo de 194 frames: quieto, tiembla, cae, aguanta, sube;
+        aplasta desde media caída) y 4 chorros (180: nada, gota, metal). Son de
+        fondo: los dibuja el código en el tilemap, con tiles en el banco 1, y el
+        mapa tiene ahí aire. El crisol es de metatiles.
+      - 4 ganchos: un lingote al rojo (5 sprites) que va y viene sobre la viga
+        a la altura de la cabeza; agachada o rodando se pasa por debajo.
+      - Arte hecho a partir del aprobado (`propuesta_w3_2.py`); el lingote y su
+        cadena son nuevos y están sin aprobar. Los martillos de las columnas 14
+        y 160 no tienen viga encima. Se quitaron las columnas y yunques que
+        pisaban las trampas.
+      - **Código casi lleno:** al juego normal (`make`) le quedan 11 B entre
+        `CODE` y `RODATA` (la cifra de 247 B anotada en la fase 1 era la de la
+        variante directa). `FANTASMA=1 REAL=1` se pasa ahora 178 B. Antes de
+        la fase 3 hay que hacer sitio.
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

@@ -8,7 +8,7 @@
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
-.import carga_w3, w3_hud, w3_juego
+.import carga_w3
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2
 .import hud_init, hud_frame, pon_celda
@@ -251,7 +251,7 @@ con_ram:
     lda mundo
     cmp #3                  ; (el volcán: sus losas)
     bne @w2
-    jmp w3_juego
+    jmp W3_JUEGO
 @w2:
     cmp #2
     bne @sol
@@ -332,7 +332,7 @@ con_ram:
     lda mundo
     cmp #3
     bne @hud
-    jsr w3_hud
+    jsr W3_HUD
 @hud:
     lda #0
     sta no_cuenta

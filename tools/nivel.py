@@ -89,6 +89,7 @@ PUERTAS = {"7": "SOL", "8": "LUNA", "9": "SERP"}
 ENEMIGOS = {"s": 1, "p": 2, "a": 3, "c": 6}
 T_TRAMPA_DERRUMBE = 26                     # la losa que se derrumba (mundo 3, mundo3.s)
 CARROS = {"<": 27, ">": 28}                # los carros del mundo 3 (hacia dónde ruedan)
+T_TRAMPA_MARTILLO, T_TRAMPA_CHORRO, T_TRAMPA_GANCHO = 29, 30, 31   # las forjas
 T_TRAMPA_SERP = 25                         # la Serpiente de piedra (jefe del mundo 2: letra Q)
 T_TRAMPA_ESTAL = 24                        # la estalactita (cuelga de una cornisa)
 T_TRAMPA_HUNDE = 23                        # la losa que se hunde (sobre el agua)
@@ -474,7 +475,7 @@ def construye_w3(ruta, idx):
 
 
 def construye_forja(ruta, idx):
-    """El 3-2: suelo, canales, viga y cadenas (sin trampas ni enemigos aún)."""
+    """El 3-2: suelo, canales, viga, cadenas y trampas (sin enemigos aún)."""
     filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
              if l.strip() and not l.startswith(";")]
     assert len(filas) == FILAS, (ruta, len(filas))
@@ -482,7 +483,7 @@ def construye_forja(ruta, idx):
     assert 20 <= ancho <= 182, ancho
     g = [list(f.ljust(ancho, ".")) for f in filas]
     m = [[0] * ancho for _ in range(FILAS)]
-    ini = (1, 10)
+    ini, trampas, crisoles = (1, 10), [], []
     for c in range(ancho):
         for r in range(FILAS):
             ch = g[r][c]
@@ -491,7 +492,19 @@ def construye_forja(ruta, idx):
                 continue
             if ch == ".":
                 continue
+            if ch in "<>":                      # el recorrido de un gancho (fila 4)
+                if ch == "<":
+                    b = g[r].index(">", c)
+                    trampas.append((T_TRAMPA_GANCHO, c, b - c))
+                continue
             assert r >= 5, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            if ch == "M":                       # un martillo (columnas c..c+3)
+                trampas.append((T_TRAMPA_MARTILLO, c, r))
+                continue
+            if ch == "K":                       # un crisol (c..c+2); el chorro, en c+1
+                trampas.append((T_TRAMPA_CHORRO, c, r))
+                crisoles.append(c)
+                continue
             par = 0                             # posición en su tira de iguales
             while c > par and g[r][c - par - 1] == ch:
                 par += 1
@@ -520,7 +533,14 @@ def construye_forja(ruta, idx):
             else:
                 raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
             m[r][c] = idx[n]
-    return ancho, ini, m, []
+    for c in crisoles:
+        for r in range(3):
+            for k in range(3):
+                assert m[6 + r][c + k] in (0, idx["VIGA"]), "%s: algo bajo el crisol (col %d)" % (ruta, c)
+                m[6 + r][c + k] = idx["CRIS_%d%d" % (r, k)]
+    assert len(trampas) <= 32
+    trampas.sort(key=lambda e: (e[1], e[0]))
+    return ancho, ini, m, trampas
 
 
 def main(argv):

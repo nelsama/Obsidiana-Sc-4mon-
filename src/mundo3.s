@@ -2,9 +2,7 @@
 ; ventana de la PSRAM al entrar en un nivel. El arte, en tools/volcan.py.
 ;
 ;   w3_entra  el fondo (W3.SKY, filas 3-16), el nivel desde la fila 17, la
-;             tabla de scroll por línea, las brasas y la IRQ del cielo. En el
-;             3-2 (las forjas, tools/forjas.py): W3B.SKY, el nivel desde la
-;             fila 13, bóvedas y hornos, y sin brasas.
+;             tabla de scroll por línea, las brasas y la IRQ del cielo.
 ;   w3_hud    el nombre del mundo en el HUD (tras hud_init).
 ;   w3_juego  en cada frame, tras la cámara: las losas que se derrumban y los
 ;             carros de mineral.
@@ -14,15 +12,12 @@
 ; puede cambiar de banco.
 .include "hardware.s"
 .include "volcan.inc"
-.include "forjas.inc"
 .include "nivel.inc"
 .import niv_mt, cambia, snd_play, jug_dano
 .importzp o_col, o_fil, o_sellos, y_vidas, y_suelo, y_wx, y_wy
 .importzp sl
 .import vc_lo, vc_hi, vc_x, v_w3, onda, franja, vid_celda, abre, pon_celda
-.importzp niv_num
 .importzp cam_x, v_lo, v_hi, c_fila, c_col, c_pal
-.export w3_entra, w3_hud, w3_frame, w3_juego, w3_arq, w3_flecha
 .import a_est, a_xl, a_xh, a_y, a_t, a_izq, y_mpack
 
 IRQ_VEC   = $077E           ; el monitor salta aquí (v3.6.0)
@@ -48,37 +43,30 @@ SALPICA   = 16              ; frames de la salpicadura en la lava
 Y_LAVA    = 208             ; (línea de su borde de arriba al tocar la lava)
 N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
 
+; La tabla de saltos (la misma en el módulo del 3-2, forja.s).
+.segment "OVL4J"
+    jmp w3_entra            ; W3_ENTRA
+    jmp w3_frame            ; W3_FRAME
+    jmp w3_juego            ; W3_JUEGO
+    jmp w3_hud              ; W3_HUD
+    jmp w3_arq              ; W3_ARQ
+    jmp w3_flecha           ; W3_FLECHA
+
 .segment "OVL4"
 .proc w3_entra
-    ldx #0                  ; 0: el 3-1; 1: el 3-2
-    lda niv_num
-    cmp #2
-    bne @cual
-    inx
-@cual:
-    stx w3_forja
-    lda niv_sky_l,x
-    pha
-    lda niv_sky_h,x
-    tax
-    pla
+    lda #<n_sky
+    ldx #>n_sky
     jsr abre
     lda #0                  ; los tiles del fondo...
     jsr area
     lda #AREA_ATTR          ; ...y sus atributos
     jsr area
-    ldx w3_forja            ; el nivel, desde la fila 17 (col_t desde la 14:
-    lda niv_vlo,x           ; la fila 7 de metatiles, línea 136); el 3-2, desde
-    sta vc_lo               ; la 13 (la fila 5, línea 104)
-    lda niv_vhi,x
+    lda #<(17 * 64)         ; el nivel, desde la fila 17 (col_t desde la 14:
+    sta vc_lo               ; la fila 7 de metatiles, línea 136)
+    lda #>(17 * 64)
     sta vc_hi
-    lda niv_vx,x
+    lda #14
     sta vc_x
-    lda niv_ini,x           ; su trozo de la tabla del cielo
-    sta w3_ini
-    sta w3_i
-    lda niv_fin,x
-    sta w3_fin
     lda #0                  ; la tabla X, las 240 líneas a 0
     sta LS_LINE
     ldx #240
@@ -91,6 +79,7 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     sta w3_t
     sta w3_nub
     sta w3_nub+1
+    sta w3_i
     sta ca_e
     sta cu_dada
     ldx #N_CARROS-1
@@ -120,8 +109,7 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     lda #0
     sta VID_PAL_LO
     sta VID_PAL_HI
-    ldx w3_ini
-    lda cielo_l,x
+    lda cielo_l
     sta IRQ_LINEA
     lda #$03                ; fuera lo pendiente
     sta IRQ_STAT
@@ -184,9 +172,9 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     lda cielo_hi,x
     sta VID_PAL_HI
     inx
-    cpx w3_fin
+    cpx #N_CIELO
     bcc @n
-    ldx w3_ini
+    ldx #0
 @n: stx w3_i
     lda cielo_l,x
     sta IRQ_LINEA
@@ -223,23 +211,6 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     sta w3_m4
     lda #24
     sta LS_LINE
-    lda w3_forja
-    beq @volcan
-    ldx w3_m4               ; el 3-2: bóvedas (cam/4), hornos (cam/2) y juego
-    ldy w3_m4+1
-    lda #32/8
-    jsr franja
-    ldx w3_m2
-    ldy w3_m2+1
-    lda #48/8
-    jsr franja
-    ldx cam_x
-    lda cam_x+1
-    and #$07
-    tay
-    lda #128/8
-    jmp franja
-@volcan:
     lda w3_m4+1
     lsr
     tay
@@ -1393,33 +1364,19 @@ cr_ini: .byte 20, 1, 70
 salto: .byte 0, 4, 8, 11, 14, 16, 18, 19, 20, 20, 19, 18, 16, 14, 11, 8, 4, 2, 0
 
 cielo_l:  CIELO_LINEAS
-          CIELO2_LINEAS
 cielo_lo: CIELO_LO
-          CIELO2_LO
 cielo_hi: CIELO_HI
-          CIELO2_HI
-niv_ini:  .byte 0, N_CIELO              ; por nivel (3-1, 3-2)
-niv_fin:  .byte N_CIELO, N_CIELO + N_CIELO2
-niv_vlo:  .byte <(17 * 64), <(13 * 64)
-niv_vhi:  .byte >(17 * 64), >(13 * 64)
-niv_vx:   .byte 14, 10
-niv_sky_l: .byte <n_sky, <n_sky2
-niv_sky_h: .byte >n_sky, >n_sky2
 br_x:   .byte 14, 250, 66, 180, 112, 34, 220, 146
 br_ini: .byte 200, 60, 130, 220, 96, 170, 40, 150
 br_oam: .repeat N_BRASAS, i
         .byte i * 5
         .endrepeat
 n_sky:      .byte "W3.SKY", 0
-n_sky2:     .byte "W3B.SKY", 0
 txt_volcan: .byte " VOLCAN 3- ", 0  ; (el último, para la paleta del dígito)
 
 ; Las variables, también en la ventana (en la RAM no quedan): w3_entra las
 ; pone a cero o las escribe antes de usarlas.
 w3_i:    .res 1             ; (IRQ) el próximo cambio del cielo
-w3_ini:  .res 1             ; y el primero y el que sigue al último del nivel
-w3_fin:  .res 1
-w3_forja: .res 1            ; 1: el 3-2
 w3_t:    .res 1             ; frames
 w3_nub:  .res 2             ; deriva de las nubes
 w3_m2:   .res 2             ; cam / 2

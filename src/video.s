@@ -10,7 +10,6 @@
 .importzp cam_x
 .export vid_fade_ini, vid_fade, vid_fundido, vid_negro
 .export vc_lo, vc_hi, vc_x, v_w3, onda, franja
-.import w3_frame
 .export vid_init, vid_frame, vid_flush, spr_prepara, vq_put, pq_put, vid_celda, vid_col, vid_spat_ps
 .export x5, spr_so, spr_x8, vid_colores, vid_spat_i
 .exportzp sc_x, tarde, v_lo, v_hi, vq_n, vp
@@ -391,7 +390,7 @@ x5: .repeat NSPR, i
     jmp lineas
 @w3:bit v_w3                ; mundo 3: la suya (en la ventana)
     bpl @r
-    jmp w3_frame
+    jmp W3_FRAME
 @r: rts
 .endproc
 

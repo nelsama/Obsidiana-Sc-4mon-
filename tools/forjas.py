@@ -42,6 +42,11 @@ N_LEJOS = 14                                # filas 3-16 del tilemap
 T_CANAL = volcan.T_LAVA                     # 8 tiles animados (4 x 2)
 T_LLAMA = volcan.T_LLAMA                    # y las llamas de los hornos (hasta 16)
 
+# tiles libres en este nivel: los del decorado, los que no usan las llamas y los
+# de los sellos y la losa del mundo 1/2
+LIBRES = volcan.HUECOS + list(range(212, 216)) + list(range(234, 250)) + [254, 255]
+T_LINGOTE = volcan.T_CARRO                  # sprites: 3 del lingote y su cadena
+
 rejilla = volcan.rejilla
 corta = volcan.corta
 
@@ -165,6 +170,22 @@ def yunque():
     return g
 
 
+# El lingote que cuelga del gancho (24 x 8, con pinchos; paleta s6) y el
+# eslabón de su cadena (paleta s1).
+def lingote():
+    f = (".....3333333333333......",
+         "3...333333333333333....3",
+         ".32.222222222222222..23.",
+         "..3322222222222222223...",
+         ".32.222222222222222..23.",
+         "3...111111111111111....3",
+         "....111111111111111.....",
+         "........................")
+    f = [x.replace(".", "0") for x in f]
+    eslabon = ["00032000", "00300200", "00300200", "00032000", "00021000", "00021000", "00021000", "00032000"]
+    return [[x[c:c + 8] for x in f] for c in (0, 8, 16)] + [eslabon]
+
+
 # ------------------------------------------------------------ fondo
 def bovedas():
     """La capa de la propuesta sin sus 16 líneas de arriba (256 x 32)."""
@@ -198,7 +219,7 @@ def hornos(fase):
 
 # ------------------------------------------------------------ salida
 def main(ruta_json, ruta_inc):
-    tiles, indice, libres = {}, {}, iter(volcan.HUECOS)
+    tiles, indice, libres = {}, {}, iter(LIBRES)
 
     def tile(t):
         if all(f == "0" * 8 for f in t):
@@ -209,6 +230,12 @@ def main(ruta_json, ruta_inc):
         return indice[t]
 
     meta = {}
+    fondo = [tuple("0" * 8 for _ in range(8))]      # el banco 1: el fondo y, al
+                                                    # final, lo que dibuja el código
+    def movil(t):                           # (su atributo lleva el bit de banco)
+        if t not in fondo:
+            fondo.append(t)
+        return fondo.index(t)
 
     def mt(nombre, g, x0, y0, pals, prop):
         ts = [tile(corta(g, x0 + 8 * (q & 1), y0 + 8 * (q >> 1))) for q in range(4)]
@@ -233,6 +260,73 @@ def main(ruta_json, ruta_inc):
             mt("PUERTA_%d%d" % (r, c), g, 16 * c, 16 * r, BRONCE, "E" if c == 1 and r else "-")
     g = [[0 if c == "." else int(c) for c in f] for f in volcan.CUENTA.strip("\n").split("\n")]
     mt("CUENTA", g, 0, 0, BRONCE, "-")
+
+    # ---- las trampas: trozos del arte aprobado (propuesta_w3_2.juego)
+    pw.PALS.clear()
+    pw.PALS.update({n: COLORES[n] for n in ORDEN[:4]})
+
+    def trozo(capa, x0, y0, w, h, pon=tile, con=None):
+        """[(tile, paleta)] del rectángulo, por filas (pon: en qué banco)."""
+        c = pw.Capa(w, h)
+        c.g = [list(capa.g[y][x0:x0 + w]) for y in range(y0, y0 + h)]
+        todas = dict(pw.PALS)               # (con: a la fuerza en esa paleta)
+        if con:
+            pw.PALS.clear()
+            pw.PALS[con] = todas[con]
+        c.ajusta()
+        pw.PALS.clear()
+        pw.PALS.update(todas)
+        out = []
+        for ty in range(h // 8):
+            for tx in range(w // 8):
+                n = c.pal.get((ty, tx))
+                if n is None:
+                    out.append((0, 0))
+                    continue
+                t = tuple("".join("0" if c.g[y][x] is None else str(COLORES[n].index(c.g[y][x]) + 1)
+                                  for x in range(tx * 8, tx * 8 + 8)) for y in range(ty * 8, ty * 8 + 8))
+                out.append((pon(t), ORDEN.index(n)))
+        return out
+
+    alto, bajo = p2.juego(0, 0, False), p2.juego(0, 6, False)
+    # el martillo, 7 columnas (guía, cara de 5, guía): 3 filas de la cabeza, el
+    # émbolo (lo de encima), sólo las guías (lo de debajo) y el yunque
+    mart = [(t, 0x08 | p) for t, p in
+            trozo(alto, 136, 8, 56, 16, movil)
+            + trozo(alto, 136, 24, 56, 8, movil, "metal")     # la cara, al rojo
+            + trozo(bajo, 136, 8, 56, 8, movil)
+            + trozo(alto, 136, 40, 56, 8, movil) + trozo(alto, 136, 72, 56, 8, movil)]
+    assert len(mart) == 6 * 7, len(mart)
+    # el crisol (3 metatiles): arriba la viga y sus cadenas
+    cris = trozo(alto, 304, 8, 48, 40)
+    viga_t = [(tile(corta(viga(), 8 * q, 0)), HIERRO) for q in range(2)]
+    for k in range(3):
+        for r in range(3):
+            if r == 0:
+                q = viga_t + [cris[2 * k], cris[2 * k + 1]]
+            else:
+                f = 2 * r - 1               # filas 1-2 y 3-4 del trozo
+                q = [cris[f * 6 + 2 * k], cris[f * 6 + 2 * k + 1],
+                     cris[(f + 1) * 6 + 2 * k], cris[(f + 1) * 6 + 2 * k + 1]]
+            meta["CRIS_%d%d" % (r, k)] = [[t for t, _ in q], "".join(str(p) for _, p in q),
+                                          "A" if r == 0 else "-"]
+    # el chorro (col. + 1 del crisol): 2 columnas de tiles, x 22-27 del crisol
+    def chorro(fase, pie):
+        g = rejilla(16, 8)
+        for y in range(8):
+            for x in range(6, 12):
+                c = 1 if x in (6, 11) else 3 if x in (8, 9) and (y + fase * 4) % 8 < 5 else 2
+                g[y][x] = c
+        if pie:                             # la salpicadura
+            for x in range(1, 16):
+                for y in range(5 + abs(x - 9) // 4, 8):
+                    g[y][x] = 3 if (x + y + fase) % 3 == 0 else 2
+        return [(movil(corta(g, 8 * q, 0)), METAL) for q in range(2)]
+
+    gota = rejilla(8, 8)
+    for y, x in ((1, 6), (2, 6), (2, 7), (3, 6), (3, 7)):
+        gota[y][x] = 3 if y == 2 else 2
+    chor = chorro(0, False) + chorro(1, False) + chorro(0, True) + chorro(1, True) + [(movil(corta(gota, 0, 0)), METAL)]
 
     fases = []                              # el canal: 8 tiles seguidos, 4 pasos
     for f in range(4):
@@ -263,7 +357,7 @@ def main(ruta_json, ruta_inc):
                              str(cols.index(min(cols, key=lambda q: dist(c.g[y][x], q))) + 1)
                              for x in range(tx * 8, tx * 8 + 8)) for y in range(ty * 8, ty * 8 + 8))
 
-    fondo, mapa_t, mapa_a, llamas = [tuple("0" * 8 for _ in range(8))], {}, {}, {}
+    mapa_t, mapa_a, llamas = {}, {}, {}
     for f in range(N_LEJOS):
         for c in range(64):
             mapa_t[f, c], mapa_a[f, c] = 0, 0x08
@@ -303,6 +397,7 @@ def main(ruta_json, ruta_inc):
             pal[e0 + 1 + k] = COLORES[nombre][k]
     out = b"".join(bytes([0, n] + gfx.planos(tiles[n])) for n in sorted(tiles))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
+    out += b"".join(bytes([1, T_LINGOTE + n] + gfx.planos(t)) for n, t in enumerate(lingote()))
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
     open("output/sd/W3L2.CHR", "wb").write(out)
@@ -320,6 +415,10 @@ def main(ruta_json, ruta_inc):
             antes = v
     with open(ruta_inc, "w") as f:
         f.write("; Generado por tools/forjas.py\nN_CIELO2 = %d\n" % len(cambios))
+        f.write("T_LINGOTE = %d\n" % T_LINGOTE)
+        for nombre, valores in (("MART_T", [t for t, _ in mart]), ("MART_P", [p for _, p in mart]),
+                                ("CHOR_T", [t for t, _ in chor])):
+            f.write(".macro %s\n  .byte %s\n.endmacro\n" % (nombre, ",".join(map(str, valores))))
         for nombre, valores in (("CIELO2_LINEAS", [c[0] for c in cambios]),
                                 ("CIELO2_LO", [c[1] & 255 for c in cambios]),
                                 ("CIELO2_HI", [c[1] >> 8 for c in cambios])):
