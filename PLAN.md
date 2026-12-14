@@ -307,6 +307,28 @@ hundidos, hasta la fortaleza del volcán.
         (parpadea). El cuadro de espera va en patrones que la muerte de Yara
         no pisa, y es el único que se usa mientras muere. Con dos arqueros y
         los carros a la vista los sprites van justos (no medido).
+    **Programación del 3-2, por fases:** (1) arte, parallax, nivel, viga y
+    cadenas; (2) martillos, chorros y gancho; (3) la reja, la llave y la
+    cautiva; (4) Lanceros y Forjadores; (5) cuentas, altares y cierre.
+    - **Fase 1, hecha el 2026-12-14** (probada en el emulador,
+      `tools/probar_forja.py output/forja`; falta la placa). `make W3=2` entra
+      directo al 3-2. `niveles/w3l2.txt` sale de `tools/mapa_w3l2.py`;
+      `tools/forjas.py` pasa `propuesta_w3_2.py` a `W3L2.CHR`, `W3B.SKY`, los
+      metatiles y el cielo. Usa el módulo del volcán (`mundo3.s`, según
+      `niv_num`): bóvedas y hornos en parallax, sin brasas.
+      - Cambios sobre lo aprobado: el juego empieza en la línea 104 (no en la
+        128) para que se vea la fila que hay sobre la viga; las bóvedas pierden
+        16 líneas. La repisa y la 2.ª cadena de la columna 58 (con su cuenta)
+        no caben en pantalla: rehacerlas en la fase 5. Jade y fruta que iban
+        más altos, en la fila 5.
+      - La cadena es una liana; donde pasa por la viga, al trepar Yara queda
+        de pie encima. Desde la viga no se baja por la cadena (se salta).
+      - Paso: el 3-1 superado entra al 3-2 (progreso 11); superarlo = 12 y
+        título. CONTINUAR con 11 o más entra al 3-2.
+      - Aún sin trampas, reja, llave, enemigos ni cuentas; suena la música del
+        templo. Quedan 247 B de código en el juego normal. La variante
+        `FANTASMA=1 REAL=1` del juego normal no enlaza: ya se pasaba 108 B
+        antes de esta fase y ahora 153 B.
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

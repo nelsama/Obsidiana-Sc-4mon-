@@ -367,14 +367,15 @@ def anim_w2():
 
 VOLCAN = "build/volcan.json"                # el mundo 3 (tools/volcan.py)
 BASE_W3 = 72
+FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
 
 
-def tabla_w3(mts):
+def tabla_w3(mts, ruta=VOLCAN):
     """La tabla del mundo 3: los objetos comunes en los índices del motor (en
     bronce; la fruta, en la paleta de la lava), lo del volcán desde BASE_W3 y
     las rampas al final."""
     import json
-    t = json.load(open(VOLCAN))["metatiles"]
+    t = json.load(open(ruta))["metatiles"]
     vacio = ("VACIO", [0, 0, 0, 0], 0, 0)
     tabla, idx = [], {}
     for n, tiles, pal, prop in mts:
@@ -396,7 +397,7 @@ def tabla_w3(mts):
             idx[n] = len(tabla)
             tabla.append(de_volcan(n))
     tabla += [vacio] * (rampas.MT_RAMPA - len(tabla))
-    for k in range(4):
+    for k in range(4 if "RAMPA0" in t else 0):
         idx["RAMPA%d" % k] = len(tabla)
         tabla.append(de_volcan("RAMPA%d" % k))
     return tabla, idx
@@ -472,6 +473,56 @@ def construye_w3(ruta, idx):
     return ancho, ini, m, trampas
 
 
+def construye_forja(ruta, idx):
+    """El 3-2: suelo, canales, viga y cadenas (sin trampas ni enemigos aún)."""
+    filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
+             if l.strip() and not l.startswith(";")]
+    assert len(filas) == FILAS, (ruta, len(filas))
+    ancho = max(len(f) for f in filas)
+    assert 20 <= ancho <= 182, ancho
+    g = [list(f.ljust(ancho, ".")) for f in filas]
+    m = [[0] * ancho for _ in range(FILAS)]
+    ini = (1, 10)
+    for c in range(ancho):
+        for r in range(FILAS):
+            ch = g[r][c]
+            if ch == "P":
+                ini = (c, r)
+                continue
+            if ch == ".":
+                continue
+            assert r >= 5, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            par = 0                             # posición en su tira de iguales
+            while c > par and g[r][c - par - 1] == ch:
+                par += 1
+            if ch == "#":
+                n = "PISO" if r == 11 else "ZOCALO"
+            elif ch == "~":
+                assert r in (11, 12), "%s: metal fuera de las filas 11-12 (col %d)" % (ruta, c)
+                n = ("CANAL_B" if c % 2 else "CANAL_A") if r == 11 else "CANAL_F"
+            elif ch == "=":
+                n = "VIGA"
+            elif ch == "|":
+                n = "CADENA"
+            elif ch == "+":
+                n = "VIGA_CAD"
+            elif ch == "T":
+                n = "COL_TOP" if g[r - 1][c] != "T" else "COL_PIE" if g[r + 1][c] != "T" else "COL"
+            elif ch == "Y":
+                n = "YUNQUE_D" if par % 2 else "YUNQUE_I"
+            elif ch == "E":
+                r0 = r
+                while g[r0 - 1][c] == "E":
+                    r0 -= 1
+                n = "PUERTA_%d%d" % (r - r0, par)
+            elif ch in OBJETOS:
+                n = OBJETOS[ch]
+            else:
+                raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
+            m[r][c] = idx[n]
+    return ancho, ini, m, []
+
+
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
@@ -511,6 +562,7 @@ def main(argv):
     if w3:
         tabla3, idx3 = tabla_w3(mts)
         out.append("MT_W3_LOSA = %d" % idx3["LOSA_I"])  # _D, temblando _I y _D
+        tablaf, idxf = tabla_w3(mts, FORJAS)
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()
@@ -527,6 +579,11 @@ def main(argv):
             ancho, (ci, ri), m, enemigos = construye_w2(ruta, idx2)
             mts_n = tabla2
             anim, version = anim_w2(), 3        # el agua (W2Ln.AN1 y .AN2)
+        elif ruta in w3 and nombre == "W3L2":
+            import json
+            ancho, (ci, ri), m, enemigos = construye_forja(ruta, idxf)
+            mts_n = tablaf
+            anim, version = json.load(open(FORJAS))["anim"], 3     # el metal y las llamas
         elif ruta in w3:
             import json
             ancho, (ci, ri), m, enemigos = construye_w3(ruta, idx3)

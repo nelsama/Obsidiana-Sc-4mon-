@@ -1443,6 +1443,20 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     lda joy
     and #J_UP
     beq @baja
+    ldx #8                  ; ¿la viga por la que pasa la cadena (3-2)? se sube
+    lda #31                 ; hasta quedar de pie encima
+    jsr prop_xy
+    and #P_ARRIBA
+    beq @sube
+    dec y_wy
+    inc y_paso
+    ldx #8
+    lda #31
+    jsr prop_xy
+    and #P_ARRIBA
+    beq @suelo
+    rts
+@sube:
     ldx #8                  ; sólo si sigue habiendo liana arriba
     lda #3
     jsr prop_xy
