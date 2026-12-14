@@ -570,8 +570,8 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     sta py
     jsr prop
     ldx i
-    and #P_SOLIDO
-    beq @si
+    and #P_SOLIDO|P_ARRIBA  ; (también una viga o una cornisa: con sólo el
+    beq @si                 ; macizo se giraban en cada cuadro y se veían dobles)
     clc
     rts
 @si:

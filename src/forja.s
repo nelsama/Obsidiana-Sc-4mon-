@@ -710,7 +710,7 @@ nada:
     cpx #40                 ; han usado este frame, aquí
     bcs @a
     ldx #40
-@a: cpx #S_FIN
+@a: cpx fo_lim              ; (de fo_lim en adelante, los lingotes)
     bcs @r
     ldy x5,x
     lda #SPR_OFF
@@ -724,6 +724,8 @@ nada:
 ; los dibuja el código en el tilemap (filas 16-24, bajo la viga; tiles del banco
 ; 1, tools/forjas.py); el mapa tiene ahí aire. El gancho es de sprites.
 .proc forja
+    lda #S_FIN              ; los lingotes cogen sprites desde el final
+    sta fo_lim
     lda #0
     sta fo_k
     sta fo_gk
@@ -1673,11 +1675,18 @@ nada:
 @dib:
     jsr en_pantalla
     bcc @r
+    ; Sus 5 sprites se reservan al final: detrás de los enemigos, y sin que
+    ; éstos puedan dejarlo sin ninguno (se borraba al juntarse varios).
+    lda fo_lim
+    sec
+    sbc #5
+    sta fo_lim
+    tay
+    lda x5,y
+    tay
     lda #0
     sta fo_n
-@p: jsr toma
-    bcc @r
-    ldx fo_n
+@p: ldx fo_n
     lda ga_tile,x
     sta OAM_SHADOW+2,y
     lda ga_y,x
@@ -1693,6 +1702,11 @@ nada:
     tax
     lda fo_tmp
     jsr pon_x
+    iny
+    iny
+    iny
+    iny
+    iny
     inc fo_n
     lda fo_n
     cmp #5
@@ -1802,6 +1816,7 @@ mp_antes: .res 1            ; y_mpack en el frame anterior
 f_i:     .res 1             ; (IRQ) el próximo cambio del cielo
 f_t:     .res 1             ; frames
 f_m2:    .res 2             ; cam / 2
+fo_lim:  .res 1             ; el primer sprite reservado para los lingotes
 cu_dada: .res 1             ; la vida de las 3 cuentas, ya dada
 l_c:     .res 1             ; la trampa en curso: columna y fila (o largo)
 l_f:     .res 1

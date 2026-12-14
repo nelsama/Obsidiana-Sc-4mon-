@@ -389,6 +389,21 @@ hundidos, hasta la fortaleza del volcán.
       - La ventana del 3-2 queda casi llena: 51 B libres de 4 KB (la fase 5,
         cuentas, altares y cierre, tendrá que hacer sitio).
 
+    - **Fase 5, cuentas, altares y cierre, hecha el 2026-12-14** (probada en el
+      emulador: `probar_cierre_w3.py` y `probar_paso3.py`; falta la placa).
+      - Las 3 cuentas: bajo el primer martillo (col. 15), al fondo de la viga
+        (col. 21) y bajo el chorro del segundo crisol (col. 81). La de las
+        bóvedas (col. 55, con su 2.ª cadena y repisa) no cabía en pantalla.
+      - Altares en 75 y 124, la vida por las tres cuentas y la salida por el
+        pórtico ya funcionaban con el motor.
+      - El 3-2 queda completo salvo su música (suena la del templo).
+      - Arreglo: en la viga los enemigos se veían dobles. `tope` (actors.s) sólo
+        contaba como suelo lo macizo y se giraban en cada cuadro; ahora cuentan
+        también las plataformas que se atraviesan desde abajo (todos los niveles).
+      - Arreglo: el lingote del gancho se borraba cuando varios enemigos agotaban
+        los 48 sprites. Ahora cada lingote reserva sus 5 desde el final (sigue
+        detrás de los enemigos); si faltan, pierde un trozo el último enemigo.
+
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

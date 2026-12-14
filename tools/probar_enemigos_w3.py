@@ -85,4 +85,22 @@ t0 = Y.v("tarde")
 pulsa(["right"], lambda e: e["x"] >= 66 * 16, 5)
 emu.pantalla(DIR + "/ene_dos.png")
 dice("sin frames tarde", Y.v("tarde") == t0, Y.v("tarde") - t0)
+# en la viga andan, y ninguno cambia de lado sin parar (se veía doble)
+for col in (34, 76):
+    carga(col, 5, enemigos=True)
+    base = Y.DBG["a_tipo"]
+    largo = Y.DBG["a_izq"] - base + 8
+    antes, giros, xs, t0 = {}, 0, {}, time.time()
+    while time.time() - t0 < 4:
+        m = emu.ram(base, largo)
+        for i in range(8):
+            if m[i] and m[Y.DBG["a_y"] - base + i] == 64:
+                izq = m[Y.DBG["a_izq"] - base + i]
+                giros += antes.get(i, izq) != izq
+                antes[i] = izq
+                xs.setdefault(i, set()).add(m[Y.DBG["a_xl"] - base + i])
+        time.sleep(0.02)
+    dice("en la viga (col %d) andan sin parpadear" % col,
+         giros < 4 and any(len(v) > 1 for v in xs.values()), (giros, [len(v) for v in xs.values()]))
+
 print("bien" if bien else "HAY FALLOS")
