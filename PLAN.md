@@ -335,7 +335,8 @@ hundidos, hasta la fortaleza del volcán.
         tabla de saltos (`W3_ENTRA`..., `hardware.s`) y `carga_w3` elige. El
         del 3-2 ocupa 1,6 KB de 4 (quedan para los enemigos).
       - 5 martillos (ciclo de 194 frames: quieto, tiembla, cae, aguanta, sube;
-        aplasta desde media caída) y 4 chorros (180: nada, gota, metal). Son de
+        es una plancha caliente: aplasta desde media caída y quema al saltar
+        contra ella aunque esté arriba, pedido del usuario) y 4 chorros (180: nada, gota, metal). Son de
         fondo: los dibuja el código en el tilemap, con tiles en el banco 1, y el
         mapa tiene ahí aire. El crisol es de metatiles.
       - 4 ganchos: un lingote al rojo (5 sprites) que va y viene sobre la viga
@@ -344,6 +345,9 @@ hundidos, hasta la fortaleza del volcán.
         cadena son nuevos y están sin aprobar. Los martillos de las columnas 14
         y 160 no tienen viga encima. Se quitaron las columnas y yunques que
         pisaban las trampas.
+      - Los sprites del lingote van en `W3L2S.CHR`, que `forja.s` vuelve a leer
+        tras cada muerte (la recarga de `W3S.CHR` los pisa con los del carro).
+        Lo mismo habrá que hacer con los de los enemigos de la fase 4.
       - **Código casi lleno:** al juego normal (`make`) le quedan 11 B entre
         `CODE` y `RODATA` (la cifra de 247 B anotada en la fase 1 era la de la
         variante directa). `FANTASMA=1 REAL=1` se pasa ahora 178 B. Antes de

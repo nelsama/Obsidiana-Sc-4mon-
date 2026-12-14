@@ -7,6 +7,7 @@ Escribe:
     output/sd/W3L2.CHR  lo que W3.CHR (el volcán) cambia en este nivel: los tiles
                         de la banda de juego, las llamas, el fondo (banco 1) y
                         las paletas
+    output/sd/W3L2S.CHR los sprites del lingote y su cadena
     output/sd/W3B.SKY   el fondo: 14 filas (3-16) x 64 columnas de tile y otras
                         tantas de atributo (bóvedas y hornos)
     build/forjas.json   los metatiles y los tiles animados, para tools/nivel.py
@@ -310,23 +311,30 @@ def main(ruta_json, ruta_inc):
                      cris[(f + 1) * 6 + 2 * k], cris[(f + 1) * 6 + 2 * k + 1]]
             meta["CRIS_%d%d" % (r, k)] = [[t for t, _ in q], "".join(str(p) for _, p in q),
                                           "A" if r == 0 else "-"]
-    # el chorro (col. + 1 del crisol): 2 columnas de tiles, x 22-27 del crisol
-    def chorro(fase, pie):
-        g = rejilla(16, 8)
+    # el chorro: centrado bajo el crisol (x + 20 = la 2.ª de 3 columnas de
+    # tiles que empiezan en x + 8)
+    def chorro(fase):
+        g = rejilla(8, 8)
         for y in range(8):
-            for x in range(6, 12):
-                c = 1 if x in (6, 11) else 3 if x in (8, 9) and (y + fase * 4) % 8 < 5 else 2
-                g[y][x] = c
-        if pie:                             # la salpicadura
-            for x in range(1, 16):
-                for y in range(5 + abs(x - 9) // 4, 8):
-                    g[y][x] = 3 if (x + y + fase) % 3 == 0 else 2
-        return [(movil(corta(g, 8 * q, 0)), METAL) for q in range(2)]
+            for x in range(1, 7):
+                g[y][x] = 1 if x in (1, 6) else 3 if x in (3, 4) and (y + fase * 4) % 8 < 5 else 2
+        return (movil(corta(g, 0, 0)), METAL)
+
+    def salpica(fase):
+        g = rejilla(24, 8)
+        for y in range(8):
+            for x in range(9, 15):
+                g[y][x] = 3 if x in (11, 12) else 2
+        for x in range(4, 20):
+            for y in range(5 + abs(2 * x - 23) // 8, 8):
+                g[y][x] = 3 if (x + y + fase) % 3 == 0 else 2
+        return [(movil(corta(g, 8 * q, 0)), METAL) for q in range(3)]
 
     gota = rejilla(8, 8)
-    for y, x in ((1, 6), (2, 6), (2, 7), (3, 6), (3, 7)):
+    for y, x in ((1, 3), (2, 3), (2, 4), (3, 3), (3, 4)):
         gota[y][x] = 3 if y == 2 else 2
-    chor = chorro(0, False) + chorro(1, False) + chorro(0, True) + chorro(1, True) + [(movil(corta(gota, 0, 0)), METAL)]
+    chor = [chorro(0), chorro(1)] + salpica(0) + salpica(1) + [(movil(corta(gota, 0, 0)), METAL)]
+    assert len(chor) == 9
 
     fases = []                              # el canal: 8 tiles seguidos, 4 pasos
     for f in range(4):
@@ -397,10 +405,14 @@ def main(ruta_json, ruta_inc):
             pal[e0 + 1 + k] = COLORES[nombre][k]
     out = b"".join(bytes([0, n] + gfx.planos(tiles[n])) for n in sorted(tiles))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
-    out += b"".join(bytes([1, T_LINGOTE + n] + gfx.planos(t)) for n, t in enumerate(lingote()))
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
     open("output/sd/W3L2.CHR", "wb").write(out)
+    # los sprites del lingote, aparte: forja.s los vuelve a leer tras cada muerte
+    # (la recarga de W3S.CHR los pisa con los del carro)
+    open("output/sd/W3L2S.CHR", "wb").write(
+        b"".join(bytes([1, T_LINGOTE + n] + gfx.planos(t)) for n, t in enumerate(lingote()))
+        + bytes([255, 255]))
 
     sky = bytes(mapa_t[f, c] for f in range(N_LEJOS) for c in range(64))
     sky += bytes(mapa_a[f, c] for f in range(N_LEJOS) for c in range(64))

@@ -112,8 +112,26 @@ carga(20)
 g = vigila(5)
 dice("y no al que está al lado", g == 0, g)
 
-# el chorro del crisol de la columna 64 (cae en la 65)
+# saltando bajo el martillo levantado: la plancha quema
+carga(15)
+Y.ir_a(15 * 16, 6, 6)
+arriba, t0 = [], time.time()
+while time.time() - t0 < 14 and not arriba:
+    antes = corazones()
+    emu.joy(["fire2"], 300)
+    for _ in range(25):
+        h, y = corazones(), Y.estado()["y"]
+        if h < antes and y < 132:
+            arriba.append(y)
+        antes = h
+        time.sleep(0.02)
+    emu.joy_release()
+    time.sleep(0.5)
+dice("saltando contra la plancha caliente, quema", arriba, arriba)
+
+# el chorro del crisol de la columna 64 (cae bajo su centro, x 1044)
 carga(65)
+Y.ir_a(64 * 16 + 12, 4, 6)
 g = vigila(7, "forja_chorro")
 dice("el chorro quema", g >= 1, g)
 
@@ -129,6 +147,24 @@ time.sleep(0.3)
 g = vigila(8, "forja_agachada", 0.9)
 emu.joy_release()
 dice("y agachada pasa por encima", g == 0, g)
+
+# tras morir con su animación (el martillo de la columna 44 le quita los
+# corazones) se vuelven a leer los sprites del mundo: el lingote sigue siéndolo
+# (fotos antes y al reaparecer, con el gancho de la viga a la vista)
+carga(45)
+time.sleep(0.5)
+emu.pantalla(DIR + "/forja_lingote_antes.png")
+vidas, murio, fin = Y.v("y_vidas"), False, time.time() + 30
+while time.time() < fin and not murio:
+    murio = bool(Y.v("y_mpack"))
+    time.sleep(0.05)
+fin = time.time() + 10
+while time.time() < fin and Y.v("y_mpack"):
+    time.sleep(0.1)
+time.sleep(1.0)
+emu.pantalla(DIR + "/forja_lingote_despues.png")
+dice("muere (con su animación) y reaparece", murio and Y.v("y_vidas") == vidas - 1 and not Y.v("y_mpack"),
+     (murio, vidas, Y.v("y_vidas")))
 
 # dos trampas y un gancho a la vista, corriendo: ningún frame tarde
 carga(40)

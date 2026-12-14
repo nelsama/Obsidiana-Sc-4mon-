@@ -9,8 +9,8 @@
 ;   w3_frame  en cada volcado: las bóvedas y los hornos en parallax.
 .include "hardware.s"
 .include "forjas.inc"
-.import cambia, snd_play, jug_dano, abre
-.importzp o_col, o_fil, o_sellos, y_vidas, y_suelo, y_wx, y_wy
+.import cambia, snd_play, jug_dano, abre, vid_gfx, y_mpack
+.importzp o_col, o_fil, o_sellos, y_vidas, y_suelo, y_wx, y_wy, y_vy
 .importzp sl, cam_x, cam_mt, v_lo, v_hi, c_fila, c_col, c_pal
 .import vc_lo, vc_hi, vc_x, v_w3, franja, vid_celda, pon_celda, y_agacha
 
@@ -44,6 +44,9 @@ nada:
     jsr area
     lda #AREA_ATTR          ; ...y sus atributos
     jsr area
+    jsr sprites
+    lda #0
+    sta mp_antes
     lda #<(13 * 64)         ; el nivel, desde la fila 13 (col_t desde la 10:
     sta vc_lo               ; la fila 5 de metatiles, línea 104)
     lda #>(13 * 64)
@@ -117,6 +120,14 @@ nada:
     dex
     bne @c
     rts
+.endproc
+
+; Los sprites del lingote (W3L2S.CHR).
+.proc sprites
+    lda #<n_ling
+    ldx #>n_ling
+    jsr abre
+    jmp vid_gfx
 .endproc
 
 .proc w3_hud
@@ -200,7 +211,14 @@ nada:
 .endproc
 
 .proc w3_juego
-    lda sl                  ; (en el primer frame aún no se ha puesto)
+    lda y_mpack             ; al reaparecer (player.s ha vuelto a leer W3S.CHR,
+    cmp mp_antes            ; que pisa el lingote): otra vez los suyos
+    beq @m
+    sta mp_antes
+    cmp #0
+    bne @m
+    jsr sprites
+@m: lda sl                  ; (en el primer frame aún no se ha puesto)
     cmp #11
     bcs @s
     lda #11
@@ -382,8 +400,9 @@ nada:
     rts
 .endproc
 
-; El martillo pilón: la cabeza (fo_g filas bajada, 0-6) entre sus guías.
-; Aplasta desde que va por la mitad.
+; El martillo pilón: la cabeza (fo_g filas bajada, 0-6) entre sus guías. Es
+; una plancha caliente: quema al tocarla a cualquier altura (al que está de pie
+; sólo le llega desde la media caída; al que salta, también arriba).
 .proc martillo
     ldx fo_k
     inc fo_t,x
@@ -430,8 +449,6 @@ nada:
     lsr
     lsr
 @g: sta fo_g
-    cmp #3
-    bcc @dib
     lda #0                  ; la cabeza: de la columna * 16 + 8 a + 48
     jsr base_col
     lda #4
@@ -453,6 +470,13 @@ nada:
     beq @dib
     lda fo_tmp
     jsr jug_dano
+    lda fo_g                ; arriba sólo se llega saltando: rebota hacia abajo
+    cmp #3
+    bcs @dib
+    lda #0
+    sta y_vy
+    lda #1
+    sta y_vy+1
 @dib:
     lda fo_g
     jsr toca
@@ -532,10 +556,10 @@ nada:
 @g: sty fo_g
     cpy #2
     bcc @dib
-    lda #8                  ; el chorro: de la columna * 16 + 20 a + 28
+    lda #5                  ; el chorro: de la columna * 16 + 17 a + 23
     jsr base_col
     lda #0
-    ldx #17
+    ldx #15
     jsr en_x
     bcc @dib
     ldx y_wy
@@ -546,44 +570,52 @@ nada:
     lda fo_g
     jsr toca
     bcc @r
-    inc fo_col              ; (la columna de metatile + 1)
-    inc fo_col
     lda #0
     sta fo_r
 @f: lda fo_r
     clc
     adc #21
     jsr fila
-    lda l_c
+    lda l_c                 ; 3 celdas: izquierda, chorro y derecha
     asl
     clc
-    adc #2
+    adc #1
     sta fo_col
-    lda #2
+    lda #3
     sta fo_n
-    ldx #0                  ; la celda: 0 izquierda, 1 derecha
+    ldx #0
 @k: stx fo_tmp
     lda fo_g
+    beq @aire
     cmp #1
     beq @gota
-    bcc @aire
-    sbc #2                  ; (C = 1) cuadro 0 o 1
-    asl
-    ora fo_tmp
-    ldy fo_r
+    lda fo_r
+    cmp #3
+    beq @pie
+    cpx #1
+    bne @aire
+    ldx fo_g                ; el chorro: cuadro 0 o 1
+    lda chor_t-2,x
+    jmp @metal
+@pie:
+    txa                     ; la salpicadura: 2 + cuadro x 3 + celda
+    clc
+    adc #2
+    ldy fo_g
     cpy #3
-    bcc @tile
-    adc #3                  ; (C = 1) la salpicadura: + 4
-@tile:
+    bne @p0
+    adc #2                  ; (C = 1: + 3)
+@p0:
     tax
     lda chor_t,x
-    ldy #$09
-    bne @pon
+    jmp @metal
 @gota:
-    txa
-    ora fo_r
+    cpx #1
+    bne @aire
+    lda fo_r
     bne @aire
     lda chor_t+8
+@metal:
     ldy #$09
     bne @pon
 @aire:
@@ -772,16 +804,18 @@ cielo2_lo: CIELO2_LO
 cielo2_hi: CIELO2_HI
 mart_t: MART_T              ; 6 filas de 7: cabeza (3), émbolo, guías y yunque
 mart_p: MART_P
-chor_t: CHOR_T              ; cae (2 cuadros x 2), salpica (2 x 2) y la gota
+chor_t: CHOR_T              ; cae (2 cuadros), salpica (2 cuadros x 3) y la gota
 ga_x:   .byte 0, 8, 16, 8, 8        ; el lingote (3) y su cadena (2)
 ga_y:   .byte 92, 92, 92, 76, 84
 ga_tile: .byte T_LINGOTE, T_LINGOTE+1, T_LINGOTE+2, T_LINGOTE+3, T_LINGOTE+3
 ga_fl:  .byte $0A, $0A, $0A, $01, $01
 n_sky:      .byte "W3B.SKY", 0
+n_ling:     .byte "W3L2S.CHR", 0
 txt_forjas: .byte " VOLCAN 3- ", 0  ; (el último, para la paleta del dígito)
 
 ; Las variables, en la ventana (en la RAM no quedan): w3_entra las pone a cero o
 ; las escribe antes de usarlas.
+mp_antes: .res 1            ; y_mpack en el frame anterior
 f_i:     .res 1             ; (IRQ) el próximo cambio del cielo
 f_t:     .res 1             ; frames
 f_m2:    .res 2             ; cam / 2
