@@ -30,8 +30,8 @@
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export w2e_ps, carga_spr_tras_morir
-.import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__
-.export carga_w3, abre
+.import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__, __OVL7_SIZE__
+.export carga_w3, carga_jefe, abre
 .export sav, mundo
 .importzp progreso, y_vidas, o_jade
 .exportzp niv_num
@@ -561,6 +561,17 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     jmp W3_ENTRA
 .endproc
 
+; El 1-5: el módulo del Cazador (W1J.OVL) a la ventana.
+.proc carga_jefe
+    lda #BANCO_OVL
+    sta ovl_bk
+    lda #<n_ovj
+    ldx #>n_ovj
+    jsr abre
+    ldx #>(__OVL7_SIZE__ + 255)
+    jmp copia_ovl
+.endproc
+
 ; El puerto está en el archivo; lo copia a la ventana, banco ovl_bk, X páginas.
 .proc copia_ovl
     lda ovl_bk
@@ -1080,6 +1091,7 @@ n_ene:  .byte "W2.ENE", 0
 n_ovl:  .byte "W2.OVL", 0
 n_ovt:  .byte "W2.OVT", 0
 n_ovw:  .byte "W3?.OVL", 0
+n_ovj:  .byte "W1J.OVL", 0
 n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0

@@ -35,6 +35,9 @@ JADE = ((5, 9), (6, 9), (17, 9), (18, 9), (19, 9), (37, 7), (38, 7), (48, 6), (5
         (145, 7), (146, 7), (153, 7), (158, 8), (169, 7), (170, 7))
 FRUTAS = ((66, 9), (125, 9), (165, 9))
 PORTICO = (176, 9)
+# columnas rotas (col, fila del suelo, alto en celdas) y humo (col, fila): por delante de Yara
+COLUMNAS = ((10, 9, 2), (26, 9, 3), (70, 9, 2), (98, 9, 2), (133, 9, 3), (173, 9, 3))
+HUMOS = ((12, 8), (28, 8), (47, 7), (67, 7), (75, 6), (101, 7), (130, 8), (166, 8))   # sólo sobre torres (en los puentes va la soga)
 TRAMOS = ((0, "1 EL PRIMER PUENTE"), (33, "2 ARDE"), (53, "3 EL ESCUDO"), (79, "4 EL PUENTE LARGO"),
           (112, "5 BAJO LAS FLECHAS"), (141, "6 LA CAIDA"))
 
@@ -247,6 +250,13 @@ def escribe(ruta):
     for r in range(f - 3, f):
         for c in range(c0, c0 + 3):
             g[r][c] = "E"
+    for c, f, alto in COLUMNAS:
+        for r in range(f - alto, f):
+            assert g[r][c] == ".", ("columna", c, r, g[r][c])
+            g[r][c] = "c"
+    for c, r in HUMOS:
+        assert g[r][c] == "." and any(a <= c <= b for a, b, _f in TORRES), ("humo", c, r, g[r][c])
+        g[r][c] = "h"
     g[8][1] = "P"
     with open(ruta, "w", encoding="utf-8", newline="\n") as s:
         s.write(CABECERA + "".join("".join(f) + "\n" for f in g))

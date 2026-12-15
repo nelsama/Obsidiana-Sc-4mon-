@@ -67,7 +67,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -78,7 +78,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7
 	@ls -l $(BIN)
 
 # Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes

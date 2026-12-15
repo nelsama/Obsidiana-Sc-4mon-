@@ -8,7 +8,7 @@
 .import jug_partida, jug_nivel, jug_frame, jug_dibuja, anim_init
 .import act_init, act_reinicia, act_frame, act_dibuja
 .import obj_init, obj_nivel, obj_frame
-.import carga_w3
+.import carga_w3, carga_jefe
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
 .import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2
 .import hud_init, hud_frame, pon_celda
@@ -301,6 +301,7 @@ con_ram:
 @no_aldea:
     cpx #N_NIV_W1
     bne @musica
+    jsr carga_jefe          ; el Cazador: su módulo
     lda #PISTA_CAZADOR
     bne @musica
 @m2:

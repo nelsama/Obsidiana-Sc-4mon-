@@ -207,6 +207,18 @@ niv_tapa: .res 1            ; 1 = las filas 11-12 (el agua) tapan a los sprites 
     and #$03
     sta col_p+1,x
 @sig:
+    tya                     ; los metatiles MT_PRIO0.. van por delante de los sprites
+    sec
+    sbc #MT_PRIO0
+    cmp #MT_PRIO_N
+    bcs @np
+    lda col_p,x
+    ora #$80                ; PRIO de la celda
+    sta col_p,x
+    lda col_p+1,x
+    ora #$80
+    sta col_p+1,x
+@np:
     ldy t_mt
     inx
     inx

@@ -371,6 +371,7 @@ def anim_w2():
 
 VOLCAN = "build/volcan.json"                # el mundo 3 (tools/volcan.py)
 BASE_W3 = 72
+MT_PRIO0, MT_PRIO_N = 240, 12              # (= hardware.s)
 FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
 MURALLAS = "build/murallas.json"          # el 3-3 (tools/murallas.py)
 
@@ -398,9 +399,16 @@ def tabla_w3(mts, ruta=VOLCAN):
         return (n, tiles, sum(int(c) << (2 * k) for k, c in enumerate(pals)),
                 sum(PROPS[c] for c in props))
     for n in t:
-        if not n.startswith("RAMPA"):
+        if not n.startswith(("RAMPA", "PRIO_")):
             idx[n] = len(tabla)
             tabla.append(de_volcan(n))
+    # los de PRIO_*: tapan a los sprites (level.s: MT_PRIO0 .. + MT_PRIO_N - 1)
+    prio = [n for n in t if n.startswith("PRIO_")]
+    assert len(prio) <= MT_PRIO_N and len(tabla) <= MT_PRIO0, (len(prio), len(tabla))
+    tabla += [vacio] * (MT_PRIO0 - len(tabla))
+    for n in prio:
+        idx[n] = len(tabla)
+        tabla.append(de_volcan(n))
     tabla += [vacio] * (rampas.MT_RAMPA - len(tabla))
     for k in range(4 if "RAMPA0" in t else 0):
         idx["RAMPA%d" % k] = len(tabla)
@@ -621,6 +629,11 @@ def construye_murallas(ruta, idx):
                 n = "PUERTA_%d%d" % (r - r0, par)
             elif ch in OBJETOS:
                 n = OBJETOS[ch]
+            elif ch == "c":                     # columna rota (delante de Yara): pie, fuste, rotura
+                n = ("PRIO_COL_BASE" if g[r + 1][c] != "c" else
+                     "PRIO_COL_MID" if g[r - 1][c] == "c" else "PRIO_COL_TOP_%s" % "AB"[c % 2])
+            elif ch == "h":                     # jirón de humo (delante de Yara)
+                n = "PRIO_HUMO_%d" % ((c + r) % 3)
             elif ch in "aem":                   # Arquero (3), Escudero (soldado): de pie;
                 if ch == "m":                   # murciélago: un Arquero con el bit 7 de la fila
                     trampas.append((3, c, r | 0x80))

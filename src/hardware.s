@@ -229,6 +229,10 @@ W3_HUD    = $E009
 W3_ARQ    = $E00C
 W3_FLECHA = $E00F
 W3_ESCUDO = $E012           ; C = 1: el escudo del soldado detiene este golpe (murallas.s)
+MT_PRIO0  = 240            ; metatiles 240-251: sus celdas llevan PRIO (tapan a los sprites):
+MT_PRIO_N = 12             ; columnas y humo por delante de Yara (el 3-3)
+W1_JEFE   = $E000           ; el módulo del Cazador (1-5, jefe1.s): su IA y su frame
+W1_FRAME  = $E003
 T_TRAMPA_MARTILLO = 29      ; las forjas (3-2, mundo3.s): martillo, crisol
 T_TRAMPA_CHORRO = 30        ; y gancho
 T_TRAMPA_GANCHO = 31

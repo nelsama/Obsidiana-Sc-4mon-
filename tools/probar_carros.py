@@ -42,7 +42,7 @@ def carga(col, fila=10):
     open(lvl, "wb").write(d)
     for n in ("obsidian.bin", "obsidian.dbg"):
         shutil.copy(DIR + "/" + n, TMP)
-    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6")))
+    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7")))
     Y.carga(TMP)
 
 

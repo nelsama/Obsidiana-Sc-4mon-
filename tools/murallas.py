@@ -290,6 +290,56 @@ def enemigos():
     assert len(set(mios)) == len(mios) and max(mios) < 256, "patrones repetidos"
 
 
+# ---- columnas rotas y jirones de humo: por delante de Yara
+ROTURA_A = (3, 1, 0, 2, 4, 5, 6, 4, 3, 1, 2, 4, 6, 5, 3, 4)
+ROTURA_B = (5, 4, 6, 3, 2, 0, 1, 3, 5, 6, 4, 2, 1, 3, 4, 5)
+
+
+def junta(a, b, c, d):
+    """Cuatro tiles de 8 x 8 (listas de 8 filas) en una rejilla de 16 x 16."""
+    return [list(fa) + list(fb) for fa, fb in zip(a, b)] + [list(fc) + list(fd) for fc, fd in zip(c, d)]
+
+
+def prio_tiles():
+    """Los pocos tiles de las columnas y el humo (quedan 15 libres): el fuste de
+    14 px (izquierda con raya de luz), su junta, la rotura y el plinto, y tres
+    tramas de humo."""
+    def t(f):
+        return [[f(x, y) for x in range(8)] for y in range(8)]
+    sl = t(lambda x, y: 0 if x == 0 else 3 if x == 4 else 2 if x == 3 else 1)
+    sr = t(lambda x, y: 0 if x == 7 else 1)
+    sld = t(lambda x, y: sl[y][x] if y < 7 else (2 if x else 0))
+    srd = t(lambda x, y: sr[y][x] if y < 7 else (2 if x < 7 else 0))
+    def corta_arriba(base, rot, x0):
+        return t(lambda x, y: base[y][x] if y >= rot[x0 + x] else 0)
+    tla, tra = corta_arriba(sl, ROTURA_A, 0), corta_arriba(sr, ROTURA_A, 8)
+    tlb, trb = corta_arriba(sl, ROTURA_B, 0), corta_arriba(sr, ROTURA_B, 8)
+    def plinto(base):
+        return t(lambda x, y: base[y][x] if y < 4 else 3 if y == 4 else 2 if y == 5 else 1)
+    k0 = t(lambda x, y: 0)
+    k1 = t(lambda x, y: 2 if (x + y) % 2 == 0 else 0)
+    k2 = t(lambda x, y: (3 if y < 3 else 2) if (x + y) % 2 == 0 else 0)
+    k3 = t(lambda x, y: 2 if (x + y) % 2 == 0 and y < 4 else 0)
+    return dict(sl=sl, sr=sr, sld=sld, srd=srd, tla=tla, tra=tra, tlb=tlb, trb=trb,
+                pl=plinto(sl), pr=plinto(sr), k0=k0, k1=k1, k2=k2, k3=k3)
+
+
+def prio_col():
+    T = prio_tiles()
+    return [("PRIO_COL_MID", junta(T["sl"], T["sr"], T["sld"], T["srd"])),
+            ("PRIO_COL_TOP_A", junta(T["tla"], T["tra"], T["sl"], T["sr"])),
+            ("PRIO_COL_TOP_B", junta(T["tlb"], T["trb"], T["sl"], T["sr"])),
+            ("PRIO_COL_BASE", junta(T["sl"], T["sr"], T["pl"], T["pr"]))]
+
+
+def prio_humo():
+    """Tres jirones tramados (la mitad de los píxeles: se ve a Yara detrás)."""
+    T = prio_tiles()
+    return [("PRIO_HUMO_0", junta(T["k3"], T["k2"], T["k1"], T["k3"])),
+            ("PRIO_HUMO_1", junta(T["k2"], T["k3"], T["k0"], T["k1"])),
+            ("PRIO_HUMO_2", junta(T["k1"], T["k0"], T["k3"], T["k2"]))]
+
+
 # ---- el puente cediendo (8 px de ancho; con o sin el poste, en la columna 3)
 def tablon_hondo(d, poste):
     """8 x 16: el tablón, d px más abajo, y el poste que baja hasta él."""
@@ -354,6 +404,9 @@ def main(ruta_json, ruta_inc):
             mt("PUERTA_%d%d" % (r, c), g, 16 * c, 16 * r, BRONCE, "E" if c == 1 and r else "-")
     g = [[0 if c == "." else int(c) for c in f] for f in volcan.CUENTA.strip("\n").split("\n")]
     mt("CUENTA", g, 0, 0, BRONCE, "-")
+    # lo que va por delante de Yara (prioridad de tile; nivel.py los pone desde 240)
+    for nombre, g in prio_col() + prio_humo():
+        mt(nombre, g, 0, 0, MURO, "-")
 
     fases = []                              # la lava: 8 tiles seguidos, 4 pasos
     for f in range(4):

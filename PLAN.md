@@ -513,6 +513,23 @@ hundidos, hasta la fortaleza del volcán.
         este módulo obliga a sacar código o variables.
       - Pruebas: se suelta y muerde (vida 4 → 3) y una estocada lo mata.
 
+    - **Memoria residente, 2026-12-15: el Cazador es un módulo (OVL7).** La
+      IA y el frame del jefe del mundo 1 (`jefe`, `j_*`, `frame_jefe`, `jefe_tab`;
+      ~470 B) salieron de `actors.s` a `src/jefe1.s`, que carga `W1J.OVL` en la
+      ventana $E000 al entrar al 1-5 (`carga_jefe`; entradas `W1_JEFE`/`W1_FRAME`
+      en `hardware.s`). Quedan ~450 B libres en el programa residente. Probado
+      con `probar_jefe.py`: igual que antes (apunta, embiste, se marea, silba y
+      llegan los perros); el bot de esa prueba ya no llegaba a vencerlo antes
+      del cambio (falla igual en el commit anterior).
+    - **Fase 5, prioridad de tiles (2026-12-15).** `level.s` pone el bit 7 de
+      atributo (PRIO) a las celdas de los metatiles 240-251 (`MT_PRIO0`,
+      `MT_PRIO_N`): tapan a los sprites. Columnas rotas (`c` en el txt: pie,
+      fuste y rotura A/B) y jirones de humo (`h`, 3 tramas) en el 3-3, con 15
+      tiles de juego (las que quedaban libres): fuste de 14 px con raya de luz,
+      plinto, rotura y tramas de humo de medio punto. Seis columnas y ocho
+      jirones (`COLUMNAS`, `HUMOS` en `mapa_w3l3.py`). Pendiente: verlo con
+      Yara delante en la placa y la comba de los puentes.
+
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas
