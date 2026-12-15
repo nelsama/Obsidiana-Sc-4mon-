@@ -10,7 +10,7 @@ LD65 = $(CC65_HOME)/bin/ld65.exe
 #                   (probar_menu.py, probar_rio.py; o para probarlo a mano)
 #   PUERTAS=1       nivel corto de sellos y puertas (tools/probar_puertas.py)
 #   RAMPAS=1        nivel de prueba de las rampas del 3-1 (tools/probar_rampas.py)
-#   W3=1            directo al 3-1 (mundo 3), sin título ni mapa; W3=2, al 3-2
+#   W3=1            directo al 3-1 (mundo 3), sin título ni mapa; W3=2, al 3-2; W3=3, al 3-3
 #   TEMPLO=1        directo al 2-1 (mundo 2), sin título ni mapa
 # Todas las variantes usan niveles/prueba.txt (posiciones fijas que conocen
 # tools/probar_*.py); el juego normal, niveles/w1l1.txt.
@@ -35,6 +35,10 @@ endif
 ifeq ($(W3),2)
 V := $(V)forja
 DEF += -D W3=1 -D NIV_W3=2
+endif
+ifeq ($(W3),3)
+V := $(V)murallas
+DEF += -D W3=1 -D NIV_W3=3
 endif
 ifeq ($(TEMPLO),1)
 V := $(V)templo
@@ -63,7 +67,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -74,7 +78,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6
 	@ls -l $(BIN)
 
 # Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes
@@ -150,8 +154,13 @@ $(G)/forjas.json $(G)/forjas.inc output/sd/W3L2.CHR: tools/forjas.py tools/propu
 	python tools/forjas.py $(G)/forjas.json $(G)/forjas.inc
 $(B)/forja.o: $(G)/forjas.inc
 
+# El 3-3 (las murallas): W3L3.CHR y W3C.SKY encima de los del volcán.
+$(G)/murallas.json $(G)/murallas.inc output/sd/W3L3.CHR output/sd/W3L3E.DAT: tools/murallas.py tools/propuesta_enemigos3.py tools/propuesta_w3_3.py tools/volcan.py $(G)/gfx.inc
+	python tools/murallas.py $(G)/murallas.json $(G)/murallas.inc
+$(B)/murallas.o: $(G)/murallas.inc $(G)/volcan.inc
+
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) $(sort $(wildcard niveles/w3l*.txt)) niveles/prueba.txt niveles/puertas.txt niveles/rampas.txt
-$(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json $(G)/volcan.json $(G)/forjas.json tools/nivel.py tools/rampas.py tools/tiles_anim.py tools/templo.py
+$(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json $(G)/volcan.json $(G)/forjas.json $(G)/murallas.json tools/nivel.py tools/rampas.py tools/tiles_anim.py tools/templo.py
 	python tools/nivel.py gfx/fondo/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
 # Tiles provisionales de las rampas (nivel de prueba, W1.CHR en los huecos de
@@ -195,7 +204,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 output/sd/CARGA.CHR: tools/pantalla_carga.py
 	python tools/pantalla_carga.py chr $@
 
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/RAMPAS.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE output/sd/W3.CHR output/sd/W3L2.CHR
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/RAMPAS.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE output/sd/W3.CHR output/sd/W3L2.CHR output/sd/W3L3.CHR
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

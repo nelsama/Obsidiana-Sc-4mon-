@@ -25,7 +25,7 @@
 ; para el módulo del mundo 2 (mundo2.s)
 .export mide, mira, mueve_x, mueve_y, anda, tope, px_act, sl_fin
 .exportzp sl
-.export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim
+.export a_tipo, a_est, a_xl, a_xh, a_xf, a_y, a_yf, a_vx, a_vy, a_t, a_ori, a_izq, a_dist, a_anim, l_flag
 .export w2_clase, a_vida, dibuja_w1
 .exportzp i, dist, dyab, yizq, k0, k1, k2, sx, sy, sl
 .exportzp act_n, j_vida
@@ -1774,7 +1774,16 @@ j_fin:
     sta a_t,x
     rts
 @nserp:
-    lda a_tipo,x            ; el Cazador sólo se deja herir mareado o silbando
+    lda a_tipo,x            ; (mundo 3: el escudo del Escudero, en el módulo)
+    cmp #T_SOLDADO
+    bne @ns
+    ldy mundo
+    cpy #3
+    bne @ns
+    jsr W3_ESCUDO
+    ldx i
+    bcs @para
+@ns:lda a_tipo,x            ; el Cazador sólo se deja herir mareado o silbando
     cmp #T_JEFE             ; (8-9): lo demás lo para con el machete (si no, se
     bne @dano               ; le mataba a lanzazos mientras apuntaba)
     lda a_est,x

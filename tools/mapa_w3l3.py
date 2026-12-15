@@ -2,6 +2,7 @@
 el build.
 
 Uso: python tools/mapa_w3l3.py [carpeta]
+     python tools/mapa_w3l3.py --nivel niveles/w3l3.txt
 
 Torres y puentes de cuerda sobre la lava. Comprueba las reglas de salto y el
 reparto de enemigos y escribe mapa_3-3.png (4 tiras de 45 columnas).
@@ -21,13 +22,13 @@ TORRES = ((0, 12, 9), (24, 32, 9), (45, 52, 8), (65, 72, 9), (73, 78, 7), (97, 1
 # puentes: (col inicial, col final, fila, ¿arde al pisarlo?)
 PUENTES = ((13, 23, 10, False), (33, 44, 9, True), (53, 64, 9, False), (79, 96, 9, True),
            (112, 124, 9, False), (141, 151, 9, True), (155, 162, 9, True))
-CORNISAS = ((29, 31, 5), (117, 121, 7))                 # sólo por arriba
-CUERDAS = ((28, 5, 9),)                                 # (col, fila de arriba, de abajo)
+CORNISAS = ((29, 31, 7), (117, 121, 7))                 # sólo por arriba (la de 29 estaba en la 5: no se veía)
+CUERDAS = ()                                            # (col, fila de arriba, de abajo): sobraba, la cornisa se salta
 ENEMIGOS = (("A", 50, 8), ("E", 58, 9), ("A", 76, 7), ("E", 88, 9), ("E", 103, 9), ("A", 110, 7),
             ("E", 129, 9), ("A", 138, 7), ("E", 149, 9), ("E", 167, 9), ("A", 174, 9))
-MURCIELAGOS = ((40, 7), (86, 6), (119, 5), (156, 6))
+MURCIELAGOS = ((40, 7), (86, 6), (116, 6), (156, 6))
 RAFAGAS = ((50, 34), (76, 60), (110, 93), (138, 118))   # (arquero, hasta qué col alcanza)
-CUENTAS = ((30, 5), (92, 7), (119, 7))
+CUENTAS = ((30, 7), (92, 7), (119, 7))
 ALTARES = ((68, 9), (127, 9))
 JADE = ((5, 9), (6, 9), (17, 9), (18, 9), (19, 9), (37, 7), (38, 7), (48, 6), (55, 7),
         (61, 8), (62, 8), (82, 7), (83, 7), (100, 9), (108, 5), (115, 8), (116, 8), (131, 9),
@@ -205,6 +206,52 @@ def dibuja(img, t):
         pj.etiqueta(img, 8 + (c - c0) * 16, oy + 164, str(c), 0x99A)
 
 
+# ------------------------------------------------------------ el nivel
+CABECERA = """; 3-3, «Las murallas» (diseño aprobado el 2026-12-13, tools/mapa_w3l3.py:
+; este archivo sale de él). 13 filas de metatiles; sólo se ven las 6-12.
+; # torre, = puente de cuerda (sólo por arriba), % el que arde, - cornisa, | cuerda (se trepa),
+; ~ lava (mata), j jade, f fruta, x altar, E pórtico, 1 2 3 cuentas, P inicio,
+; a Arquero, e Escudero (sin murciélagos todavía).
+"""
+
+
+def escribe(ruta):
+    g = [["."] * ANCHO for _ in range(13)]
+    for a, b, f in TORRES:
+        for c in range(a, b + 1):
+            for r in range(f, 13):
+                g[r][c] = "#"
+    for c in range(ANCHO):
+        if g[12][c] == ".":
+            g[12][c] = "~"
+    for a, b, f, arde in PUENTES:
+        for c in range(a, b + 1):
+            g[f][c] = "%" if arde else "="
+    for a, b, f in CORNISAS:
+        for c in range(a, b + 1):
+            g[f][c] = "-"
+    for col, arriba, abajo in CUERDAS:
+        for r in range(arriba, abajo):
+            g[r][col] = "|"
+    # las cosas, encima de su superficie (en la fila 6 como mucho: es la primera
+    # que se ve)
+    cosas = [("j", JADE), ("f", FRUTAS), ("x", ALTARES)] + [(str(k + 1), (p,)) for k, p in enumerate(CUENTAS)]
+    cosas += [("a", [(c, f) for n, c, f in ENEMIGOS if n == "A"]), ("e", [(c, f) for n, c, f in ENEMIGOS if n == "E"]),
+              ("m", list(MURCIELAGOS))]
+    for ch, lista in cosas:
+        for c, f in lista:
+            r = f if ch == "m" else max(6, f - 1)
+            assert g[r][c] == ".", (ch, c, r, g[r][c])
+            g[r][c] = ch
+    c0, f = PORTICO
+    for r in range(f - 3, f):
+        for c in range(c0, c0 + 3):
+            g[r][c] = "E"
+    g[8][1] = "P"
+    with open(ruta, "w", encoding="utf-8", newline="\n") as s:
+        s.write(CABECERA + "".join("".join(f) + "\n" for f in g))
+
+
 def main(carpeta):
     os.makedirs(carpeta, exist_ok=True)
     revisa()
@@ -218,4 +265,8 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "output/diseno_w3")
+    if sys.argv[1:2] == ["--nivel"]:
+        revisa()
+        escribe(sys.argv[2])
+    else:
+        main(sys.argv[1] if len(sys.argv) > 1 else "output/diseno_w3")

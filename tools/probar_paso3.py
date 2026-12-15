@@ -1,10 +1,10 @@
-"""Del mundo 2 al 3-1 y al 3-2 en el juego normal (make).
+"""Del mundo 2 al 3-1, al 3-2 y al 3-3 en el juego normal (make).
 
 Uso: python tools/probar_paso3.py output
 
 Con una partida guardada con el 2-5 superado, CONTINUAR entra al 3-1; al
 cruzar su pórtico se guarda el progreso (11) y se entra al 3-2; al cruzar el
-suyo, 12 y de vuelta al título.
+suyo, 12 y al 3-3; y al cruzar el de éste, 13 y de vuelta al título.
 """
 import os
 import shutil
@@ -53,9 +53,13 @@ lvl = TMP + "/sd/W3L2.LVL"
 d = bytearray(open(lvl, "rb").read())
 d[4:6] = 168, 10
 open(lvl, "wb").write(d)
+lvl = TMP + "/sd/W3L3.LVL"
+d = bytearray(open(lvl, "rb").read())
+d[4:6] = 167, 7
+open(lvl, "wb").write(d)
 for a in ("obsidian.bin", "obsidian.dbg"):
     shutil.copy(DIR + "/" + a, TMP)
-almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5")))
+almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6")))
 
 partida(10)                          # el 2-5 superado
 Y.carga(TMP)
@@ -89,6 +93,19 @@ fin = time.time() + 25
 while time.time() < fin and byte("progreso") != 12:
     time.sleep(0.2)
 dice("superado: progreso 12", byte("progreso") == 12, byte("progreso"))
+fin = time.time() + 40
+while time.time() < fin and "VOLCAN 3-3" not in fila(1) + fila(2) + fila(3):
+    time.sleep(0.2)
+dice("y entra al 3-3", "VOLCAN 3-3" in fila(1) + fila(2) + fila(3), (fila(1).strip("."), fila(2).strip(".")))
+time.sleep(1)
+Y.hasta(lambda e: e["suelo"], 8)
+emu.joy(["right"], 0)
+Y.hasta(lambda e: e["x"] >= 176 * 16 + 4, 10)
+emu.joy_release()
+fin = time.time() + 25
+while time.time() < fin and byte("progreso") != 13:
+    time.sleep(0.2)
+dice("superado: progreso 13", byte("progreso") == 13, byte("progreso"))
 time.sleep(2)
 dice("y de vuelta en el título", "NUEVA PARTIDA" in fila(15) or "CONTINUAR" in fila(17), (fila(15).strip("."), fila(17).strip(".")))
 sys.exit(0 if bien else 1)

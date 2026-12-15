@@ -41,7 +41,7 @@ def carga(col, fila=10, enemigos=False):
     open(lvl, "wb").write(d)
     for a in ("obsidian.bin", "obsidian.dbg"):
         shutil.copy(DIR + "/" + a, TMP)
-    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5")))
+    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6")))
     Y.carga(TMP)
     time.sleep(0.5)
 

@@ -2052,6 +2052,8 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     lda y_wy
     clc
     adc mano_y,x            ; asta (fila 3 del sprite) a la altura de la mano
+    clc
+    adc y_hunde             ; (con ella en el puente o en el tronco)
     sta py
     lda y_izq
     bne @mano_i

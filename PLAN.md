@@ -404,6 +404,115 @@ hundidos, hasta la fortaleza del volcán.
         los 48 sprites. Ahora cada lingote reserva sus 5 desde el final (sigue
         detrás de los enemigos); si faltan, pierde un trozo el último enemigo.
 
+    **Programación del 3-3, por fases:** (1) arte, parallax, nivel y puentes;
+    (2) el fuego de los puentes; (3) las ráfagas de flechas; (4) Arqueros,
+    Escuderos y murciélagos; (5) columnas y humo por delante de Yara, comba de
+    los puentes y cierre.
+    - **Fase 1, hecha el 2026-12-14** (probada en el emulador,
+      `tools/probar_murallas.py output/murallas`; falta la placa). `make W3=3`
+      entra directo al 3-3. `niveles/w3l3.txt` sale de
+      `tools/mapa_w3l3.py --nivel`; `tools/murallas.py` pasa
+      `propuesta_w3_3.py` a `W3L3.CHR`, `W3C.SKY`, los metatiles y el cielo;
+      el módulo es `src/murallas.s` (OVL6).
+      - Cambios sobre lo aprobado: el juego empieza en la línea 120 (no en la
+        136) para que se vean las cornisas y el pórtico; el cielo pierde 16
+        líneas. La cornisa y la cuerda de la columna 29 bajan para caber. Los
+        puentes van rectos (sin comba) y no hay aún columnas ni humo delante.
+      - Los puentes quedan un escalón bajo las torres: para salir se salta.
+        Sin fuego no hay todavía por dónde caer a la lava.
+      - El módulo de cada nivel del mundo 3 se carga por su número
+        (`W31.OVL`, `W32.OVL`, `W33.OVL`): añadir niveles ya no cuesta sitio
+        en el programa principal.
+      - Paso: 3-2 superado entra al 3-3 (progreso 12); superarlo = 13 y
+        título. Suena la música del templo.
+    - **Fase 2, el fuego, hecha el 2026-12-14** (mismo test; falta la placa).
+      - Arden 4 puentes (columnas 33, 79, 141 y 155; `%` en el nivel). Prende
+        45 frames después de pisarlo y avanza una columna cada 12 (Yara corre
+        una en 9); cada columna se hunde dos pasos después de prender. Las
+        llamas hieren (se salta por encima) y abajo está la lava. Al perder
+        una vida el puente vuelve.
+      - Las llamas son fondo animado (con las de la ciudad): no gastan sprites.
+        Ritmo y tiempos, sin ajustar jugando en la placa.
+    - **El puente cede bajo Yara, hecho el 2026-12-14** (elegida la opción B
+      de `tools/propuesta_puente.py`; mismo test; falta la placa).
+      - Se hunde 4 px donde pisa (junto a las torres casi nada), la soga baja
+        la mitad y al caer de un salto rebota hasta 6 px. Yara y la lanza bajan
+        con él (`y_hunde`). Son tiles del fondo: no gasta sprites; se escriben
+        como mucho 6 columnas por frame. Pico medido del frame: 6,4 ms.
+      - Donde había un jade ya recogido sobre un puente, vuelven la soga y el
+        poste (el motor dejaba ahí una casilla del muro lejano del mundo 1).
+    - **Fase 3, las ráfagas de flechas, hecha el 2026-12-15** (mismo test;
+      falta la placa).
+      - Cuatro zonas (`RAFAGAS` de `mapa_w3l3.py`; en `murallas.s`, `raf_a` y
+        `raf_h`): mientras Yara está entre la columna `hasta` y tres antes del
+        Arquero, entran por el borde derecho tres flechas a 3 px/frame, con
+        45 frames entre ellas y 120 de pausa (30 antes de la primera; 90 tras
+        perder una vida). Alturas sobre el último suelo que pisó: alta 27 px
+        (se agacha), baja 7 y media 16 (se saltan). Una ráfaga no daña si
+        rueda (`jug_dano`). 3 flechas a la vez como mucho (9 sprites).
+      - Son propias del módulo, no actores: las del motor se rompen contra
+        cualquier muro y aquí chocarían con las torres. Pasan por delante de
+        ellas. No hay Arquero aún: en la fase 4 saldrán de él y, si muere, la
+        ráfaga se para.
+      - CPU: el pico del frame sigue en 6,4 ms.
+      - Quitada la cadena de la columna 28 (2026-12-15): la cornisa 29-31 se
+        alcanza de un salto desde la torre; el puesto de la cuenta sigue.
+
+    - **Fase 4a, los Arqueros, hecha el 2026-12-15** (`probar_murallas.py`;
+      falta la placa).
+      - Las ráfagas ya salen de un Arquero de verdad (actor T_ARQUERO de la
+        lista del nivel, letra `a` del txt): `busca_arq` toma el que está de
+        80 a 255 px a la derecha de Yara; la flecha nace en su arco y se
+        acerca a la altura de la ráfaga (alta/baja/media). Si muere o queda
+        fuera de alcance, la ráfaga se para y se reinicia al cambiar de
+        Arquero. Ya no hay zonas fijas.
+      - Dibujo propio en `murallas.s` (copia del sistema de enemigos del 3-2:
+        `W3L3E.DAT`, 3 búferes de patrones, un cuadro por frame, tabla `lay`).
+        Cuadros: quieto ×2 (respira), tensa ×3, suelta, alto y alto_suelta,
+        herido. El actor no dispara solo (`a_t` forzado a 100).
+      - Sprites: las flechas reservan 4 cada una (`en_lim` = 48 − reserva) y
+        los enemigos no pasan de ahí. OVL6 ocupa 3.487 B de 4.096.
+      - Pruebas: dispara desde la columna 50, una estocada lo mata y no quedan
+        flechas. Pendiente: 4b Escuderos (bloquean de frente; se hieren desde
+        arriba o por detrás) y 4c murciélagos.
+      - El emulador tarda ahora ~30 s en arrancar (también el 3-1 y el 3-2),
+        así que `yara_dbg.carga` espera hasta 90 s.
+
+    - **Fase 4b, los Escuderos, hecha el 2026-12-15** (`probar_murallas.py`;
+      falta la placa).
+      - Son soldados de actors.s (letra `e`: andan, persiguen, se plantan);
+        el módulo añade su estocada (alcance 34, golpe del a_t 12 al 5) y los
+        dibuja (cuadros 0-9 de `W3L3E.DAT`: andar ×6, bloquea, prepara,
+        estocada, herido).
+      - Escudo: gancho en `hiere` (actors.s, sólo mundo 3 y T_SOLDADO) que
+        llama a `W3_ESCUDO` (`$E012`, nueva entrada de la tabla de saltos;
+        3-1 y 3-2 devuelven C = 0). Rebota (chispa y espada) si Yara está del
+        lado al que mira y la punta cae a a_y + 6 o más; pasa si está
+        detrás o si la punta va por encima (Yara saltando). Cuadro «bloquea»
+        12 frames. Coste residente: ~21 B.
+      - OVL6: 3.798 B de 4.096. Pruebas: rechaza estocadas de frente; saltando
+        lo hiere.
+
+    - **Fase 4c, los murciélagos, hecha el 2026-12-15** (`probar_murallas.py`;
+      falta la placa). Con esto la fase 4 queda completa.
+      - Cuatro, en las columnas 40, 86, 116 y 156 (letra `m` del txt; la de la
+        119 pasó a la 116 para no pisar la cuenta). En la lista del nivel son
+        un Arquero (tipo 3) con el bit 7 de la fila: actors.s les da una vida,
+        la caja de golpe, el daño al tocar y el humo al morir; `murcielago`
+        (murallas.s) los mueve y `cual_mur` los dibuja. `busca_arq` los salta
+        (no disparan).
+      - Vuelo (a_vx: 0 colgado, 1 vuela, 2 pica): despiertan con Yara a menos
+        de 120 px y 96 de altura; la siguen a 1,5 px/frame 20 px por encima en
+        onda (si están a menos de 56 px siguen de largo); a menos de 40 px y
+        con ella más abajo pican 20 frames y esperan 90.
+      - Arte: el murciélago de 24 x 16 del mundo 2 (`enemigos2.py`, aprobado)
+        con la s7 carmesí; 6 cuadros de vuelo y 2 de picada (cuadros 19-26 de
+        `W3L3E.DAT`, ahora 55.296 B; 9 sprites como mucho). Comparte los 3
+        huecos de búfer con Arquero y Escudero.
+      - OVL6: 4.088 B de 4.096 (quedan 8): lo siguiente que haga falta en
+        este módulo obliga a sacar código o variables.
+      - Pruebas: se suelta y muerde (vida 4 → 3) y una estocada lo mata.
+
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
       prepara el giro del jefe (le ayuda o le da una pista); paletas

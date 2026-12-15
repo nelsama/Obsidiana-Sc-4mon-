@@ -98,7 +98,7 @@ con_ram:
     lda #5                  ; JEFE2=1: directa al santuario de la Serpiente (2-5)
 .endif
 .ifdef NIV_W3
-    lda #NIV_W3             ; W3=2: directa al 3-2
+    lda #NIV_W3             ; W3=2: directa al 3-2; W3=3, al 3-3
 .endif
     sta niv_num
 @nueva_p:
@@ -212,15 +212,15 @@ con_ram:
     cmp #5
     bne @mapa2
     jsr interludio2         ; vencida la Serpiente: la señal, el volcán y el General
-@volcan:                    ; sin mapa aún: el 3-1 y detrás el 3-2
+@volcan:                    ; sin mapa aún: el 3-1, el 3-2 y el 3-3, seguidos
     lda #3                  ; (progreso: 10 = nada del mundo 3, 11 = el 3-1
-    sta mundo               ; superado, 12 = el 3-2)
+    sta mundo               ; superado, 12 = el 3-2, 13 = el 3-3)
     lda progreso
     sec
-    sbc #N_NIV_W1+4         ; 10 -> 1, 11 o más -> 2
-    cmp #3
+    sbc #N_NIV_W1+4         ; 10 -> 1, 11 -> 2, 12 o más -> 3
+    cmp #4
     bcc @nv
-    lda #2
+    lda #3
 @nv:sta niv_num
     jsr jugar
     bcc @al_titulo
@@ -229,8 +229,8 @@ con_ram:
     adc #N_NIV_W1+5
     jsr gana
     lda niv_num
-    cmp #1
-    beq @volcan
+    cmp #3
+    bne @volcan             ; (superados el 3-1 y el 3-2, el siguiente)
 @al_titulo:
     jmp @titulo
 .endif

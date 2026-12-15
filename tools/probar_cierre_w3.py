@@ -30,7 +30,7 @@ def juntas():
     for k, (col, fila) in enumerate(((15, 10), (21, 5), (81, 10))):
         d[mapa + 13 * (3 + k) + 10] = d[mapa + 13 * col + fila]
     open(lvl, "wb").write(d)
-    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5")))
+    almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6")))
     Y.carga(TMP)
     time.sleep(0.5)
 

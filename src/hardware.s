@@ -228,11 +228,13 @@ W3_JUEGO  = $E006
 W3_HUD    = $E009
 W3_ARQ    = $E00C
 W3_FLECHA = $E00F
+W3_ESCUDO = $E012           ; C = 1: el escudo del soldado detiene este golpe (murallas.s)
 T_TRAMPA_MARTILLO = 29      ; las forjas (3-2, mundo3.s): martillo, crisol
 T_TRAMPA_CHORRO = 30        ; y gancho
 T_TRAMPA_GANCHO = 31
 T_TRAMPA_LLAVE = 32         ; la llave de la celda (en la viga) y su reja
 T_TRAMPA_REJA = 33
+T_TRAMPA_FUEGO = 34             ; el puente que arde (3-3, murallas.s)
 T_TRAMPA_DERRUMBE = 26      ; la losa que se derrumba (mundo 3, mundo3.s)
 T_TRAMPA_CARRO_D = 28
 T_TRAMPA_CARRO_I = 27       ; el carro de mineral (mundo 3): rueda a la izquierda o a la derecha

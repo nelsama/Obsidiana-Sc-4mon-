@@ -91,6 +91,7 @@ T_TRAMPA_DERRUMBE = 26                     # la losa que se derrumba (mundo 3, m
 CARROS = {"<": 27, ">": 28}                # los carros del mundo 3 (hacia dónde ruedan)
 T_TRAMPA_MARTILLO, T_TRAMPA_CHORRO, T_TRAMPA_GANCHO = 29, 30, 31   # las forjas
 T_TRAMPA_LLAVE, T_TRAMPA_REJA = 32, 33       # la celda de la cautiva
+T_TRAMPA_FUEGO = 34                           # el puente que arde (3-3)
 T_SOLDADO = 1
 T_TRAMPA_SERP = 25                         # la Serpiente de piedra (jefe del mundo 2: letra Q)
 T_TRAMPA_ESTAL = 24                        # la estalactita (cuelga de una cornisa)
@@ -371,6 +372,7 @@ def anim_w2():
 VOLCAN = "build/volcan.json"                # el mundo 3 (tools/volcan.py)
 BASE_W3 = 72
 FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
+MURALLAS = "build/murallas.json"          # el 3-3 (tools/murallas.py)
 
 
 def tabla_w3(mts, ruta=VOLCAN):
@@ -561,6 +563,79 @@ def construye_forja(ruta, idx):
     return ancho, ini, m, trampas
 
 
+def construye_murallas(ruta, idx):
+    """El 3-3: torres, puentes de cuerda, cornisas y lava."""
+    filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
+             if l.strip() and not l.startswith(";")]
+    assert len(filas) == FILAS, (ruta, len(filas))
+    ancho = max(len(f) for f in filas)
+    assert 20 <= ancho <= 182, ancho
+    g = [list(f.ljust(ancho, ".")) for f in filas]
+    m = [[0] * ancho for _ in range(FILAS)]
+    ini, trampas = (1, 10), []
+    for c in range(ancho):
+        for r in range(FILAS):
+            ch = g[r][c]
+            if ch == "P":
+                ini = (c, r)
+                continue
+            if ch == ".":
+                continue
+            assert r >= 6, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            par = 0                             # posición en su tira de iguales
+            while c > par and g[r][c - par - 1] == ch:
+                par += 1
+            if ch == "#":
+                izq = c == 0 or g[r][c - 1] != "#"
+                der = c == ancho - 1 or g[r][c + 1] != "#"
+                lado = "I" if izq else "D" if der else "C"
+                if g[r - 1][c] != "#":
+                    n = "ALMENA_" + lado
+                elif g[r - 2][c] != "#" and lado == "C" and par == 5:
+                    n = "SAETERA"
+                else:
+                    n = "MURO_" + lado
+            elif ch in "=%":
+                n = "PUENTE"
+                if ch == "%" and g[r][c - 1] != "%":      # el que arde: (columna,
+                    largo = 1                             # largo y, en el bit 7,
+                    while c + largo < ancho and g[r][c + largo] == "%":   # fila 10)
+                        largo += 1
+                    assert largo < 128 and r in (9, 10), (ruta, c, r)
+                    trampas.append((T_TRAMPA_FUEGO, c, largo | (0x80 if r == 10 else 0)))
+                if g[r - 1][c] == ".":              # la baranda: poste y soga
+                    m[r - 1][c] = idx["POSTE"]
+                    if r - 2 >= 6 and g[r - 2][c] == ".":
+                        m[r - 2][c] = idx["SOGA"]
+            elif ch == "-":
+                n = "CORNISA"
+            elif ch == "|":
+                n = "CUERDA"
+            elif ch == "~":
+                assert r == 12, "%s: lava fuera de la fila 12 (col %d)" % (ruta, c)
+                n = "LAVA_B" if c % 2 else "LAVA_A"
+            elif ch == "E":
+                r0 = r
+                while g[r0 - 1][c] == "E":
+                    r0 -= 1
+                n = "PUERTA_%d%d" % (r - r0, par)
+            elif ch in OBJETOS:
+                n = OBJETOS[ch]
+            elif ch in "aem":                   # Arquero (3), Escudero (soldado): de pie;
+                if ch == "m":                   # murciélago: un Arquero con el bit 7 de la fila
+                    trampas.append((3, c, r | 0x80))
+                    continue
+                assert g[r + 1][c] in "#=%", "%s: enemigo sin suelo (col %d)" % (ruta, c)
+                trampas.append((3 if ch == "a" else T_SOLDADO, c, r))
+                continue
+            else:
+                raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
+            m[r][c] = idx[n]
+    assert sum(1 for e in trampas if e[0] == T_TRAMPA_FUEGO) <= 4
+    trampas.sort(key=lambda e: (e[1], e[0]))
+    return ancho, ini, m, trampas
+
+
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
@@ -601,6 +676,9 @@ def main(argv):
         tabla3, idx3 = tabla_w3(mts)
         out.append("MT_W3_LOSA = %d" % idx3["LOSA_I"])  # _D, temblando _I y _D
         tablaf, idxf = tabla_w3(mts, FORJAS)
+        tablam, idxm = tabla_w3(mts, MURALLAS)
+        for n in ("PUENTE", "POSTE", "SOGA", "FUEGO"):    # los que cambia el fuego
+            out.append("MT_MU_%s = %d" % (n, idxm[n]))
     macros = []
     for ruta in argv[4:]:
         nombre = os.path.splitext(os.path.basename(ruta))[0].upper()
@@ -622,6 +700,11 @@ def main(argv):
             ancho, (ci, ri), m, enemigos = construye_forja(ruta, idxf)
             mts_n = tablaf
             anim, version = json.load(open(FORJAS))["anim"], 3     # el metal y las llamas
+        elif ruta in w3 and nombre == "W3L3":
+            import json
+            ancho, (ci, ri), m, enemigos = construye_murallas(ruta, idxm)
+            mts_n = tablam
+            anim, version = json.load(open(MURALLAS))["anim"], 3   # la lava y los incendios
         elif ruta in w3:
             import json
             ancho, (ci, ri), m, enemigos = construye_w3(ruta, idx3)

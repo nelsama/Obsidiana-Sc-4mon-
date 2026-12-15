@@ -53,8 +53,13 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     jmp w3_hud              ; W3_HUD
     jmp w3_arq              ; W3_ARQ
     jmp w3_flecha           ; W3_FLECHA
+    jmp sin_escudo          ; W3_ESCUDO
 
 .segment "OVL4"
+sin_escudo:
+    clc                     ; el escudo sólo existe en el 3-3
+    rts
+
 .proc w3_entra
     lda #<n_sky
     ldx #>n_sky

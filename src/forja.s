@@ -42,9 +42,13 @@ N_FONDO   = 14 * 64         ; celdas del fondo (filas 3-16)
     jmp w3_hud
     jmp enemigo             ; W3_ARQ: soldados (Lanceros y Forjadores)
     jmp nada
+    jmp sin_escudo
 
 .segment "OVL5"
 nada:
+    rts
+sin_escudo:
+    clc                     ; W3_ESCUDO: aquí el escudo no existe
     rts
 
 .proc w3_entra
