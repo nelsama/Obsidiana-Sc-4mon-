@@ -226,6 +226,8 @@ def main(ruta_json, ruta_inc):
             pal[e0 + 1 + k] = COLORES[nombre][k]
     out = b"".join(bytes([0, n] + gfx.planos(tiles[n])) for n in sorted(tiles))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
+    CHISPA = ("00000000", "00030000", "00030000", "03323300", "00030000", "00030000", "00000000", "00000000")
+    out += bytes([1, 111] + gfx.planos(list(CHISPA)))      # el patrón de sprite 111: la chispa del choque
     out += bytes([1, 110] + gfx.planos(list(EMBER)))      # el patrón de sprite 110: la brasa
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])

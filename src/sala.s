@@ -117,6 +117,8 @@ sin_escudo:
     sta fl_t
     sta fx_s                ; (la máscara, entera; sin brasas)
     sta em_on
+    sta fl_on
+    sta ch_t
     lda #N_EF
     sta fx_i
     lda #0
@@ -191,10 +193,22 @@ sin_escudo:
     lda #15
     sta VID_PAL_PTR
     ldx f_i
-    lda cielo5_lo,x
+    lda fl_on               ; el destello del choque: el cielo, blanco (y luego casi)
+    beq @n0
+    cmp #2
+    bcs @bl
+    lda #$BB
+    sta VID_PAL_LO
+    lda #$0B
+    bne @h
+@bl:lda #$FF
+    sta VID_PAL_LO
+    lda #$0F
+    bne @h
+@n0:lda cielo5_lo,x
     sta VID_PAL_LO
     lda cielo5_hi,x
-    sta VID_PAL_HI
+@h: sta VID_PAL_HI
     inx
     cpx #N_CIELO5
     bcc @n
@@ -214,7 +228,10 @@ sin_escudo:
 ; de su lanza) pasa a los colores de la propuesta: hoja de obsidiana, asta de madera y el
 ; filo que brilla (cambia cada 2 frames).
 w3_frame:
-    lda g_f
+    lda fl_on
+    beq @fo
+    dec fl_on
+@fo:lda g_f
     cmp #3
     bcc @r
     lda #29
@@ -251,6 +268,7 @@ w3_frame:
     jsr gen_carga
     jsr gen_dibuja
     jsr brasas
+    jsr chispas
     jsr mascara
     jsr barra
     rts
@@ -334,6 +352,61 @@ w3_frame:
     dec gt1
     bne @c
 @fin:
+    rts
+.endproc
+
+; Las chispas del choque: cuatro sprites (43-46, patrón 111) que se abren en diagonal durante 8
+; frames desde (ch_x, ch_y); ch_t > 0 mientras duran. chispa_pon: A = X, Y = Y.
+.proc chispa_pon
+    sta ch_x
+    sty ch_y
+    lda #8
+    sta ch_t
+    rts
+.endproc
+
+.proc chispas
+    lda ch_t
+    bne @on
+    rts
+@on:
+    dec ch_t
+    lda #8
+    sec
+    sbc ch_t                ; k = 1..8
+    asl
+    sta gt0                 ; el radio: 2, 4... 16
+    ldx #3
+@l: ldy em_off,x
+    lda ch_x
+    cpx #2
+    bcs @der
+    sec
+    sbc gt0
+    jmp @px
+@der:
+    clc
+    adc gt0
+@px:sta OAM_SHADOW,y
+    txa
+    and #1
+    bne @ab
+    lda ch_y
+    sec
+    sbc gt0
+    jmp @py
+@ab:lda ch_y
+    clc
+    adc gt0
+@py:sta OAM_SHADOW+1,y
+    lda #CHISPA_PAT
+    sta OAM_SHADOW+2,y
+    lda #1
+    sta OAM_SHADOW+3,y
+    lda #0
+    sta OAM_SHADOW+4,y
+    dex
+    bpl @l
     rts
 .endproc
 
@@ -936,6 +1009,13 @@ w3_frame:
     bcs @g2
     lda #FX_GOLPE
     jsr snd_play
+    lda g_x                 ; las chispas y el destello del choque
+    sec
+    sbc #22
+    ldy #178
+    jsr chispa_pon
+    lda #3
+    sta fl_on
     lda #1
     sta g_ok
     lda #0
@@ -1012,6 +1092,8 @@ w3_frame:
     lda #200
     sta g_y
     jsr lanza_quita
+    lda #2                  ; (el destello al empuñarla)
+    sta fl_on
     lda #3
     sta g_f
     lda #4                  ; (vuelve a su sitio y empieza la fase 3)
@@ -1199,6 +1281,17 @@ w3_frame:
     inc g_h
     lda #FX_GOLPE
     jsr snd_play
+    lda g_x
+    sec
+    sbc #8
+    ldy #166
+    jsr chispa_pon
+    lda #1                  ; el destello: más fuerte con el tercer golpe
+    ldx g_h
+    cpx #3
+    bcc @fl
+    lda #3
+@fl:sta fl_on
     lda #0
     sta g_t
     lda #12
@@ -1458,6 +1551,7 @@ em_y0:     .byte 40, 80, 120, 160, 190
 em_x0:     .byte 90, 130, 170, 210, 110
 em_off:    .byte 215, 220, 225, 230, 235     ; (SLOT_E + k) * 5, con SLOT_E = 43
 EMBER_PAT  = 110
+CHISPA_PAT = 111
 llama_lo:  LLAMA_LO
 llama_hi:  LLAMA_HI
 llama_t:   LLAMA_T0
@@ -1497,6 +1591,10 @@ g_yv:      .res 1
 g_f:       .res 1           ; la fase del combate (1, 2) y si la Lanza está en el suelo
 g_ok:      .res 1
 g_h:       .res 1
+fl_on:     .res 1           ; destello (frames), y las chispas: cuántos faltan y dónde
+ch_t:      .res 1
+ch_x:      .res 1
+ch_y:      .res 1
 fx_s:      .res 1           ; la máscara: variante pedida, celda por la que va
 fx_i:      .res 1
 em_on:     .res 1           ; las brasas: si ya cayeron, su sitio, y la semilla

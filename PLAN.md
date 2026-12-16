@@ -772,7 +772,17 @@ hundidos, hasta la fortaleza del volcán.
       la propuesta (hoja 224, asta 643, filo CDF/68B que parpadea cada 2
       frames). Visto en el emulador (en mano y en la estocada); la lanza es
       más corta (~32 px) que la de la propuesta (44).
-      Sin hacer: destellos del choque, música.
+      **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
+      que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
+      choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,
+      166); y el destello: la IRQ del cielo pone el color de fondo blanco
+      (fl_on 3 = dos frames blancos y uno casi; 1 = sólo el casi) en el choque,
+      al empuñar la Lanza (2) y en cada golpe (1; 3 con el tercero). Chispas
+      vistas en el emulador; el destello no se llegó a capturar (la captura
+      tarda más que él). No hay temblor de pantalla (no cabe en OVL9: 3,9 KB) ni
+      el destello de toda la imagen de la propuesta (necesitaría tablas de
+      paletas).
+      Sin hacer: música.
       Faltan: la fase 2 y la 3, que mire a la derecha (con
       el espejo de sprites), los ojos que brillan en el aviso y los cuadros de
       Yara con la Lanza.
