@@ -765,7 +765,14 @@ hundidos, hasta la fortaleza del volcán.
       Visto en el emulador. OVL9: 3,7 KB de 4. **No cabe** la máscara partida
       en dos de la propuesta (55 patrones nuevos: sólo quedan ~15) ni la lava
       por las grietas; el 3.er golpe la deja con cinco grietas.
-      Sin hacer: cuadros de Yara con la Lanza, destellos, música.
+      **La Lanza de Yara en la fase 3** (2026-12-16): los cuadros de Yara ya
+      llevan la lanza en mano (`lanza_frames`, paleta de sprite 3: obsidiana
+      oscura, madera y brillo), así que no hay cuadros nuevos: desde que la
+      recoge, `w3_frame` (en VBLANK) recolorea esa paleta con los colores de
+      la propuesta (hoja 224, asta 643, filo CDF/68B que parpadea cada 2
+      frames). Visto en el emulador (en mano y en la estocada); la lanza es
+      más corta (~32 px) que la de la propuesta (44).
+      Sin hacer: destellos del choque, música.
       Faltan: la fase 2 y la 3, que mire a la derecha (con
       el espejo de sprites), los ojos que brillan en el aviso y los cuadros de
       Yara con la Lanza.

@@ -210,8 +210,38 @@ sin_escudo:
     rti
 .endproc
 
+; En VBLANK. Desde que Yara recoge la Lanza de Obsidiana (fase 3), la paleta de sprite 3 (la
+; de su lanza) pasa a los colores de la propuesta: hoja de obsidiana, asta de madera y el
+; filo que brilla (cambia cada 2 frames).
 w3_frame:
-    rts
+    lda g_f
+    cmp #3
+    bcc @r
+    lda #29
+    sta VID_PAL_PTR
+    lda #$24
+    sta VID_PAL_LO
+    lda #$02
+    sta VID_PAL_HI
+    lda #30
+    sta VID_PAL_PTR
+    lda #$43
+    sta VID_PAL_LO
+    lda #$06
+    sta VID_PAL_HI
+    lda #31
+    sta VID_PAL_PTR
+    lda fl_t
+    and #2
+    beq @b
+    lda #$DF                ; $0CDF
+    ldx #$0C
+    bne @e
+@b: lda #$8B                ; $068B
+    ldx #$06
+@e: sta VID_PAL_LO
+    stx VID_PAL_HI
+@r: rts
 
 ; En cada frame, tras la cámara.
 .proc w3_juego
