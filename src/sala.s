@@ -1102,6 +1102,7 @@ w3_frame:
     tax
     lda #>HOME
     sbc g_x+1
+    bmi @atras              ; (el golpe lo echó más allá de su sitio)
     bne @mueve
     cpx #3
     bcs @mueve
@@ -1123,6 +1124,14 @@ w3_frame:
 @v3:lda #0
 @v2:sta g_e
     rts
+@atras:
+    lda g_x
+    sec
+    sbc #2
+    sta g_x
+    bcs @r0
+    dec g_x+1
+@r0:rts
 @mueve:
     jsr hueco
     lda g_x

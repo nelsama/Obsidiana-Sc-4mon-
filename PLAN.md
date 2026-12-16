@@ -743,6 +743,19 @@ hundidos, hasta la fortaleza del volcán.
       (pulsado a los 46-48 frames del aviso), choque, los tres saltos y la
       recogida, sin perder corazones. Sin hacer: los ojos que brillan, que
       Yara tome visiblemente la Lanza (cuadros nuevos) y los destellos del choque.
+      **Fase 7 hecha** (2026-12-16, la fase 3 del combate; en el emulador con
+      un robot): al recoger la Lanza (g_f = 3) el General vuelve a su sitio y
+      ataca por turnos (estocada, patada, barrido: los mismos de la fase 1, sin
+      romper losas). Cada ataque que falla lo deja 54 frames aturdido (pose
+      aturdido; estado 10): si Yara está en E_GOLPE, de cara y a menos de 48 px,
+      recibe el golpe (barra -3, -3 y -2; 20 frames de retroceso, estado 12). El
+      tercero lo deja de rodillas (estado 13) y a los 120 frames empieza la
+      salida (`sal_inicia`; se quitó la provisional del borde). Si Yara muere,
+      la fase 3 empieza de nuevo (barra llena). Probado: barra 8-5-2-0, estado
+      de victoria y reinicio del nivel tras la salida. Arreglado: tras el
+      retroceso podía quedar más allá de su sitio y huir sin parar (`@atras`).
+      Sin hacer: armadura rota (brasas del techo), máscara agrietada (lava por
+      los huecos), ojos brillantes, cuadros de Yara con la Lanza, destellos.
       Faltan: la fase 2 y la 3, que mire a la derecha (con
       el espejo de sprites), los ojos que brillan en el aviso y los cuadros de
       Yara con la Lanza.
