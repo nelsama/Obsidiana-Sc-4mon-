@@ -28,7 +28,7 @@
 .import vid_w2, vid_gfx, vid_anim, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
 .importzp c_fila, c_col, c_pal, joy
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
-.export carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
+.export carga_tab, carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export w2e_ps, carga_spr_tras_morir
 .import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__, __OVL7_SIZE__
 .export carga_w3, carga_jefe, abre
@@ -430,7 +430,10 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldx #>n_hchr
     bne @lee
 @menu2:
-    lda #<n_menu2           ; el mapa del mundo 2
+    lda mundo               ; el mapa del mundo 2 o 3 (MENU2.CHR, MENU3.CHR)
+    ora #'0'
+    sta n_menu2+4
+    lda #<n_menu2
     ldx #>n_menu2
     bne @lee
 @menu:
@@ -442,6 +445,24 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     tax
     pla
     jmp abre
+.endproc
+
+; Las tablas del mapa del mundo 2 o 3 (MAP2.TAB, MAP3.TAB; tools/mapa_tab.py) a
+; NIVEL, que mientras se ve el mapa no se usa.
+.proc carga_tab
+    lda mundo
+    ora #'0'
+    sta n_tab+3
+    lda #<NIVEL
+    ldx #>NIVEL
+    jsr destino
+    lda #<512
+    sta c_max
+    lda #>512
+    sta c_max+1
+    lda #<n_tab
+    ldx #>n_tab
+    jmp lee
 .endproc
 
 ; Los tiles animados de la pantalla: A = 0, el mapa (hueco 0); A = n, la
@@ -461,6 +482,9 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldx #>n_han
     jmp carga_anim
 @mapa2:
+    lda mundo
+    ora #'0'
+    sta n_man2+4
     lda #<n_man2
     ldx #>n_man2
     ldy #0
@@ -1101,6 +1125,7 @@ n_chr: .byte "W1.CHR", 0
 n_spr: .byte "W1S.CHR", 0
 n_menu: .byte "MENU.CHR", 0
 n_menu2: .byte "MENU2.CHR", 0
+n_tab:  .byte "MAP2.TAB", 0
 n_hchr: .byte "H?.CHR", 0
 n_sav:  .byte "OBSIDIAN.SAV", 0
 .ifdef RAMPAS

@@ -6,10 +6,17 @@
 .include "gfx.inc"
 .include "nivel.inc"
 .include "menu.inc"
+MB_INI  = NIVEL             ; las tablas de los mapas de los mundos 2 y 3 (tools/mapa_tab.py)
+MB_FILA = NIVEL + 8
+MB_COL  = NIVEL + 13
+MB_NLO  = NIVEL + 18
+MB_NHI  = NIVEL + 23
+MB_TM   = NIVEL + 28
+MB_CEL  = NIVEL + 32
 .import vid_fundido, vid_negro
 .import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara
 .import x5
-.import carga_menu, carga_anim_menu, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
+.import carga_menu, carga_anim_menu, carga_tab, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
 .import mundo
 .export titulo, mapa, historia, interludio, interludio2
@@ -127,17 +134,22 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
 ; siguiente). Devuelve el elegido en niv_num; 0 = quiere el mapa del otro mundo
 ; (izquierda desde el primer nivel del 2, derecha desde el último del 1).
 .proc mapa
-    ldx #0                  ; el mapa del mundo en curso (el 2 con sus tiles,
-    stx m_w2                ; su pantalla y sus nodos: MENU2.CHR, MAPA2.PAN)
+    ldx #0                  ; el mapa del mundo en curso (los mundos 2 y 3, con sus
+    stx m_w2                ; tiles, pantalla y nodos: MENUm.CHR, MAPAm.PAN, MAPm.TAB)
     lda progreso
     ldy mundo
     cpy #2
-    bne @w1
-    lda #$80                ; (bit 7 = mundo 2)
-    sta m_w2
-    lda progreso
+    bcc @w1
+    ldx #$80                ; (bit 7 = mundo 2 o 3)
+    stx m_w2
     sec
     sbc #N_NIV_W1           ; (progreso: N_NIV_W1 + n = el 2-n superado)
+    bcs @w2
+    lda #0
+@w2:cpy #3
+    bne @w1
+    sec
+    sbc #5                  ; (el 3-n superado: N_NIV_W1 + 5 + n)
     bcs @w1
     lda #0
 @w1:sta m_prog
@@ -152,12 +164,16 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     ldy #0
     bit m_w2
     bpl @pan1
-    lda #TM2_NODO_HECHO
+    jsr carga_tab           ; sus tablas, a NIVEL (MB_*)
+    lda MB_TM
     sta m_tmh
-    lda #TM2_NODO_ABIERTO
+    lda MB_TM+1
     sta m_tma
-    lda #TM2_NODO_CERRADO
+    lda MB_TM+2
     sta m_tmc
+    lda mundo
+    ora #'0'                ; (el programa está en RAM: se cambia el dígito)
+    sta n_mapa2+4
     lda #<n_mapa2
     ldx #>n_mapa2
     ldy #$FF
@@ -184,7 +200,7 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     ldy m_w2
     beq @an
     lda #$FF
-@an:jsr carga_anim_menu     ; el río fluye (MAPA.AN1; el agua del 2, MAPA2.AN1)
+@an:jsr carga_anim_menu     ; el río fluye (MAPA.AN1; el agua del 2, la lava del 3)
     ldx #0                  ; los tramos del camino ya vistos
 @t: cpx p_visto
     bcs @nuevos
@@ -251,6 +267,9 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     bne @dec
     bit m_w2                ; antes del primero del 2: de vuelta al mapa del 1
     bpl @fire
+    lda mundo               ; (el 3 no vuelve al 2)
+    cmp #3
+    beq @fire
 @cambia:
     bit m_w2
     bmi @fx
@@ -387,9 +406,9 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     sta m_n
     lda tramo_ini,x
     jmp @c
-@i2:lda tramo2_ini+1,x
+@i2:lda MB_INI+1,x
     sta m_n
-    lda tramo2_ini,x
+    lda MB_INI,x
 @c: cmp m_n
     bcs @fin
     sta m_i
@@ -402,11 +421,11 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     sta m_cc
     lda tramo_celdas+2,y
     jmp @cel
-@c2:lda tramo2_celdas,y
+@c2:lda MB_CEL,y
     sta m_cf
-    lda tramo2_celdas+1,y
+    lda MB_CEL+1,y
     sta m_cc
-    lda tramo2_celdas+2,y
+    lda MB_CEL+2,y
 @cel:
     sta m_ct
     ldx m_cf
@@ -681,9 +700,9 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     sta m_p
     lda nombres_hi,x
     jmp @np
-@n2:lda nombres2_lo,x
+@n2:lda MB_NLO,x
     sta m_p
-    lda nombres2_hi,x
+    lda MB_NHI,x
 @np:sta m_p+1
     ldy #0
     sty m_c
@@ -713,8 +732,8 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     ldy nodos_fila,x
     lda nodos_col,x
     jmp @r
-@w2:ldy nodos2_fila,x
-    lda nodos2_col,x
+@w2:ldy MB_FILA,x
+    lda MB_COL,x
 @r: pha
     tya
     tax
@@ -789,4 +808,4 @@ nom5: NOMBRE_5
 nombres_lo: .lobytes nom1, nom2, nom3, nom4, nom5
 nombres_hi: .hibytes nom1, nom2, nom3, nom4, nom5
 .include "menu_anim.inc"    ; los tramos del camino
-.include "menu2.inc"        ; el mapa del mundo 2 (tools/menu2.py)
+

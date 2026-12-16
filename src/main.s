@@ -212,16 +212,20 @@ con_ram:
     cmp #5
     bne @mapa2
     jsr interludio2         ; vencida la Serpiente: la señal, el volcán y el General
-@volcan:                    ; sin mapa aún: el 3-1, el 3-2 y el 3-3, seguidos
+@volcan:                    ; el mapa del volcán: el 3-1 a el 3-5 (MAP3.TAB)
     lda #3                  ; (progreso: 10 = nada del mundo 3, 11 = el 3-1
     sta mundo               ; superado, 12 = el 3-2, 13 = el 3-3, 14 = el 3-4, 15 = el 3-5)
     lda progreso
     sec
-    sbc #N_NIV_W1+4         ; 10 -> 1, 11 -> 2, 12 -> 3, 13 -> 4, 14 o más -> 5
-    cmp #6
-    bcc @nv
-    lda #5
-@nv:sta niv_num
+    sbc #N_NIV_W1+5
+    bcs @p3
+    lda #0
+@p3:cmp #5
+    bcc @p4
+    lda #4
+@p4:sta p_visto             ; (su camino, ya dibujado)
+@mapa3:
+    jsr mapa                ; niv_num = el 3-n elegido
     jsr jugar
     bcc @al_titulo
     lda niv_num
@@ -230,7 +234,7 @@ con_ram:
     jsr gana
     lda niv_num
     cmp #5
-    bne @volcan             ; (superados el 3-1 a el 3-4, el siguiente)
+    bne @mapa3              ; (superados el 3-1 a el 3-4, de vuelta al mapa)
 @al_titulo:
     jmp @titulo
 .endif

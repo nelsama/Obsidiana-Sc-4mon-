@@ -323,25 +323,10 @@ def escribe(inc):
     open("output/sd/MENU2.CHR", "wb").write(chr_(idx))
     open("output/sd/MAPA2.PAN", "wb").write(pan(BASE, idx))
     open("output/sd/MAPA2.AN1", "wb").write(tiles_anim.binario(128, agua(), 6))
-    ini, celdas = [], []
-    for tr in TRAMOS:
-        ini.append(len(celdas))
-        celdas += tr
-    ini.append(len(celdas))
-    assert 3 * len(celdas) < 256, 3 * len(celdas)
-    out = ["; Generado por tools/menu2.py: el mapa del mundo 2",
-           "tramo2_ini: .byte " + ",".join(str(3 * k) for k in ini),
-           "tramo2_celdas:         ; fila, columna, tile"]
-    for f, c, n in celdas:
-        out.append("    .byte %d, %d, %d" % (f, c, idx[n]))
-    for est in ("HECHO", "ABIERTO", "CERRADO"):
-        out.append("TM2_NODO_%s = %d" % (est, idx["NODO_%s_00" % est]))
-    out.append("nodos2_fila: .byte %s" % ",".join(str(f) for f, c in NODOS))
-    out.append("nodos2_col:  .byte %s" % ",".join(str(c) for f, c in NODOS))
-    for k, n in enumerate(NOMBRES):
-        out.append("nom2_%d: .byte \"%s\", 0" % (k + 1, n))
-    out.append("nombres2_lo: .lobytes %s" % ", ".join("nom2_%d" % (k + 1) for k in range(5)))
-    out.append("nombres2_hi: .hibytes %s" % ", ".join("nom2_%d" % (k + 1) for k in range(5)))
+    import mapa_tab
+    n = mapa_tab.escribe("output/sd/MAP2.TAB", [[(f, c, idx[nm]) for f, c, nm in tr] for tr in TRAMOS], NODOS, NOMBRES,
+                         (idx["NODO_HECHO_00"], idx["NODO_ABIERTO_00"], idx["NODO_CERRADO_00"]))
+    out = ["; Generado por tools/menu2.py: el mapa del mundo 2 va en MAP2.TAB (%d bytes)" % n]
     open(inc, "w").write("\n".join(out) + "\n")
 
 

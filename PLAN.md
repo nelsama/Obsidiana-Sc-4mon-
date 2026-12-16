@@ -2376,3 +2376,21 @@ Con la paleta 2 (bronce) salían marrones. `hud.s` los pinta con `PAL_ROJA` = 6 
 mundo 3 (marcador `PAL_COR` en la tabla del HUD): el 3-1 ya tenía `fuego` en la 6; el
 3-2 gana `rojo` como 7.ª paleta (`forjas.py`) y el 3-3 también (`murallas.py`, 'lejos'
 pasa a la 7). Los demás mundos, como antes.
+
+### Mapa del mundo 3, «Volcán» (2026-12-16)
+Arte aprobado con la propuesta `tools/propuesta_mapa3.py` (`graficos/propuestas/mundo3`),
+pasado a tiles con `tools/menu3.py` (65 tiles): mar de lava (tile único que se desliza,
+16 frames por fase: despacio), islas de basalto, volcán de 6 filas con cráter, vetas y
+humo, camino de bronce, nodos con llama y la sala de la máscara (3x3). Niveles: 3-1 LA
+CANTERA, 3-2 LA FORJA, 3-3 LAS MURALLAS, 3-4 LA COLADA, 3-5 LA MASCARA.
+- Los mapas de los mundos 2 y 3 comparten código: sus tablas (nodos, nombres, tiles de
+  los nodos y celdas de cada tramo) van en `MAP2.TAB`/`MAP3.TAB` (`tools/mapa_tab.py`)
+  y `carga_tab` las copia a `NIVEL` al abrir el mapa (`MB_*` en `menu.s`); los archivos
+  se eligen cambiando el dígito por `mundo` (`MENUm.CHR`, `MAPAm.PAN`, `MAPAm.AN1`).
+  Se quitó `menu2.inc` del código (ahora sólo un comentario).
+- `main.s`: tras el interludio 2→3 (o al continuar con progreso ≥ 10) se pasa por el
+  mapa; el 3-5 superado vuelve al título. Desde el 3-1 no se vuelve al mapa del 2.
+- Probado en el emulador: progreso 11 → mapa del 3 con el 3-1 superado, el 3-2 abierto y
+  elegido; izquierda/derecha entre nodos, derecha bloqueada ante el 3-3 cerrado y FIRE
+  entra al 3-2; el mapa del 2 (progreso 8) sigue igual. Sin probar: el camino que se
+  dibuja al superar un nivel y la lava en movimiento (no se vio), ni en la placa.
