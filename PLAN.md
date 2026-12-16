@@ -754,8 +754,18 @@ hundidos, hasta la fortaleza del volcán.
       la fase 3 empieza de nuevo (barra llena). Probado: barra 8-5-2-0, estado
       de victoria y reinicio del nivel tras la salida. Arreglado: tras el
       retroceso podía quedar más allá de su sitio y huir sin parar (`@atras`).
-      Sin hacer: armadura rota (brasas del techo), máscara agrietada (lava por
-      los huecos), ojos brillantes, cuadros de Yara con la Lanza, destellos.
+      **Efectos del General hechos** (2026-12-16): `mascara` y `brasas` en
+      sala.s. La máscara del fondo cambia 22 celdas (tools/sala.py, 6
+      variantes = grietas*2 + ojos; patrones nuevos en el banco 0, que tiene
+      sitio: el 1 está a 253/256): los ojos se encienden mientras dura el
+      aviso de cada ataque (estocada 32 frames, patada 24, barrido 28, estocada
+      fuerte 56); con el 2.º golpe, dos grietas; con el 3.º, cinco. Se
+      reponen 8 celdas por frame. Desde el 1.er golpe caen cinco brasas
+      (sprites 43-47, patrón 110, paleta de sprite 1; sólo adorno, no hieren).
+      Visto en el emulador. OVL9: 3,7 KB de 4. **No cabe** la máscara partida
+      en dos de la propuesta (55 patrones nuevos: sólo quedan ~15) ni la lava
+      por las grietas; el 3.er golpe la deja con cinco grietas.
+      Sin hacer: cuadros de Yara con la Lanza, destellos, música.
       Faltan: la fase 2 y la 3, que mire a la derecha (con
       el espejo de sprites), los ojos que brillan en el aviso y los cuadros de
       Yara con la Lanza.

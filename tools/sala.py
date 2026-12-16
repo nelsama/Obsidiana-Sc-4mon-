@@ -187,6 +187,36 @@ def main(ruta_json, ruta_inc):
         llamas.append((ts, As))
     assert len(fondo) <= 256, len(fondo)
 
+    # ---- los efectos de la máscara: ojos encendidos (aviso) y grietas (golpes 2 y 3). Cambian
+    # unas celdas del fondo; los patrones nuevos van al banco 0 (el del fondo está lleno).
+    # Variante v = grietas * 2 + ojos (grietas: 0 ninguna, 1 dos, 2 cinco). La partida en dos
+    # de la propuesta (55 patrones más) no cabe.
+    def cel(cf, ty, tx):
+        pal = cf.pal.get((ty, tx))
+        return None if pal is None else (celda(cf, pal, ty, tx), pal)
+
+    var = []
+    for r in (0, 1, 2):
+        for o in (False, True):
+            cf = p5.sala(0, r, o)
+            cf.ajusta()
+            var.append({(ty, tx): cel(cf, ty, tx) for ty in range(FILAS_SALA) for tx in range(40)})
+    efc = sorted({k for v in var for k in v if v[k] != var[0][k]})
+    ef_t, ef_a = [], []
+    for v in var:
+        for k in efc:
+            x = v[k]
+            if x is None:
+                ef_t.append(0)
+                ef_a.append(0x08)
+            elif x[0] in fondo:
+                ef_t.append(fondo.index(x[0]))
+                ef_a.append(0x08 | ORDEN.index(x[1]))
+            else:
+                ef_t.append(tile(x[0]))
+                ef_a.append(ORDEN.index(x[1]))
+    EMBER = ("00000000", "00011000", "00122100", "01233210", "01233210", "00122100", "00011000", "00000000")
+
     # ---- W3L5.CHR
     os.makedirs("output/sd", exist_ok=True)
     pal = {}
@@ -196,6 +226,7 @@ def main(ruta_json, ruta_inc):
             pal[e0 + 1 + k] = COLORES[nombre][k]
     out = b"".join(bytes([0, n] + gfx.planos(tiles[n])) for n in sorted(tiles))
     out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
+    out += bytes([1, 110] + gfx.planos(list(EMBER)))      # el patrón de sprite 110: la brasa
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
     open("output/sd/W3L5.CHR", "wb").write(out)
@@ -210,6 +241,12 @@ def main(ruta_json, ruta_inc):
         for k, (ts, As) in enumerate(llamas):
             f.write(".macro LLAMA_T%d\n  .byte %s\n.endmacro\n" % (k, ",".join(map(str, ts))))
             f.write(".macro LLAMA_A%d\n  .byte %s\n.endmacro\n" % (k, ",".join(map(str, As))))
+        f.write("N_EF = %d\n" % len(efc))
+        f.write(".macro EF_T\n  .byte %s\n.endmacro\n" % ",".join(map(str, ef_t)))
+        f.write(".macro EF_A\n  .byte %s\n.endmacro\n" % ",".join(map(str, ef_a)))
+        efd = [((3 + ty) * 64 + tx) for ty, tx in efc]
+        f.write(".macro EF_LO\n  .byte %s\n.endmacro\n" % ",".join(str(d & 255) for d in efd))
+        f.write(".macro EF_HI\n  .byte %s\n.endmacro\n" % ",".join(str(d >> 8) for d in efd))
         for nombre, valores in (("LLAMA_LO", [d & 255 for d in dirs]), ("LLAMA_HI", [d >> 8 for d in dirs]),
                                 ("CIELO5_LINEAS", [x[0] for x in cambios]),
                                 ("CIELO5_LO", [x[1] & 255 for x in cambios]),

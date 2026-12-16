@@ -115,6 +115,11 @@ sin_escudo:
     sta f_i
     sta sal_ya
     sta fl_t
+    sta fx_s                ; (la máscara, entera; sin brasas)
+    sta em_on
+    lda #N_EF
+    sta fx_i
+    lda #0
     ldx #N_LOSAS-1          ; las losas, enteras
 @z: sta ls_t,x
     dex
@@ -215,7 +220,142 @@ w3_frame:
     jsr ia
     jsr gen_carga
     jsr gen_dibuja
+    jsr brasas
+    jsr mascara
     jsr barra
+    rts
+.endproc
+
+; La máscara del fondo: los ojos encendidos mientras avisa y las grietas tras el segundo y el
+; tercer golpe. Cada variante (grietas * 2 + ojos) cambia las N_EF celdas de ef_lo/ef_hi; se
+; reponen 8 por frame para no llenar la cola de vídeo.
+.proc mascara
+    lda g_h                 ; las grietas
+    cmp #3
+    bcs @g2
+    cmp #2
+    bcs @g1
+    lda #0
+    beq @o
+@g1:lda #2
+    bne @o
+@g2:lda #4
+@o: sta gt0
+    ldx g_e                 ; los ojos: el aviso en curso de cada ataque
+    lda g_t
+    cpx #1
+    bne @a2
+    cmp #32
+    bcc @on
+    bcs @of
+@a2:cpx #2
+    bne @a3
+    cmp #24
+    bcc @on
+    bcs @of
+@a3:cpx #3
+    bne @a6
+    cmp #28
+    bcc @on
+    bcs @of
+@a6:cpx #6
+    bne @of
+    cmp #56
+    bcc @on
+@of:lda gt0
+    jmp @d
+@on:lda gt0
+    ora #1
+@d: cmp fx_s
+    beq @y
+    sta fx_s                ; variante nueva: otra vez desde la primera celda
+    lda #0
+    sta fx_i
+@y: lda fx_i
+    cmp #N_EF
+    bcc @rep
+    rts
+@rep:
+    lda #8
+    sta gt1
+@c: ldx fx_i
+    cpx #N_EF
+    bcs @fin
+    lda ef_lo,x
+    sta v_lo
+    lda ef_hi,x
+    sta v_hi
+    lda fx_s                ; Y = variante * 22 + celda
+    tay
+    lda ef_base,y
+    clc
+    adc fx_i
+    sta gt2
+    tay
+    lda ef_t,y
+    jsr vq_put
+    lda v_hi
+    ora #AREA_ATTR
+    sta v_hi
+    ldy gt2
+    lda ef_a,y
+    jsr vq_put
+    inc fx_i
+    dec gt1
+    bne @c
+@fin:
+    rts
+.endproc
+
+; Las brasas del techo (desde el primer golpe): cinco sprites (43-47) que caen despacio.
+.proc brasas
+    lda g_h
+    bne @on
+    rts
+@on:
+    lda em_on
+    bne @mueve
+    inc em_on
+    ldx #4
+@i: lda em_y0,x
+    sta em_y,x
+    lda em_x0,x
+    sta em_x,x
+    dex
+    bpl @i
+@mueve:
+    ldx #4
+@l: lda em_y,x
+    clc
+    adc #2
+    cmp #200
+    bcc @ok
+    lda em_r                ; vuelve a caer desde el techo, en otra columna
+    asl
+    asl
+    clc
+    adc em_r
+    adc #17
+    sta em_r
+    and #127
+    clc
+    adc #72
+    sta em_x,x
+    lda #26
+@ok:sta em_y,x
+    ldy em_off,x
+    lda em_x,x
+    sta OAM_SHADOW,y
+    lda em_y,x
+    sta OAM_SHADOW+1,y
+    lda #EMBER_PAT
+    sta OAM_SHADOW+2,y
+    lda #1                  ; (la paleta de sprite 1: pardo, naranja y amarillo)
+    sta OAM_SHADOW+3,y
+    lda #0
+    sta OAM_SHADOW+4,y
+    dex
+    bpl @l
     rts
 .endproc
 
@@ -505,6 +645,8 @@ w3_frame:
 .proc ia_ini
     lda #0
     sta g_ok
+    sta g_h
+    sta em_on
     lda #1
     sta g_f
     lda #0
@@ -1277,6 +1419,15 @@ buf_base:  .byte G_PAT_A, G_PAT_B
 n_spr:     .byte "W3L5S.CHR", 0
 n_gen:     .byte "W3L5E.DAT", 0
 fl_seq:    .byte 0, 32, 64, 32
+ef_lo:     EF_LO
+ef_hi:     EF_HI
+ef_t:      EF_T
+ef_a:      EF_A
+ef_base:   .byte 0, N_EF, N_EF*2, N_EF*3, N_EF*4, N_EF*5
+em_y0:     .byte 40, 80, 120, 160, 190
+em_x0:     .byte 90, 130, 170, 210, 110
+em_off:    .byte 215, 220, 225, 230, 235     ; (SLOT_E + k) * 5, con SLOT_E = 43
+EMBER_PAT  = 110
 llama_lo:  LLAMA_LO
 llama_hi:  LLAMA_HI
 llama_t:   LLAMA_T0
@@ -1315,7 +1466,13 @@ g_par:     .res 1
 g_yv:      .res 1
 g_f:       .res 1           ; la fase del combate (1, 2) y si la Lanza está en el suelo
 g_ok:      .res 1
-g_h:       .res 1           ; golpes que ha recibido el General (fase 3)
+g_h:       .res 1
+fx_s:      .res 1           ; la máscara: variante pedida, celda por la que va
+fx_i:      .res 1
+em_on:     .res 1           ; las brasas: si ya cayeron, su sitio, y la semilla
+em_r:      .res 1
+em_y:      .res 5
+em_x:      .res 5           ; golpes que ha recibido el General (fase 3)
 h_zl:      .res 1           ; la zona de golpe
 h_zr:      .res 1
 h_y0:      .res 1
