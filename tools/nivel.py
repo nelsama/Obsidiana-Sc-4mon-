@@ -379,6 +379,7 @@ MT_PUENTE = 128                            # los puentes del 3-3 (comba): 128-15
 FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
 MURALLAS = "build/murallas.json"          # el 3-3 (tools/murallas.py)
 COLADA = "build/colada.json"              # el 3-4 (tools/colada.py)
+SALA = "build/sala.json"                  # el 3-5 (tools/sala.py)
 
 
 def tabla_w3(mts, ruta=VOLCAN):
@@ -757,6 +758,32 @@ def construye_colada(ruta, idx):
     return ancho, ini, m, trampas
 
 
+def construye_sala(ruta, idx):
+    """El 3-5: pantalla fija de 20 columnas; losas (S) y lava (~) en las filas 11 y 12."""
+    filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
+             if l.strip() and not l.startswith(";")]
+    assert len(filas) == FILAS, (ruta, len(filas))
+    ancho = max(len(f) for f in filas)
+    assert ancho == 20, ancho
+    g = [list(f.ljust(ancho, ".")) for f in filas]
+    m = [[0] * ancho for _ in range(FILAS)]
+    ini = (1, 10)
+    for c in range(ancho):
+        for r in range(FILAS):
+            ch = g[r][c]
+            if ch == "P":
+                ini = (c, r)
+            elif ch == "S":
+                assert r == 11, "%s: losa fuera de la fila 11 (col %d)" % (ruta, c)
+                m[r][c] = idx["LOSA"]
+            elif ch == "~":
+                assert r == 12, "%s: lava fuera de la fila 12 (col %d)" % (ruta, c)
+                m[r][c] = idx["LAVA_%d" % (c % 2)]
+            elif ch != ".":
+                raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
+    return ancho, ini, m, []
+
+
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
@@ -799,6 +826,7 @@ def main(argv):
         tablaf, idxf = tabla_w3(mts, FORJAS)
         tablam, idxm = tabla_w3(mts, MURALLAS)
         tablac, idxc = tabla_w3(mts, COLADA)
+        tablas, idxs = tabla_w3(mts, SALA)
         out.append("MT_MU_PUENTE = %d" % MT_PUENTE)     # (la familia: y el caído, + 32)
         out.append("MT_MU_POSTEV = 192")               # y + 8 ennegrecidos; la soga, 208
         out.append("MT_MU_SOGAV = 208")
@@ -814,6 +842,8 @@ def main(argv):
         out.append("MT_CO_BALSA = %d" % idxc["BALSA"])   # (el 3-4: el suelo invisible de las balsas)
         for n in ("CAL_I", "CAL_D", "CAL_IV", "CAL_DV", "CHORRO_A", "CHORRO_B", "GOTA", "SALPICA"):
             out.append("MT_CO_%s = %d" % (n, idxc[n]))    # (el 3-4: el caldero y su chorro)
+        for n in ("LOSA", "LOSA_G", "LOSA_R", "LANZA_A", "LANZA_B"):     # el 3-5: la losa y su rotura
+            out.append("MT_SA_%s = %d" % (n, idxs[n]))
         for n in ("FUEGO",):    # los que cambia el fuego
             out.append("MT_MU_%s = %d" % (n, idxm[n]))
     macros = []
@@ -847,6 +877,11 @@ def main(argv):
             ancho, (ci, ri), m, enemigos = construye_colada(ruta, idxc)
             mts_n = tablac
             anim, version = json.load(open(COLADA))["anim"], 3     # la lava
+        elif ruta in w3 and nombre == "W3L5":
+            import json
+            ancho, (ci, ri), m, enemigos = construye_sala(ruta, idxs)
+            mts_n = tablas
+            anim, version = json.load(open(SALA))["anim"], 3
         elif ruta in w3:
             import json
             ancho, (ci, ri), m, enemigos = construye_w3(ruta, idx3)

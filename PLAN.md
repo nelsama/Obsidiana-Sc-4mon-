@@ -666,6 +666,86 @@ hundidos, hasta la fortaleza del volcán.
       estandartes, ventanas, losas sobre lava que caen; barra de vida del
       General (3). 375 patrones, hasta 44 sprites. Faltan cuadros de Yara con
       la Lanza y decidir ritmo, ataques y reglas en el diseño de niveles.
+      **Fase 1 hecha** (2026-12-16; `make W3=5`): la sala quieta en el módulo
+      OVL9 (`src/sala.s`, `W35.OVL`, 0,3 KB; arte en `tools/sala.py` a partir de
+      `propuesta_w3_5.sala(0, 0)`; `niveles/w3l5.txt`, 20 columnas, sale a
+      mano): fondo en `W3L5.SKY` (22 filas, 233 tiles en el banco 1), losas y
+      lava como metatiles (filas 11 y 12), cielo por IRQ, sin scroll. Paletas:
+      2 = oro (HUD), 3 = sombra (entrada 15 = fondo), 6 = fuego (corazones).
+      Salida provisional: x >= 296 en el suelo llama a `sal_inicia` (a quitar
+      con el jefe). El juego normal ya enlaza 3-4 -> 3-5 (progreso 15).
+      **Fase 2 hecha** (2026-12-16, entorno; en el emulador): llamas de los
+      braseros (cuadros 0, 1 y 3 de la propuesta, ida y vuelta 0-1-2-1; cada 8
+      frames un brasero y a los 4 el otro; son 32 celdas de tile+atributo por
+      cuadro en la cola de vídeo, y los cuadros extra suman 20 tiles de fondo:
+      253 de 256 en el banco 1); lava animada con 4 tiles de `W3L5.AN1` (la
+      cresta corre 8 px por paso, 24 frames por paso: despacio; paleta de la
+      lava, la del oro la ensuciaba); losas que se rompen: `losa_rompe` (A =
+      columna 0-19) pone la grieta (a los 2 frames), los trozos que ya no
+      sostienen (a los 42) y el hueco (a los 54) con `cambia`
+      (`MT_SA_LOSA/_G/_R`; Yara cae a la lava). Falta engancharlas al combate
+      (fase 1 del jefe). OVL9: 0,75 KB.
+      **Fase 3 hecha** (2026-12-16, el General en pantalla; en el emulador):
+      las 12 poses aprobadas de `general_rig.py` (guardia, respira, carga,
+      estocada, barrido 1-3, patada 1-3, desarmado, aturdido; hasta 30 sprites
+      y 30 patrones cada una) pasan a `output/sd/W3L5E.DAT` (1 KB por pose:
+      patrones + colocación) con `tools/general.py`, que también busca las 5
+      mejores paletas de sprite (s1, s2, s4, s6 y s7, en `W3L5S.CHR`; la s3 es
+      la lanza de Yara y la s0 y s5, Yara). Mira a la izquierda. `sala.s` sube
+      la pose pedida (`g_p`) a uno de dos búferes de patrones (18-47 y 63-92)
+      a 8 por frame mientras se ve la otra, y la dibuja con los sprites 13-47.
+      Ahora está quieto en guardia en x = 250 (`g_x`, `g_y` = 200). Sin
+      colisión ni daño aún. OVL9: 1,5 KB.
+      **Fase 4 hecha** (2026-12-16, barra de vida; en el emulador): 8 segmentos
+      en el HUD (columnas 22-29, tiles 254/255 de `W3L5.CHR`, paleta del
+      fuego: roja) que dibuja el módulo (`barra`, `g_vida` 0-8; sólo
+      redibuja si cambia; el HUD residente no la toca porque no hay actor
+      jefe). Vida entera al entrar. Repartir en la fase 3: golpe 1 quita 3,
+      golpe 2 quita 3 y golpe 3 los 2 últimos.
+      **Fase 5 hecha** (2026-12-16, la fase 1 del combate; en el emulador):
+      `ia` en `sala.s`. Descansa 45 frames (guardia y respira) en x = 270 y
+      encadena estocada, patada y barrido, tres veces. Aviso y golpe: estocada
+      32 + 18 frames (pose carga; zona a 6-70 px a su izquierda, 14-30 px de
+      altura: se salta), patada 24 + 28 (pose patada 1; vuela 56 px a 2 px/frame;
+      zona 0-48 px y 20-42 px de altura: se agacha o rueda), barrido 28 + 12
+      (zona 0-72 px y 0-10 px de altura: se salta). Cada golpe llama a
+      `jug_dano` (-1 corazón). A los 28 frames de cada barrido se rompe un par
+      de losas (cols 4-5, 7-8 y 10-11: `losa_rompe`, aviso de grieta de 0,7 s).
+      Tras vencer a los tres barridos pasa al estado 5 (fase 2: aún nada; se
+      queda en guardia). Si Yara muere y reaparece (se detecta que `y_vida`
+      sube de 0), la fase empieza de nuevo con las losas enteras. Probado: se
+      queda quieta a 220 px y la hieren y muere (4 golpes) y reaparece; el
+      ciclo rompe los tres pares. **Esquivas probadas** con un robot
+      (`make W3=5 ESPEJO=1` copia g_e, g_t y g_n a $7FF0-$7FF2, que el emulador
+      sí lee: la ventana $E000 no): con un salto completo (botón 2 mantenido
+      0,6 s; uno corto aterriza dentro del barrido) a los 16-18 frames de la
+      estocada o 12-16 del barrido, y agachada desde los 9 de la patada hasta
+      los 60, esquiva los 7 ataques seguidos sin un rasguño y llega a la fase 2.
+      Sin probar: rodar, y la salida provisional con los huecos.
+      **Fase 6 hecha** (2026-12-16, la fase 2 del combate; en el emulador, con
+      `make W3=5 SALTA2=1`, que empieza ya en la fase 2 con las seis losas
+      rotas): los pares de losas pasan a las columnas 4-5, 8-9 y 12-13 (islas de
+      32 px: un salto completo, ~58 px, salva un hueco de 32 si se pulsa a
+      menos de ~8 px del borde). Tras 50 frames de guardia, estocada fuerte:
+      aviso de 56 frames (pose carga) y embestida de 34 a 3 px/frame; hiere
+      desde el frame 62 (zona 6-64 px, alturas 100-176: no se salta ni se
+      esquiva agachada, sólo se rueda o se desvía). Se desvía si Yara está en
+      E_GOLPE, de cara (y_izq = 0) y a menos de 96 px: sonido, 24 frames de
+      choque (retrocede, pose desarmado) y la Lanza de Obsidiana queda en las
+      columnas 1-2 de la fila 10 (metatiles LANZA_A/B). Después él corre
+      (poses corre_1/2 nuevas en general.py: la zancada de propuesta_w3_5) a
+      1,5 px/frame, saltando los huecos (g_y 184 sobre una losa rota), y hiere
+      si la alcanza. Al llegar Yara a x < 48 en el suelo se quita la Lanza y
+      pasa al estado 9 (la fase 3: por hacer; queda en pose desarmado). Si la
+      estocada falla, hiere y repite; si Yara muere (o cae a la lava), la
+      fase 2 vuelve a empezar (con las losas rotas y sin Lanza); se detecta
+      que y_vida sube. Probado con un robot: estocada, desvío con FIRE
+      (pulsado a los 46-48 frames del aviso), choque, los tres saltos y la
+      recogida, sin perder corazones. Sin hacer: los ojos que brillan, que
+      Yara tome visiblemente la Lanza (cuadros nuevos) y los destellos del choque.
+      Faltan: la fase 2 y la 3, que mire a la derecha (con
+      el espejo de sprites), los ojos que brillan en el aviso y los cuadros de
+      Yara con la Lanza.
     Cada nivel con su música (hacen falta 3-4 pistas nuevas).
   - Arte del interludio 2 → 3 aprobado el 2026-12-06
     (`tools/propuesta_interludio2.py` → `graficos/propuestas/interludio2/`):

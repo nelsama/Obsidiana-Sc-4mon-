@@ -44,6 +44,10 @@ ifeq ($(W3),4)
 V := $(V)colada
 DEF += -D W3=1 -D NIV_W3=4
 endif
+ifeq ($(W3),5)
+V := $(V)sala
+DEF += -D W3=1 -D NIV_W3=5
+endif
 ifeq ($(TEMPLO),1)
 V := $(V)templo
 DEF += -D TEMPLO=1
@@ -60,6 +64,14 @@ ifeq ($(PRUEBA),1)
 V := $(V)prueba
 DEF += -D PRUEBA=1
 endif
+ifeq ($(ESPEJO),1)
+V := $(V)espejo
+DEF += -D ESPEJO=1
+endif
+ifeq ($(SALTA2),1)
+V := $(V)salta2
+DEF += -D ESPEJO=1 -D SALTA2=1
+endif
 ifeq ($(FANTASMA),1)
 V := $(V)fantasma
 DEF += -D FANTASMA=1
@@ -71,7 +83,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1 puente colada
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1 puente colada sala
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -82,7 +94,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7 $(BIN).ovl8
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7 $(BIN).ovl8 $(BIN).ovl9
 	@ls -l $(BIN)
 
 # Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes
@@ -168,8 +180,16 @@ $(G)/colada.json $(G)/colada.inc output/sd/W3L4.CHR output/sd/W3L4S.CHR output/s
 	python tools/colada.py $(G)/colada.json $(G)/colada.inc
 $(B)/colada.o: $(G)/colada.inc $(G)/volcan.inc
 
+# El 3-5 (La sala de la máscara): W3L5.CHR y W3L5.SKY encima de los del volcán.
+$(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.py tools/propuesta_w3_5.py tools/propuesta_w3.py tools/volcan.py
+	python tools/sala.py $(G)/sala.json $(G)/sala.inc
+# El General del 3-5: W3L5E.DAT (sus poses), W3L5S.CHR (paletas de sprite) y general.inc.
+$(G)/general.inc output/sd/W3L5E.DAT output/sd/W3L5S.CHR: tools/general.py tools/general_rig.py tools/propuesta_general.py
+	python tools/general.py $(G)/general.inc
+$(B)/sala.o: $(G)/sala.inc $(G)/nivel.inc $(G)/general.inc
+
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) $(sort $(wildcard niveles/w3l*.txt)) niveles/prueba.txt niveles/puertas.txt niveles/rampas.txt
-$(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json $(G)/volcan.json $(G)/forjas.json $(G)/murallas.json $(G)/colada.json tools/nivel.py tools/rampas.py tools/tiles_anim.py tools/templo.py
+$(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $(G)/aldea.json $(G)/final2.json $(G)/rio.json $(G)/campamento.json $(G)/templo.json $(G)/volcan.json $(G)/forjas.json $(G)/murallas.json $(G)/colada.json $(G)/sala.json tools/nivel.py tools/rampas.py tools/tiles_anim.py tools/templo.py
 	python tools/nivel.py gfx/fondo/metatiles.txt $(G)/gfx.inc $@ $(NIVELES)
 
 # Tiles provisionales de las rampas (nivel de prueba, W1.CHR en los huecos de
