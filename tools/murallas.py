@@ -34,10 +34,11 @@ import propuesta_enemigos3 as e3  # noqa: E402
 import enemigos2 as e2  # noqa: E402
 import volcan  # noqa: E402
 
-ORDEN = ("muro", "fuego", "bronce", "madera", "cielo", "humo", "lejos")
+ORDEN = ("muro", "fuego", "bronce", "madera", "cielo", "humo", "rojo", "lejos")
 MURO, FUEGO, BRONCE, MADERA = range(4)
-COLORES = {n: p3.PALS[n] for n in ORDEN}
+COLORES = {n: p3.PALS[n] for n in ORDEN if n not in ("rojo", "lejos")}
 COLORES["madera"] = (0x532, 0x975, 0x975)
+COLORES["rojo"] = COLORES["fuego"]                 # la 6: los corazones del HUD (como en los demás niveles del 3)
 COLORES["lejos"] = (0x102, 0x214, 0xF71)    # el 3.º: las ventanas encendidas
 JUEGO = 120                                 # la línea en la que empieza el juego
 ALTO_CIELO = 56                             # líneas 24-79
@@ -46,6 +47,8 @@ N_LEJOS = 14                                # filas 3-16 del tilemap
 T_LAVA, T_LLAMA = volcan.T_LAVA, volcan.T_LLAMA
 LIBRES = volcan.HUECOS + list(range(234, 250)) + [254, 255]   # (212-215: llamas)
 HONDO = 6                                   # el puente cede hasta 6 px
+ROPE_PAIRS = ((0, 0), (0, 1), (1, 1), (1, 2), (2, 2), (2, 1), (1, 0))   # (soga izquierda, derecha)
+MAX_COMBA = 4                               # y en reposo baja hasta 4 (la comba)
 
 rejilla = volcan.rejilla
 corta = volcan.corta
@@ -306,20 +309,24 @@ def prio_tiles():
     tramas de humo."""
     def t(f):
         return [[f(x, y) for x in range(8)] for y in range(8)]
-    sl = t(lambda x, y: 0 if x == 0 else 3 if x == 4 else 2 if x == 3 else 1)
-    sr = t(lambda x, y: 0 if x == 7 else 1)
-    sld = t(lambda x, y: sl[y][x] if y < 7 else (2 if x else 0))
-    srd = t(lambda x, y: sr[y][x] if y < 7 else (2 if x < 7 else 0))
+    sl = t(lambda x, y: 0 if x == 0 else 1 if x == 1 else 3 if x == 3 else 2)   # (más claro que el fondo)
+    sr = t(lambda x, y: 0 if x == 7 else 1 if x == 6 else 2)
+    sld = t(lambda x, y: sl[y][x] if y < 7 else (1 if x else 0))
+    srd = t(lambda x, y: sr[y][x] if y < 7 else (1 if x < 7 else 0))
     def corta_arriba(base, rot, x0):
         return t(lambda x, y: base[y][x] if y >= rot[x0 + x] else 0)
     tla, tra = corta_arriba(sl, ROTURA_A, 0), corta_arriba(sr, ROTURA_A, 8)
     tlb, trb = corta_arriba(sl, ROTURA_B, 0), corta_arriba(sr, ROTURA_B, 8)
     def plinto(base):
         return t(lambda x, y: base[y][x] if y < 4 else 3 if y == 4 else 2 if y == 5 else 1)
-    k0 = t(lambda x, y: 0)
-    k1 = t(lambda x, y: 2 if (x + y) % 2 == 0 else 0)
-    k2 = t(lambda x, y: (3 if y < 3 else 2) if (x + y) % 2 == 0 else 0)
-    k3 = t(lambda x, y: 2 if (x + y) % 2 == 0 and y < 4 else 0)
+    def bola(x, y):             # un jirón: tramado a la mitad en el centro y a un cuarto en el borde
+        d = ((x - 7.5) / 8) ** 2 + ((y - 7.5) / 6) ** 2
+        if d < .4:
+            return (3 if y < 7 else 2) if (x + y) % 2 == 0 else 0
+        return 2 if d < 1 and x % 2 == 0 and y % 2 == 0 else 0
+    k = [[bola(x, y) for x in range(16)] for y in range(16)]
+    ct = lambda x0, y0: [row[x0:x0 + 8] for row in k[y0:y0 + 8]]
+    k0, k1, k2, k3 = ct(0, 0), ct(8, 0), ct(0, 8), ct(8, 8)
     return dict(sl=sl, sr=sr, sld=sld, srd=srd, tla=tla, tra=tra, tlb=tlb, trb=trb,
                 pl=plinto(sl), pr=plinto(sr), k0=k0, k1=k1, k2=k2, k3=k3)
 
@@ -333,11 +340,12 @@ def prio_col():
 
 
 def prio_humo():
-    """Tres jirones tramados (la mitad de los píxeles: se ve a Yara detrás)."""
+    """Tres jirones tramados (se ve a Yara detrás): uno entero y dos sueltos."""
     T = prio_tiles()
-    return [("PRIO_HUMO_0", junta(T["k3"], T["k2"], T["k1"], T["k3"])),
-            ("PRIO_HUMO_1", junta(T["k2"], T["k3"], T["k0"], T["k1"])),
-            ("PRIO_HUMO_2", junta(T["k1"], T["k0"], T["k3"], T["k2"]))]
+    z = T["sl"] and [[0] * 8] * 8
+    return [("PRIO_HUMO_0", junta(T["k0"], T["k1"], T["k2"], T["k3"])),
+            ("PRIO_HUMO_1", junta(T["k0"], z, z, T["k3"])),
+            ("PRIO_HUMO_2", junta(z, z, T["k2"], T["k1"]))]
 
 
 # ---- el puente cediendo (8 px de ancho; con o sin el poste, en la columna 3)
@@ -384,6 +392,12 @@ def main(ruta_json, ruta_inc):
             pals = (pals,) * 4
         meta[nombre] = [ts, "".join(map(str, pals)), prop]
 
+    def pareja(g):
+        return [tile(corta(g, 0, 0)), tile(corta(g, 0, 8))]
+    tab = [pareja(tablon_hondo(d, p)) for d in range(HONDO + 1) for p in (0, 1)]
+    soga = [pareja(soga_honda(s, p)) for s in range((HONDO + 1) // 2 + 1) for p in (0, 1)]
+    assert all(n < T_LLAMA or n >= T_LLAMA + 16 for par in tab + soga for n in par)
+
     for lado in "ICD":
         g = muro(lado, False)
         mt("MURO_" + lado, g, 0, 0, MURO, "S")
@@ -394,9 +408,30 @@ def main(ruta_json, ruta_inc):
     g[8:16] = l[0:8]
     mt("SAETERA", g, 0, 0, (MURO, MURO, FUEGO, FUEGO), "S")
     mt("PUENTE", tablon(), 0, 0, MADERA, "A")
+    for dl in range(MAX_COMBA + 1):         # el puente con comba: cada mitad de 8 px, su hondura
+        for e in range(3):                  # (e = 1 + hondura derecha - izquierda); con el poste a la izquierda
+            dr = dl + e - 1
+            if 0 <= dr <= MAX_COMBA:
+                meta["PV_%d%d" % (dl, e)] = [[tab[2 * dl + 1][0], tab[2 * dr][0], tab[2 * dl + 1][1], tab[2 * dr][1]],
+                                             str(MADERA) * 4, "A"]
     mt("POSTE", poste(), 0, 0, MADERA, "-")
     mt("SOGA", baranda(), 0, 0, MADERA, "-")
     mt("CORNISA", cornisa(), 0, 0, MURO, "A")
+    g = cornisa()                           # la cornisa sobre un puente: con la soga de arriba debajo
+    g[8:16] = baranda()[8:16]
+    mt("CORNISA_SOGA", g, 0, 0, (MURO, MURO, MADERA, MADERA), "A")
+    # la soga de arriba con comba (baja la mitad que el piso: 0-2 px a cada lado de los 16 px).
+    # Variante k de ROPE_PAIRS: PO_k = casilla del poste, SO_k = la de la soga, CS_k = la
+    # cornisa con su soga; PN_k y SN_k, las ennegrecidas del puente quemado.
+    pb = meta["POSTE"][0][2]                         # el poste entero (su tile de abajo a la izquierda)
+    for k, (sl, sr) in enumerate(ROPE_PAIRS):
+        ta, tb = soga[2 * sl + 1], soga[2 * sr]       # (a la izquierda, con poste)
+        for pal, po, so, cs in ((MADERA, "PO", "SO", "CS"), (MURO, "PN", "SN", None)):
+            meta["%s_%d" % (po, k)] = [[ta[1], tb[1], pb, 0], str(pal) * 4, "-"]
+            meta["%s_%d" % (so, k)] = [[0, 0, ta[0], tb[0]], str(pal) * 4, "-"]
+            if cs:
+                meta["%s_%d" % (cs, k)] = [[meta["CORNISA"][0][0], meta["CORNISA"][0][1], ta[0], tb[0]],
+                                           str(MURO) * 2 + str(MADERA) * 2, "A"]
     mt("CUERDA", cuerda(), 0, 0, MADERA, "L")
     g = volcan.portico()
     for r in range(3):
@@ -421,7 +456,7 @@ def main(ruta_json, ruta_inc):
 
     # ---- el fondo: cielo y ciudad
     pw.PALS.clear()                         # (Capa.ajusta usa las de este nivel)
-    pw.PALS.update({n: COLORES[n] for n in ("cielo", "humo", "fuego", "lejos")})
+    pw.PALS.update({n: COLORES[n] for n in ("cielo", "humo", "fuego", "rojo", "lejos")})
     entero = p3.cielo()
     cie = pw.Capa(512, ALTO_CIELO)
     cie.g = [list(f) for f in entero.g[:ALTO_CIELO]]
@@ -479,11 +514,6 @@ def main(ruta_json, ruta_inc):
                      "fases": [sum((list(s[k]) for s in grupo), []) for k in range(4)]})
 
     # el puente cediendo: los tiles de cada hondura (la soga baja la mitad)
-    def pareja(g):
-        return [tile(corta(g, 0, 0)), tile(corta(g, 0, 8))]
-    tab = [pareja(tablon_hondo(d, p)) for d in range(HONDO + 1) for p in (0, 1)]
-    soga = [pareja(soga_honda(s, p)) for s in range((HONDO + 1) // 2 + 1) for p in (0, 1)]
-    assert all(n < T_LLAMA or n >= T_LLAMA + 16 for par in tab + soga for n in par)
 
     json.dump({"metatiles": meta, "anim": anim}, open(ruta_json, "w"), indent=0)
 

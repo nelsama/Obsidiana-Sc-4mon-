@@ -91,12 +91,13 @@ def hundidos():
 
 
 carga(10, 8)
-dice("sin ella, el puente está plano", hundidos() == 0, hundidos())
+comba = hundidos()
+dice("sin ella, el puente tiene su comba (tablones más bajos hacia el centro)", comba > 6, comba)
 anda("right", lambda e: e["x"] >= 18 * 16, 6)
 time.sleep(0.5)
 emu.pantalla(DIR + "/mur_cede.png")
 dy = emu.ram(Y.DBG["y_hunde"], 1)[0]
-dice("bajo ella cede y Yara baja con él", dy == 4 and hundidos() > 4, (dy, hundidos()))
+dice("bajo ella cede (hasta 6 px con la comba) y Yara baja con él", dy == 6, (dy, hundidos(), comba))
 
 
 def sin_soga():
@@ -118,14 +119,14 @@ for _ in range(3):                                   # (la lectura va a saltos: 
         if time.time() > fin - 1.15:
             emu.joy_release()
         time.sleep(0.01)
-dice("salta y al caer rebota", 0 in vistos and len(vistos) >= 3, sorted(vistos))
+dice("salta y al caer vuelve a hundirse (en el centro, con la comba, ya está en el tope)", 0 in vistos and 6 in vistos, sorted(vistos))
 anda("left", lambda e: e["x"] <= 14 * 16, 5)
 emu.joy(["left", "fire2"], 0)                        # (la torre, un escalón arriba)
 time.sleep(0.5)
 anda("left", lambda e: e["x"] <= 10 * 16, 5)
 time.sleep(0.5)
 print("      vuelve a", (Y.estado()["x"], Y.estado()["y"]))
-dice("al irse queda plano", hundidos() == 0 and emu.ram(Y.DBG["y_hunde"], 1)[0] == 0, hundidos())
+dice("al irse vuelve a su comba", hundidos() == comba and emu.ram(Y.DBG["y_hunde"], 1)[0] == 0, (hundidos(), comba))
 
 # la cornisa de las columnas 29-31 se alcanza de un salto desde la torre, y la
 # cuenta que hay encima

@@ -37,10 +37,11 @@ import propuesta_enemigos3 as e3  # noqa: E402
 import propuesta_w3_2 as p2  # noqa: E402
 import volcan  # noqa: E402
 
-ORDEN = ("hierro", "metal", "bronce", "suelo", "pared", "horno")
+ORDEN = ("hierro", "metal", "bronce", "suelo", "pared", "horno", "rojo")
 HIERRO, METAL, BRONCE, SUELO = range(4)
-COLORES = {n: p2.PALS[n] for n in ORDEN}
+COLORES = {n: p2.PALS[n] for n in ORDEN if n != "rojo"}
 COLORES["suelo"] = (0x323, 0x646, 0x646)
+COLORES["rojo"] = (0x213, 0xE52, 0xFC4)    # la 6: los corazones del HUD (como la paleta 6 del 3-1)
 
 N_LEJOS = 14                                # filas 3-16 del tilemap
 T_CANAL = volcan.T_LAVA                     # 8 tiles animados (4 x 2)

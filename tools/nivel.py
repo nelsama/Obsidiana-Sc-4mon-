@@ -68,6 +68,7 @@ Tipos de enemigo: 1 soldado, 2 perro, 3 arquero, 6 el Cazador.
 Propiedades: bit 0 sólido, 1 sólo por arriba, 2 mortal, 3 se trepa,
 4 jade, 5 fruta, 6 altar, 7 salida.
 """
+import math
 import os
 import re
 import sys
@@ -372,6 +373,9 @@ def anim_w2():
 VOLCAN = "build/volcan.json"                # el mundo 3 (tools/volcan.py)
 BASE_W3 = 72
 MT_PRIO0, MT_PRIO_N = 240, 12              # (= hardware.s)
+ROPE_PAIRS = ((0, 0), (0, 1), (1, 1), (1, 2), (2, 2), (2, 1), (1, 0))   # (= murallas.py)
+CS_HUECO = {4: 133, 2: 134, 1: 135, 3: 141, 0: 142, 5: 143}   # huecos del puente con comba para la cornisa con soga
+MT_PUENTE = 128                            # los puentes del 3-3 (comba): 128-159; caídos, 160-191
 FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
 MURALLAS = "build/murallas.json"          # el 3-3 (tools/murallas.py)
 
@@ -399,9 +403,33 @@ def tabla_w3(mts, ruta=VOLCAN):
         return (n, tiles, sum(int(c) << (2 * k) for k, c in enumerate(pals)),
                 sum(PROPS[c] for c in props))
     for n in t:
-        if not n.startswith(("RAMPA", "PRIO_")):
+        if not n.startswith(("RAMPA", "PRIO_", "PV_", "PO_", "SO_", "PN_", "SN_", "CS_")):
             idx[n] = len(tabla)
             tabla.append(de_volcan(n))
+    # el puente con comba (PV_<hondura izquierda><e>): MT_PUENTE + hondura | e << 3;
+    # tras ellos, hasta MT_PUENTE + 63, los caídos (vacíos: el puente + 32)
+    pv = [n for n in t if n.startswith("PV_")]
+    if pv:
+        assert len(tabla) <= MT_PUENTE
+        tabla += [vacio] * (MT_PUENTE - len(tabla))
+        tabla += [vacio] * 96                      # (192: los caídos son el puente + 32)
+        for n in pv:
+            k = int(n[3]) | int(n[4]) << 3
+            tabla[MT_PUENTE + k] = de_volcan(n)
+            idx[n] = MT_PUENTE + k
+        # la soga de arriba, con la variante k de ROPE_PAIRS: poste 192 + k (ennegrecido, + 8),
+        # soga 208 + k (+ 8); con cornisa, en los huecos libres de 128-159
+        for n in t:
+            k = int(n[3:]) if n[2:3] == "_" and n[:2] in ("PO", "SO", "PN", "SN", "CS") else None
+            if k is None:
+                continue
+            pos = {"PO": 192, "PN": 200, "SO": 208, "SN": 216}.get(n[:2])
+            if pos is None:
+                pos = CS_HUECO.get(k)
+                if pos is None:
+                    continue
+            tabla[pos + (k if n[:2] != "CS" else 0)] = de_volcan(n)
+            idx[n] = pos + (k if n[:2] != "CS" else 0)
     # los de PRIO_*: tapan a los sprites (level.s: MT_PRIO0 .. + MT_PRIO_N - 1)
     prio = [n for n in t if n.startswith("PRIO_")]
     assert len(prio) <= MT_PRIO_N and len(tabla) <= MT_PRIO0, (len(prio), len(tabla))
@@ -604,7 +632,16 @@ def construye_murallas(ruta, idx):
                 else:
                     n = "MURO_" + lado
             elif ch in "=%":
-                n = "PUENTE"
+                c0 = c                          # el puente con comba: su tramo, y la hondura de las
+                while c0 > 0 and g[r][c0 - 1] in "=%":      # dos mitades de la casilla (seno de 4 px)
+                    c0 -= 1
+                c1 = c
+                while c1 < ancho - 1 and g[r][c1 + 1] in "=%":
+                    c1 += 1
+                hond = [round(4 * math.sin(math.pi * (h + .5) / (2 * (c1 - c0 + 1)))) for h in range(2 * (c1 - c0 + 1))]
+                dl, dr = hond[2 * (c - c0)], hond[2 * (c - c0) + 1]
+                kr = ROPE_PAIRS.index(((dl + 1) // 2, (dr + 1) // 2))
+                n = "PV_%d%d" % (dl, dr - dl + 1)
                 if ch == "%" and g[r][c - 1] != "%":      # el que arde: (columna,
                     largo = 1                             # largo y, en el bit 7,
                     while c + largo < ancho and g[r][c + largo] == "%":   # fila 10)
@@ -612,11 +649,20 @@ def construye_murallas(ruta, idx):
                     assert largo < 128 and r in (9, 10), (ruta, c, r)
                     trampas.append((T_TRAMPA_FUEGO, c, largo | (0x80 if r == 10 else 0)))
                 if g[r - 1][c] == ".":              # la baranda: poste y soga
-                    m[r - 1][c] = idx["POSTE"]
+                    m[r - 1][c] = idx["PO_%d" % kr]
                     if r - 2 >= 6 and g[r - 2][c] == ".":
-                        m[r - 2][c] = idx["SOGA"]
+                        m[r - 2][c] = idx["SO_%d" % kr]
             elif ch == "-":
                 n = "CORNISA"
+                if r + 2 < FILAS and g[r + 1][c] == "." and g[r + 2][c] in "=%":   # sobre un puente: con su soga
+                    c0, c1 = c, c
+                    while c0 > 0 and g[r + 2][c0 - 1] in "=%":
+                        c0 -= 1
+                    while c1 < ancho - 1 and g[r + 2][c1 + 1] in "=%":
+                        c1 += 1
+                    hond = [round(4 * math.sin(math.pi * (h + .5) / (2 * (c1 - c0 + 1)))) for h in range(2 * (c1 - c0 + 1))]
+                    j = 2 * (c - c0)
+                    n = "CS_%d" % ROPE_PAIRS.index(((hond[j] + 1) // 2, (hond[j + 1] + 1) // 2))
             elif ch == "|":
                 n = "CUERDA"
             elif ch == "~":
@@ -690,7 +736,19 @@ def main(argv):
         out.append("MT_W3_LOSA = %d" % idx3["LOSA_I"])  # _D, temblando _I y _D
         tablaf, idxf = tabla_w3(mts, FORJAS)
         tablam, idxm = tabla_w3(mts, MURALLAS)
-        for n in ("PUENTE", "POSTE", "SOGA", "FUEGO"):    # los que cambia el fuego
+        out.append("MT_MU_PUENTE = %d" % MT_PUENTE)     # (la familia: y el caído, + 32)
+        out.append("MT_MU_POSTEV = 192")               # y + 8 ennegrecidos; la soga, 208
+        out.append("MT_MU_SOGAV = 208")
+        out.append(".macro ROPE_VAR")                  # por casilla del piso (hondura izq | e << 3): su variante de soga
+        tv = [0] * 21
+        for dl_ in range(5):
+            for e_ in range(3):
+                dr_ = dl_ + e_ - 1
+                if 0 <= dr_ <= 4:
+                    tv[dl_ | e_ << 3] = ROPE_PAIRS.index(((dl_ + 1) // 2, (dr_ + 1) // 2))
+        out.append("  .byte " + ",".join(map(str, tv)))
+        out.append(".endmacro")
+        for n in ("FUEGO",):    # los que cambia el fuego
             out.append("MT_MU_%s = %d" % (n, idxm[n]))
     macros = []
     for ruta in argv[4:]:

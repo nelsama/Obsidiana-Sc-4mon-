@@ -19,6 +19,8 @@
 .importzp sl, py, dist, dyab, yizq
 .importzp o_sellos, y_vidas, o_col, o_fil, y_wx, y_wy, y_suelo
 .importzp y_hunde, cam_mt, cam_x, v_lo, v_hi, c_fila, c_col, c_pal
+.import base_puente, es_puente, tope_, pon_tile, plano, mira_mt, barre, rehace, ennegrece, fuente, sin_fuego
+.export sg_yt, sg_s, sg_yc, sg_yh, sg_bl, sg_br, sg_on, sg_fl, sg_wx, sg_hondo, sg_var, sg_barre, sg_mc_, sg_r_, sg_par, sg_fila, sg_quiere, sg_i, sg_d, fu_tmp
 .import vc_lo, vc_hi, vc_x, v_w3, franja, vid_celda, pon_celda
 
 IRQ_VEC   = $077E           ; el monitor salta aquí (v3.6.0)
@@ -245,6 +247,7 @@ nada:
     dec bl_t
 @b: jsr fuegos
     jsr balanceo
+    jsr barre               ; (en el residente: los jades recogidos en los puentes)
     jsr flechas
     ldx sl                  ; del 40 al 47 no los apaga actors.s: los que no se
     cpx #40                 ; han usado este frame, aquí
@@ -374,10 +377,16 @@ nada:
 ; A = la columna en la que están los pies de Yara. Conserva X.
 .proc col_yara
     lda y_wx
+    sta sg_wx
+    lda y_wx+1
+    sta sg_wx+1
+.endproc
+.proc col_de                ; A = la casilla de sg_wx (px de x)
+    lda sg_wx
     clc
     adc #8
     sta fu_tmp
-    lda y_wx+1
+    lda sg_wx+1
     adc #0
     lsr
     ror fu_tmp
@@ -420,10 +429,11 @@ nada:
     sbc #1
     sta o_fil
     jsr mira_mt
-    cmp #MT_MU_POSTE
-    beq @pon
     cmp #N_VACIAS
-    bcs @mas                ; (hay una cosa: no se toca)
+    bcc @pon
+    and #$F8                ; (el poste, sin ennegrecer; otra cosa: no se toca)
+    cmp #MT_MU_POSTEV
+    bne @mas
 @pon:
     lda #MT_MU_FUEGO
     jsr cambia
@@ -442,29 +452,10 @@ nada:
 .proc hunde
     lda fu_f
     sta o_fil
-    lda #0
-    jsr cambia
-    dec o_fil
     jsr mira_mt
-    cmp #MT_MU_FUEGO
-    beq @q
-    cmp #MT_MU_POSTE
-    bne @s
-@q: lda #0
+    ora #$20                ; el caído: su casilla + 32 (vacía; la comba se recuerda)
     jsr cambia
-@s: dec o_fil
-    jsr mira_mt
-    cmp #MT_MU_SOGA
-    bne @r
-    lda #0
-    jmp cambia
-@r: rts
-.endproc
-
-.proc mira_mt
-    ldx o_col
-    ldy o_fil
-    jmp niv_mt
+    jmp ennegrece           ; el poste y la soga de arriba quedan, quemados
 .endproc
 
 ; Las llamas hieren: las columnas i - 2 .. i - 1, de la altura de los pies 14 px
@@ -515,104 +506,24 @@ nada:
     sta o_col
     lda fu_f
     sta o_fil
-    lda #MT_MU_PUENTE
-    jsr cambia
-    dec o_fil
     jsr mira_mt
-    cmp #MT_MU_FUEGO
-    beq @p
-    cmp #N_VACIAS
-    bcs @s
-@p: lda #MT_MU_POSTE
+    and #$DF                ; el puente otra vez, con su comba
     jsr cambia
-@s: dec o_fil
-    jsr mira_mt
-    cmp #N_VACIAS
-    bcs @r
-    lda #MT_MU_SOGA
-    jmp cambia
+    ldx #1                  ; y su poste y su soga, sin fuego ni quemaduras
+    jmp rehace
 @listo:
     sta fu_e,x              ; (A = 0)
 @r: rts
 .endproc
 
-; ------------------------------------------------------------ el puente cede
-; Bajo Yara los tablones se hunden y la soga los sigue a medias; ella baja con
-; ellos (y_hunde). Se escriben los tiles directamente en el mapa de la
-; pantalla, columna a columna (8 px), y sólo las que cambian: 6 por frame como
-; mucho. sg_d es lo dibujado en cada una de las 64 del tilemap, sg_mc y sg_r, a
-; qué casilla del nivel corresponde.
-.proc plano
-    ldx #63
-    lda #0
-@c: sta sg_d,x
-    dex
-    bpl @c
-    rts
-.endproc
-
 .proc balanceo
     lda #0
     sta sg_on
+    sta sg_on+1
     sta sg_dy
-    lda y_mpack
-    bne @listo
-    lda y_suelo             ; ¿de pie en un puente?
-    beq @listo
-    lda y_wy
-    and #15
-    bne @listo
-    lda y_wy
-    lsr
-    lsr
-    lsr
-    lsr
-    clc
-    adc #2                  ; la fila de sus pies
-    sta sg_fila
-    jsr col_yara
-    sta sg_yc
-    tax
-    jsr es_puente
-    bne @listo
-    inc sg_on
-    lda sg_antes            ; ¿acaba de caer? rebota
-    bne @l
-    sta sg_b
-@l: ldx sg_yc               ; hasta dónde llega el puente a cada lado
-@i: dex
-    jsr es_puente
-    beq @i
-    inx
-    stx sg_bl
-    ldx sg_yc
-@d: inx
-    jsr es_puente
-    beq @d
-    dex
-    stx sg_br
-    lda y_wx                ; en qué mitad de su casilla va
-    clc
-    adc #8
-    and #8
-    beq @h
-    lda #1
-@h: sta sg_yh
-    lda sg_yc
-    asl
-    ora sg_yh
-    and #63
-    sta sg_yt
-    lda #CEDE
-    ldx sg_b
-    cpx #N_REBOTE
-    bcs @sin
-    clc
-    adc rebote,x
-    inc sg_b
-@sin:
-    sta sg_hondo
-@listo:
+    sta sg_dy+1
+    jsr yara_pesa
+    jsr enemigo_pesa
     lda y_suelo
     sta sg_antes
     lda #6
@@ -629,33 +540,102 @@ nada:
     rts
 .endproc
 
-; X = casilla en la fila sg_fila. Z = 1: hay puente. Conserva X.
-.proc es_puente
-    stx fu_tmp
-    ldy sg_fila
-    jsr niv_mt
-    ldx fu_tmp
-    cmp #MT_MU_PUENTE
-    rts
+; Yara es una fuente de peso (la 0) si está de pie en un puente.
+.proc yara_pesa
+    lda y_mpack
+    bne @r
+    lda y_suelo
+    beq @r
+    lda y_wy
+    and #15
+    bne @r
+    lda y_wy
+    lsr
+    lsr
+    lsr
+    lsr
+    clc
+    adc #2                  ; la fila de sus pies
+    sta sg_fila
+    jsr col_yara
+    ldx #0
+    jsr fuente
+    lda sg_on
+    beq @r
+    lda sg_antes            ; ¿acaba de caer? rebota
+    bne @l
+    sta sg_b
+@l: lda #CEDE
+    ldx sg_b
+    cpx #N_REBOTE
+    bcs @sin
+    clc
+    adc rebote,x
+    inc sg_b
+@sin:
+    sta sg_hondo
+@r: rts
 .endproc
 
-; La columna sg_i del tilemap: cuánto le toca hundirse y, si cambia, dibujarla.
-.proc columna_puente
-    lda sg_on
-    beq @lejos
+; El primer Escudero de pie en un puente es la otra fuente (la 1): el puente
+; cede también bajo él y se dibuja más abajo (sg_ex, sg_dy + 1).
+.proc enemigo_pesa
+    ldy #N_ENE-1
+@l: lda en_a,y
+    bmi @n
+    tax
+    lda a_tipo,x
+    cmp #T_SOLDADO
+    bne @n
+    lda a_est,x
+    cmp #A_HERIDO
+    bcs @n
+    lda a_y,x
+    and #15
+    bne @n
+    lda a_y,x
+    lsr
+    lsr
+    lsr
+    lsr
+    clc
+    adc #2                  ; la fila de sus pies
+    sta sg_fila
+    lda a_xl,x
+    sta sg_wx
+    lda a_xh,x
+    sta sg_wx+1
+    stx sg_ex
+    tya
+    pha
+    jsr col_de
+    ldx #1
+    jsr fuente
+    pla
+    tay
+    lda sg_on+1
+    bne @r
+@n: dey
+    bpl @l
+@r: rts
+.endproc
+
+; Y = la fuente: C = 1 si cubre la columna sg_i, y entonces sg_quiere = lo que
+; baja ahí (y sg_mc_, sg_r_, sg_par, sg_k, de qué casilla y mitad es).
+.proc calcula
+    sty sg_s
     lda sg_i
     sec
-    sbc sg_yt
+    sbc sg_yt,y
     clc
     adc #7
     and #63
     cmp #15
-    bcc @cerca
-@lejos:
-    jmp @fuera
-@cerca:
-    sec
-    sbc #7                  ; k = columnas desde la de Yara (con signo)
+    bcc @c
+    clc                     ; (lejos)
+    rts
+@c: sec
+    sbc #7                  ; k = columnas desde la suya (con signo)
     pha
     bpl @abs
     eor #$FF
@@ -665,7 +645,7 @@ nada:
     tax                     ; |k|
     pla
     clc
-    adc sg_yh               ; t = su mitad + k: casilla yc + t / 2, mitad t & 1
+    adc sg_yh,y             ; t = su mitad + k: casilla yc + t / 2, mitad t & 1
     pha
     and #1
     sta sg_par
@@ -673,12 +653,12 @@ nada:
     cmp #$80
     ror
     clc
-    adc sg_yc
+    adc sg_yc,y
     sta sg_mc_
-    lda sg_fila
+    lda sg_fl,y
     sta sg_r_
     stx sg_k
-    lda sg_hondo
+    lda sg_hondo,y
     sec
     sbc cae_con,x
     bcs @p
@@ -686,12 +666,13 @@ nada:
 @p: sta sg_quiere
     lda sg_mc_              ; junto a las torres casi no cede: tantos px como
     sec                     ; columnas hay hasta el extremo, como mucho
-    sbc sg_bl
+    sbc sg_bl,y
     bcc @nada
     asl
     ora sg_par
     jsr tope_
-    lda sg_br
+    ldy sg_s
+    lda sg_br,y
     sec
     sbc sg_mc_
     bcc @nada
@@ -699,38 +680,90 @@ nada:
     ora sg_par
     eor #1
     jsr tope_
+    jsr base_puente         ; la comba, más lo que cede
+    clc
+    adc sg_quiere
+    cmp #HONDO+1
+    bcc @h
+    lda #HONDO
+@h: sta sg_quiere
+    ldy sg_s
     ldx sg_k
-    bne @aplica
-    lda sg_quiere           ; (la de sus pies: lo que baja ella)
-    sta sg_dy
-    jmp @aplica
+    bne @si
+    sta sg_dy,y             ; (la de sus pies: lo que baja él)
+    beq @si
 @nada:
     lda #0
     sta sg_quiere
-    beq @aplica
+@si:
+    sec
+    rts
+.endproc
+
+; La columna sg_i del tilemap: cuánto le toca hundirse y, si cambia, dibujarla.
+; Lo que baja es lo de la fuente que más la hunde.
+.proc columna_puente
+    lda #$FF
+    sta sg_q
+    ldy #1
+@s: lda sg_on,y
+    beq @n
+    jsr calcula
+    ldy sg_s
+    bcc @n
+    lda sg_q
+    cmp #$FF
+    beq @t
+    cmp sg_quiere
+    bcs @n
+@t: lda sg_quiere
+    sta sg_q
+@n: dey
+    bpl @s
+    lda sg_q
+    bmi @fuera
+    sta sg_quiere
+    jmp @aplica
+@sal:
+    rts
 @fuera:
     ldx sg_i
     lda sg_d,x
-    beq @r
+    beq @sal
     lda sg_mc,x
     sta sg_mc_
-    lda sg_r,x
-    sta sg_r_
     txa
     and #1
     sta sg_par
-    lda #0
+    ldx sg_mc_              ; su fila: la del puente (9 o 10; no hay dos en una columna)
+    ldy #10
+    jsr niv_mt
+    and #$E0
+    cmp #MT_MU_PUENTE
+    beq @f
+    ldy #9
+@f: sty sg_r_
+    jsr base_puente
     sta sg_quiere
 @aplica:
-    ldx sg_i
     lda sg_quiere
+    jsr sin_fuego           ; (bajo las llamas, el tablón a ras de ellas)
+    sta sg_quiere
+    ldx sg_i
     cmp sg_d,x
     bne @cambia
     cmp #0
     beq @r
     lda sg_mc_
     cmp sg_mc,x
-    beq @r
+    bne @cambia
+    ldx sg_mc_              ; (la misma casilla: ¿se recogió el jade de encima?
+    ldy sg_r_               ; entonces vuelven el poste y la soga)
+    dey
+    dey
+    jsr niv_mt
+    cmp #N_VACIAS
+    bcs @r
 @cambia:
     lda sg_quedan
     beq @r
@@ -744,6 +777,7 @@ nada:
     ldx sg_mc_              ; ...y sigue habiendo puente
     ldy sg_r_
     jsr niv_mt
+    and #$E0
     cmp #MT_MU_PUENTE
     bne @olvida
     dec sg_quedan
@@ -752,8 +786,6 @@ nada:
     sta sg_d,x
     lda sg_mc_
     sta sg_mc,x
-    lda sg_r_
-    sta sg_r,x
     jmp dibuja_col
 @olvida:
     ldx sg_i
@@ -762,22 +794,19 @@ nada:
 @r: rts
 .endproc
 
-; sg_quiere = min(sg_quiere, A).
-.proc tope_
-    cmp sg_quiere
-    bcs @r
-    sta sg_quiere
-@r: rts
-.endproc
-
 ; Los tiles de la columna sg_i: el tablón (2) y la soga (2). Donde había un jade
 ; ya recogido, vuelven el poste y la soga (cambia encola sus celdas: las que se
 ; dibujan después van encima).
 .proc dibuja_col
-    ldx #1
-    lda #MT_MU_POSTE
-    jsr rehaz
-    sta sg_enc              ; lo que hay encima (el poste, o el fuego o nada)
+    lda sg_mc_              ; donde había un jade recogido, el poste y la soga
+    sta o_col
+    lda sg_r_
+    sta o_fil
+    ldx #0
+    jsr rehace
+    inc o_fil               ; (queda en la fila de la soga)
+    jsr mira_mt
+    sta sg_enc              ; lo que hay encima (el poste, el fuego o una cosa)
     lda sg_r_
     asl
     clc
@@ -786,10 +815,13 @@ nada:
     lda #0                  ; ¿va el poste? (mitad izquierda, y si está)
     ldx sg_par
     bne @p
-    ldx sg_enc
-    cpx #MT_MU_POSTE
-    bne @p
+    lda sg_enc
+    and #$F8
+    cmp #MT_MU_POSTEV
+    bne @n
     lda #1
+    bne @p
+@n: lda #0
 @p: sta fu_tmp
     lda sg_quiere
     asl
@@ -805,12 +837,16 @@ nada:
     inx
     jsr pon_tile
     lda sg_enc
-    cmp #MT_MU_POSTE
+    and #$F8
+    cmp #MT_MU_POSTEV
     bne @r                  ; (ardiendo, o una cosa: la soga no se toca)
-    ldx #2
-    lda #MT_MU_SOGA
-    jsr rehaz
-    cmp #MT_MU_SOGA
+    ldx sg_mc_
+    ldy sg_r_
+    dey
+    dey
+    jsr niv_mt
+    and #$F8
+    cmp #MT_MU_SOGAV
     bne @r
     lda sg_quiere           ; la soga baja la mitad
     clc
@@ -834,44 +870,6 @@ nada:
     dex
     jsr pon_tile
 @r: rts
-.endproc
-
-; La casilla X filas sobre el puente, en la columna sg_mc_: si está vacía, pone
-; A. Devuelve en A la que queda.
-.proc rehaz
-    sta sg_pon
-    stx fu_tmp
-    lda sg_r_
-    sec
-    sbc fu_tmp
-    sta o_fil
-    lda sg_mc_
-    sta o_col
-    jsr mira_mt
-    cmp #N_VACIAS
-    bcs @r
-    lda sg_pon
-    jsr cambia
-    lda sg_pon
-@r: rts
-.endproc
-
-; El tile A en la fila de tile X, columna sg_i.
-.proc pon_tile
-    pha
-    txa
-    lsr
-    lsr
-    sta v_hi
-    txa
-    and #3
-    lsr
-    ror
-    ror
-    ora sg_i
-    sta v_lo
-    pla
-    jmp vq_put
 .endproc
 
 ; ------------------------------------------------------------ enemigos
@@ -1434,7 +1432,11 @@ MU_PICA   = 2
     lda a_y,x
     clc
     adc #24
-    sta en_py
+    cpx sg_ex
+    bne @y
+    clc
+    adc sg_dy+1             ; (el que pesa en un puente baja con él)
+@y: sta en_py
     lda a_izq,x
     sta en_izq
     lda en_b,y
@@ -1859,19 +1861,25 @@ fu_c:    .res 1
 fu_n:    .res 1
 fu_f:    .res 1
 fu_tmp:  .res 1
+sg_var:  .res 1             ; la variante de la soga del puente en curso
+sg_barre: .res 1            ; por qué columna de la pantalla va el repaso de los puentes
 repuesto: .res 1            ; ya se ha repuesto una columna en este frame
 sg_d:    .res 64            ; el puente: lo hundido en cada columna del tilemap
 sg_mc:   .res 64            ; y de qué casilla del nivel es
-sg_r:    .res 64
-sg_on:   .res 1             ; Yara está en uno: su fila, casilla y mitad, los
+sg_on:   .res 2             ; Yara está en uno: su fila, casilla y mitad, los
 sg_fila: .res 1             ; extremos del puente y lo que cede
-sg_yc:   .res 1
-sg_yh:   .res 1
-sg_yt:   .res 1
-sg_bl:   .res 1
-sg_br:   .res 1
-sg_hondo: .res 1
-sg_dy:   .res 1             ; lo que baja ella
+sg_yc:   .res 2
+sg_yh:   .res 2
+sg_yt:   .res 2
+sg_bl:   .res 2
+sg_br:   .res 2
+sg_hondo: .res 2
+sg_dy:   .res 2             ; lo que baja ella
+sg_fl:   .res 2             ; la fila de cada fuente
+sg_wx:   .res 2
+sg_s:    .res 1
+sg_q:    .res 1
+sg_ex:   .res 1             ; el actor que pesa (la fuente 1)
 sg_antes: .res 1            ; y_suelo del frame anterior
 sg_b:    .res 1             ; por dónde va el rebote
 sg_quedan: .res 1           ; columnas que aún se pueden dibujar este frame

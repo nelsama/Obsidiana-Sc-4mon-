@@ -90,7 +90,14 @@ N_BARRA   = 8               ; segmentos (la vida del Cazador)
     sta c_col
     iny
     lda (h_p),y
-    cmp #PAL_TEXTO          ; en el mundo 1, el HUD usa la copia de la paleta 2 (PAL_HUD):
+    cmp #PAL_COR            ; los corazones: en el mundo 3, la paleta 6 (roja en los tres niveles)
+    bne @t
+    lda mundo
+    cmp #3
+    lda #PAL_ROJA
+    bcs @sp
+    lda #PAL_TEXTO          ; (en los otros, como el texto)
+@t: cmp #PAL_TEXTO          ; en el mundo 1, el HUD usa la copia de la paleta 2 (PAL_HUD):
     bne @sp                 ; las llamas de la aldea hacen parpadear la 2
     lda mundo
     cmp #2
@@ -283,7 +290,7 @@ bit_sello: .byte 1, 2, 4
 t_hex: .byte "0123456789ABCDEF"
 .endif
 txt_hud:
-    .byte F_HUD1, 1,  PAL_TEXTO, T_CORAZON, T_CORAZON, T_CORAZON, T_CORAZON_V, 0
+    .byte F_HUD1, 1,  PAL_COR, T_CORAZON, T_CORAZON, T_CORAZON, T_CORAZON_V, 0
     .byte F_HUD1, 7,  PAL_VERDE, T_JADE, 0
     .byte F_HUD1, 8,  PAL_TEXTO, "00", 0
     .byte F_HUD1, 14, PAL_TEXTO, "VIDAS 3", 0

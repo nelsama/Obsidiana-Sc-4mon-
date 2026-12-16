@@ -134,6 +134,8 @@ PAL_SUELO = 0
 PAL_VERDE = 1
 PAL_TEXTO = 2               ; también ruinas y corazones
 PAL_LEJOS = 3               ; selva lejana (el color 3 es el fondo)
+PAL_ROJA  = 6               ; el mundo 3: la paleta roja de los corazones (fuego; en el 3-3 y el 3-2, una copia)
+PAL_COR   = 7               ; (sólo en la tabla del HUD: «paleta de los corazones»)
 PAL_HUD   = 6               ; copia de la 2 (f6 de paletas.txt) para el HUD del mundo 1: las llamas
                             ; hacen parpadear la 2 y los corazones no deben
 

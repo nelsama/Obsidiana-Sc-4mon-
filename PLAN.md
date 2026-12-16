@@ -528,7 +528,29 @@ hundidos, hasta la fortaleza del volcán.
       tiles de juego (las que quedaban libres): fuste de 14 px con raya de luz,
       plinto, rotura y tramas de humo de medio punto. Seis columnas y ocho
       jirones (`COLUMNAS`, `HUMOS` en `mapa_w3l3.py`). Pendiente: verlo con
-      Yara delante en la placa y la comba de los puentes.
+      Yara delante en la placa.
+    - **Puentes del 3-3 (2026-12-15)**. Casilla de soga bajo la cornisa
+      (`CORNISA_SOGA`); al arder, el poste y la soga de arriba quedan
+      ennegrecidos (`POSTE_N`, `SOGA_N`). **Comba**: el piso baja hasta 4 px
+      hacia el centro (seno por mitades de 8 px; `PV_<izq><e>` = MT_MU_PUENTE
+      (128) + hondura izquierda | e << 3; el caído es la casilla + 32, vacío:
+      `hunde` hace `ora #$20` y `repone` `and #$DF`). Cede bajo Yara sumándose
+      a la comba, con tope en 6 px (`base_puente`). Los tiles son los del
+      puente que cede: ninguno nuevo. **La soga de arriba también tiene comba**
+      (baja la mitad que el piso, 0-2 px): variantes k de `ROPE_PAIRS` del
+      poste (192 + k), de la soga (208 + k), ennegrecidas (+ 8, al arder) y de
+      la cornisa con soga sobre un puente (huecos de 128-159, `CS_HUECO`);
+      `ROPE_VAR` da la variante por casilla del piso. **El peso del Escudero**: el puente tiene dos fuentes
+      de peso (`sg_*` de 2 bytes: 0 = Yara, 1 = el primer Escudero de pie en un
+      puente, `enemigo_pesa`); cada columna baja lo de la que más la hunde, y
+      `pinta` baja al Escudero lo que baja su columna (`sg_ex`, `sg_dy + 1`);
+      `fuente` vive en el residente y `sg_r` ya no existe (la fila del puente
+      se busca: 10 o 9). `rehace`/`ennegrece`/
+      `barre` (residente) las ponen: jades recogidos (se repasa una columna por
+      frame), reposición del puente y quemaduras. Para que cupiera, `base_puente`,
+      `es_puente`, `tope_`, `pon_tile`, `plano` y `mira_mt` están en el
+      residente (`src/puente.s`, usan las variables del módulo por su
+      dirección). OVL6: unos 18 B libres; el residente acaba en $5869.
 
     - **3-2 Las forjas** (interior rojo y bronce): martillos y chorros de metal
       fundido por tiempo; una cautiva tras una reja que Yara libera y que
@@ -2136,3 +2158,9 @@ siguiente). Todo en `video.s`, con un paso por `vid_flush`:
   en `$51C0`, mapa de 182 columnas como mucho (los niveles del mundo 1 miden 180).
 - Pruebas: `Y.vista()` espera a que no haya fundido; `al_nivel`, probar_menu, probar_carga y
   probar_jefe esperan los fundidos. La carga del nivel se cuenta desde que se apaga la pantalla.
+
+### Corazones rojos en el mundo 3 (2026-12-15)
+Con la paleta 2 (bronce) salían marrones. `hud.s` los pinta con `PAL_ROJA` = 6 en el
+mundo 3 (marcador `PAL_COR` en la tabla del HUD): el 3-1 ya tenía `fuego` en la 6; el
+3-2 gana `rojo` como 7.ª paleta (`forjas.py`) y el 3-3 también (`murallas.py`, 'lejos'
+pasa a la 7). Los demás mundos, como antes.
