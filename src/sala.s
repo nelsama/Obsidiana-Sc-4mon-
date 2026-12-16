@@ -682,7 +682,12 @@ w3_frame:
 @s: ldx gt3
     lda lay,x               ; dx, con signo
     sty gt5
-    ldy #0
+    ldy g_mi
+    beq @nm
+    eor #$FF                ; (de espaldas: -dx - 8)
+    sec
+    sbc #7
+@nm:ldy #0
     cmp #$80
     bcc @e
     dey
@@ -701,6 +706,7 @@ w3_frame:
 @x8:lda #SPR_X8
 @pon:
     ora lay+2,x
+    eor g_mf
     sta OAM_SHADOW+3,y
     lda gt6
     sta OAM_SHADOW,y
@@ -898,7 +904,25 @@ w3_frame:
     sta g_yv
     rts
 @vive:
-    lda y_vida              ; reaparece: tiene más corazones que antes (de 0, o de la lava)
+    lda g_e                 ; se vuelve hacia Yara (menos en pleno ataque)
+    beq @um
+    cmp #4
+    bcc @nu
+    cmp #6
+    beq @nu
+@um:lda g_x
+    cmp y_wx
+    lda g_x+1
+    sbc y_wx+1
+    bcs @l0
+    lda #1
+    ldx #$40
+    bne @us
+@l0:lda #0
+    tax
+@us:sta g_mi
+    stx g_mf
+@nu:lda y_vida              ; reaparece: tiene más corazones que antes (de 0, o de la lava)
     cmp g_yv
     bcc @ya
     beq @ya
@@ -997,13 +1021,9 @@ w3_frame:
     cmp #E_GOLPE
     bne @g2
     lda y_izq
+    cmp g_mi
     bne @g2
-    lda g_x                 ; (y a su alcance: a menos de 96 px)
-    sec
-    sbc y_wx
-    tax
-    lda g_x+1
-    sbc y_wx+1
+    jsr dist_y              ; (y a su alcance: a menos de 96 px)
     bne @g2
     cpx #96
     bcs @g2
@@ -1048,13 +1068,8 @@ w3_frame:
     inc g_t
     lda #G_DESARMADO
     sta g_p
-    lda g_x
-    clc
-    adc #2
-    sta g_x
-    bcc @c1
-    inc g_x+1
-@c1:lda g_t
+    jsr retira
+    lda g_t
     cmp #24
     bcs @c2
     rts
@@ -1263,13 +1278,9 @@ w3_frame:
     cmp #E_GOLPE
     bne @a1
     lda y_izq
+    cmp g_mi
     bne @a1
-    lda g_x
-    sec
-    sbc y_wx
-    tax
-    lda g_x+1
-    sbc y_wx+1
+    jsr dist_y
     bne @a1
     cpx #48
     bcs @a1
@@ -1308,13 +1319,8 @@ w3_frame:
     inc g_t
     lda #G_DESARMADO
     sta g_p
-    lda g_x
-    clc
-    adc #2
-    sta g_x
-    bcc @h1
-    inc g_x+1
-@h1:lda g_t
+    jsr retira
+    lda g_t
     cmp #20
     bcs @h2
     rts
@@ -1429,16 +1435,62 @@ lda g_x+1               ; salta los huecos: la columna de sus pies
 .endproc
 
 .proc avanza1
+    lda g_mi                ; un píxel hacia Yara
+    bne @r
     lda g_x
     bne @d
     dec g_x+1
 @d: dec g_x
+    rts
+@r: inc g_x
+    bne @e
+    inc g_x+1
+@e: rts
+.endproc
+
+.proc retira                ; dos píxeles hacia atrás
+    lda g_x
+    ldx g_mi
+    bne @i
+    clc
+    adc #2
+    sta g_x
+    bcc @r
+    inc g_x+1
+@r: rts
+@i: sec
+    sbc #2
+    sta g_x
+    bcs @r
+    dec g_x+1
+    rts
+.endproc
+
+; Distancia (A: alta, X: baja) de Yara al General, en el lado al que mira.
+.proc dist_y
+    lda g_mi
+    bne @i
+    lda g_x
+    sec
+    sbc y_wx
+    tax
+    lda g_x+1
+    sbc y_wx+1
+    rts
+@i: lda y_wx
+    sec
+    sbc g_x
+    tax
+    lda y_wx+1
+    sbc g_x+1
     rts
 .endproc
 
 ; ¿Toca la zona de golpe (h_zl, h_zr: a la izquierda de g_x; h_y0, h_y1: líneas del
 ; mundo) a Yara? Entonces jug_dano.
 .proc golpe
+    lda g_mi
+    bne @mir
     lda g_x
     sec
     sbc h_zl
@@ -1453,7 +1505,23 @@ lda g_x+1               ; salta los huecos: la columna de sus pies
     lda g_x+1
     sbc #0
     sta gt3
-    lda y_wx                ; su borde derecho (x + 12) a la derecha de xl
+    jmp @t0
+@mir:                       ; (de cara a la derecha: la zona, al otro lado)
+    lda g_x
+    clc
+    adc h_zr
+    sta gt0
+    lda g_x+1
+    adc #0
+    sta gt1
+    lda g_x
+    clc
+    adc h_zl
+    sta gt2
+    lda g_x+1
+    adc #0
+    sta gt3
+@t0:    lda y_wx                ; su borde derecho (x + 12) a la derecha de xl
     clc
     adc #12
     sta gt4
@@ -1497,8 +1565,11 @@ lda g_x+1               ; salta los huecos: la columna de sus pies
     cmp h_y1
     beq @si
     bcs @no
-@si:lda #1                  ; el golpe viene de la derecha
-    jmp jug_dano
+@si:lda #1                  ; el golpe viene de la derecha (o de la izquierda, si se ha vuelto)
+    ldx g_mi
+    beq @go
+    lda #0
+@go:jmp jug_dano
 @no:rts
 .endproc
 
@@ -1591,6 +1662,8 @@ g_yv:      .res 1
 g_f:       .res 1           ; la fase del combate (1, 2) y si la Lanza está en el suelo
 g_ok:      .res 1
 g_h:       .res 1
+g_mi:      .res 1           ; mira hacia la derecha (Yara está a su derecha): 0 o 1, y su FLIP_X
+g_mf:      .res 1
 fl_on:     .res 1           ; destello (frames), y las chispas: cuántos faltan y dónde
 ch_t:      .res 1
 ch_x:      .res 1

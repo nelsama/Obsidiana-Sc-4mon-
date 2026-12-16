@@ -782,6 +782,14 @@ hundidos, hasta la fortaleza del volcán.
       tarda más que él). No hay temblor de pantalla (no cabe en OVL9: 3,9 KB) ni
       el destello de toda la imagen de la propuesta (necesitaría tablas de
       paletas).
+      **Espejo del General** (2026-12-16): se vuelve hacia Yara (g_mi, g_mf)
+      salvo en pleno ataque (queda fijado desde que lo empieza). Con él se
+      espejan los sprites (dx -> -dx-8 y FLIP_X), la zona de golpe (`golpe`; el
+      daño viene entonces de la izquierda), su avance y su retroceso
+      (`avanza1`, `retira`), la ventana de herirlo y la de desviar (`dist_y`,
+      con Yara de cara a él). Visto en el emulador: Yara rueda por debajo y
+      al otro lado él mira a la derecha. Las chispas siguen saliendo por su
+      izquierda. OVL9 en el límite: 49 bytes libres.
       Sin hacer: música.
       Faltan: la fase 2 y la 3, que mire a la derecha (con
       el espejo de sprites), los ojos que brillan en el aviso y los cuadros de
