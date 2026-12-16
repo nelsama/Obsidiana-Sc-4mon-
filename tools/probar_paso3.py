@@ -59,7 +59,7 @@ d[4:6] = 167, 7
 open(lvl, "wb").write(d)
 for a in ("obsidian.bin", "obsidian.dbg"):
     shutil.copy(DIR + "/" + a, TMP)
-almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7")))
+almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT", *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7", "8")))
 
 partida(10)                          # el 2-5 superado
 Y.carga(TMP)

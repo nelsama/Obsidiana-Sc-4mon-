@@ -21,7 +21,7 @@
 .include "muerte.inc"
 .importzp niv_num, niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
 .export agarra, prop_xy
-.export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta
+.export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta, pierde_vida
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
 .exportzp y_prio, y_hunde

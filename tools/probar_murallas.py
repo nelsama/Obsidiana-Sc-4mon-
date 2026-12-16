@@ -47,7 +47,7 @@ def carga(col, fila=8, cuentas=None, quita=(1, 3, "m")):
     for a in ("obsidian.bin", "obsidian.dbg"):
         shutil.copy(DIR + "/" + a, TMP)
     almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT",
-                 *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7")))
+                 *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7", "8")))
     Y.carga(TMP)
     time.sleep(0.5)
 
@@ -354,7 +354,7 @@ for c in range(58, 62):
     d[mapa + 13 * c + 9] = 0
 open(lvl, "wb").write(d)
 almacen.main(TMP + "/sd", TMP + "/OBSIDIAN.DAT",
-             *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7")))
+             *(DIR + "/obsidian.bin.ovl" + k for k in ("", "3", "4", "5", "6", "7", "8")))
 Y.carga(TMP)
 time.sleep(1)
 vidas = Y.v("y_vidas")

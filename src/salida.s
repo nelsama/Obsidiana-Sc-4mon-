@@ -10,10 +10,10 @@
 .include "hardware.s"
 .import vq_put, snd_pista, snd_play
 .include "cazador.inc"
-.importzp sc_x, v_lo, v_hi, y_est, l_est, y_oculta, niv_num
+.importzp cam_x, sc_x, v_lo, v_hi, y_est, l_est, y_oculta, niv_num
 .export sal_init, sal_inicia, sal_frame, tab_inicia, tab_frame, tab_dibuja
 .importzp cam_x, y_wx, y_wy, y_suelo
-.import mundo
+.import mundo, abre
 .exportzp n_fin
 
 N_FIN    = 255              ; frames de la secuencia (~4,3 s)
@@ -25,8 +25,8 @@ TAB_SPR  = 28 * 5           ; la tablilla: sprites 28-31 (en la OAM sombra)
 n_fin:  .res 1              ; frames que quedan (0 = jugando)
 s_col:  .res 1
 .bss
-s_fin:  .res 1              ; fin de su frase en txt
-s_i:    .res 1              ; la siguiente letra por escribir
+s_n:    .res 1              ; letras que quedan por escribir de su frase
+s_p:    .res 3              ; y dónde están en la PSRAM (FRASES.TXT)
 s_k:    .res 1
 s_h:    .res 1
 t_on:   .res 1              ; la tablilla: 0 no hay, 1 cayendo, 2 en el suelo,
@@ -41,16 +41,16 @@ t_cnt:  .res 1
 .proc sal_init
     lda #0
     sta n_fin
-    sta s_i                 ; (nada que escribir)
-    sta s_fin
+    sta s_n                 ; (nada que escribir)
     sta t_on
     rts
 .endproc
 
 .proc sal_inicia
     lda n_fin
-    bne @r
-    lda #N_FIN
+    beq @go
+    rts
+@go:lda #N_FIN
     sta n_fin
     lda #1                  ; entra en la oscuridad del pórtico
     sta y_oculta
@@ -59,22 +59,48 @@ t_cnt:  .res 1
     sta l_est
     lda #PISTA_VICTORIA
     jsr snd_pista
-    lda niv_num             ; la frase de este nivel (niv_num = 1..5; las del
-    ldx mundo               ; mundo 2 van tras las 5 del 1)
-    cpx #2
-    bne @m1
+    lda mundo               ; su frase en FRASES.TXT (PSRAM): el registro
+    asl                     ; (mundo - 1) * 5 + niv_num - 1, de 64 bytes
+    asl
     clc
-    adc #5
-@m1:tay
-    dey
-    lda t_ini+1,y
-    sta s_fin
+    adc mundo
+    clc
+    adc niv_num
     sec
-    sbc t_ini,y             ; largo
+    sbc #6
     sta s_h
+    lda #<n_fra
+    ldx #>n_fra
+    jsr abre
+    lda s_h                 ; desplazamiento = registro * 64
+    asl
+    asl
+    asl
+    asl
+    asl
+    asl
+    clc
+    adc PS_PTR0
+    sta PS_PTR0
+    lda s_h
+    lsr
+    lsr
+    adc PS_PTR1
+    sta PS_PTR1
+    lda PS_PTR2
+    adc #0
+    sta PS_PTR2
+    lda PS_DATA             ; el largo, y la frase a continuación
+    sta s_n
+    lda PS_PTR0
+    sta s_p
+    lda PS_PTR1
+    sta s_p+1
+    lda PS_PTR2
+    sta s_p+2
     lda #40                 ; centrada: (40 - largo) / 2
     sec
-    sbc s_h
+    sbc s_n
     lsr
     sta s_h
     lda sc_x+1              ; primera columna de tile a la vista = sc_x / 8
@@ -83,38 +109,61 @@ t_cnt:  .res 1
     ror
     lsr
     lsr
-    clc
+    ldx mundo
+    cpx #3
+    bne @cl
+    ldx niv_num             ; (en el volcán esa fila va más lenta que el juego:
+    ldy sh_cam-1,x          ; cam / 2, / 4 u / 8 según el nivel)
+    lda cam_x+1
+    sta s_k
+    lda cam_x
+@sh:lsr s_k
+    ror
+    dey
+    bne @sh
+@cl:clc
     adc s_h
     sta s_col
-    lda t_ini,y
-    sta s_i
 @r: rts
 .endproc
 
 ; Escribe la frase de dos en dos letras por frame (la cola de vídeo no
 ; admite más de VQ_MAX celdas: letra y color son 2).
 .proc escribe
+    lda s_n
+    beq @r
+    lda s_p                 ; la frase, desde donde se quedó
+    sta PS_PTR0
+    lda s_p+1
+    sta PS_PTR1
+    lda s_p+2
+    sta PS_PTR2
     lda #2
     sta s_k
-@c: ldx s_i
-    cpx s_fin
-    beq @r
+@c: lda s_n
+    beq @f
     lda s_col               ; v = fila * 64 + (columna & 63)
     and #63
     ora #(FILA_TXT & 3) << 6
     sta v_lo
     lda #FILA_TXT >> 2
     sta v_hi
-    lda txt,x
+    lda PS_DATA
     jsr vq_put
     lda #(FILA_TXT >> 2) | AREA_ATTR
     sta v_hi
     lda #PAL_TEXTO
     jsr vq_put
     inc s_col
-    inc s_i
+    dec s_n
     dec s_k
     bne @c
+@f: lda PS_PTR0
+    sta s_p
+    lda PS_PTR1
+    sta s_p+1
+    lda PS_PTR2
+    sta s_p+2
 @r: rts
 .endproc
 
@@ -321,16 +370,5 @@ t_cnt:  .res 1
 .rodata
 tab_pat: TAB_FRAMES
 destello: .byte 3, 4, 0, 0, 0, 0, 0, 0
-; Una frase por nivel del mundo 1 (la historia que sigue, no «nivel superado»).
-; Sólo con letras que los tiles del nivel no pisan (tools/probar_salida.py lo
-; comprueba): el 1-1 conserva  -:.0-9ABDEFILMNOPRSTUVW; el 1-5, no C G H J K Q X Y Z.
-txt:
-    .byte "LAS PISADAS SE ADENTRAN EN LA SELVA"
-    .byte "PASARON POR AQUI HACE POCO"
-    .byte "TRAS LA PUERTA, EL RUMOR DEL RIO"
-    .byte "HUMO RIO ARRIBA: EL CAMPAMENTO"
-    .byte "LA TABLILLA TIENE EL SELLO DEL IMPERIO"
-    .byte "CADENAS EN EL BARRO: SIGUEN CERCA"
-    .byte "LA SERPIENTE CAYO. EL CAMINO SIGUE"        ; 2-5 (los 2-2 a 2-4 aun no tienen)
-t_ini:
-    .byte 0, 35, 61, 93, 123, 161, 194, 194, 194, 194, 228
+n_fra:  .byte "FRASES.TXT", 0     ; las frases (tools/frases.py): 64 bytes por nivel
+sh_cam: .byte 5, 4, 6, 5, 5        ; 3-1 a 3-5: cam / 32, / 16, / 64, / 32 (cam / 4, / 2, / 8, / 4 en píxeles)

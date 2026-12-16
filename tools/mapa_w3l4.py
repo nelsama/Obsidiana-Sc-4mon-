@@ -21,19 +21,20 @@ SUELO = ((0, 14, 10), (17, 23, 9), (26, 30, 10), (41, 42, 11), (53, 58, 10), (60
          (69, 73, 9), (76, 79, 8), (82, 85, 7), (88, 95, 7), (98, 108, 9), (111, 118, 10),
          (121, 129, 9), (130, 135, 10), (138, 141, 9), (144, 148, 8), (151, 153, 7),
          (156, 160, 6), (162, 179, 7))
-REPISAS = ((80, 82, 4), (113, 115, 7))                  # sólo por arriba
-CADENAS = ((83, 4, 7), (116, 7, 10))                    # (col, arriba, abajo)
-BALSAS = ((31, 40, 11), (43, 52, 11))                   # recorrido de cada balsa (2 cols)
+REPISAS = ((80, 82, 5), (113, 115, 7))                  # sólo por arriba (la de 80 estaba en la 4: la cuenta no se veía)
+CADENAS = ((83, 5, 7), (116, 7, 10))                    # (col, arriba, abajo)
+BALSAS = ((33, 34, 11), (37, 38, 11), (45, 46, 11), (49, 50, 11))   # balsas fijas y hundibles (2 cols; 2026-12-16)
+RIO = (29, 54)                                          # donde la lava descansa en la línea 205 (las balsas flotan sobre ella)
 # la lava sube: (col que la dispara, col donde acaba, fila al final)
 SUBIDAS = ((60, 95, 8), (135, 163, 7))
 LAVA = 12
-CALDEROS = (105, 113, 123)                              # columna del chorro
+CALDEROS = (105, 112, 123)                              # columna del chorro (el caldero cuelga sobre ella y la anterior; la 112, junto a la repisa de la cuenta)
 ENEMIGOS = (("S", 9, 10), ("P", 19, 9), ("S", 28, 10), ("A", 42, 11), ("L", 56, 10),
-            ("E", 71, 9), ("S", 90, 7), ("P", 93, 7), ("F", 102, 9), ("L", 115, 10),
-            ("E", 126, 9), ("P", 133, 10), ("P", 158, 6), ("F", 168, 7), ("E", 174, 7))
-MURCIELAGOS = ((36, 7), (48, 8), (78, 5), (146, 5))
+            ("E", 71, 9), ("S", 90, 7), ("P", 93, 7), ("L", 102, 9), ("L", 115, 10),
+            ("E", 126, 9), ("P", 133, 10), ("P", 158, 6), ("E", 168, 7), ("E", 174, 7))
+MURCIELAGOS = ((36, 7), (48, 8), (78, 5), (148, 5))
 ALTARES = ((55, 10), (99, 9), (128, 9))
-CUENTAS = ((36, 9), (80, 4), (113, 7))
+CUENTAS = ((36, 9), (80, 5), (113, 7))                  # (col, fila de la repisa o del suelo: la cuenta, encima)
 JADE = ((5, 10), (6, 10), (20, 8), (21, 8), (33, 9), (39, 9), (45, 9), (50, 9), (62, 9),
         (71, 7), (77, 6), (84, 5), (92, 6), (101, 7), (109, 8), (120, 7), (132, 8),
         (140, 7), (146, 6), (152, 5), (165, 6), (166, 6))
@@ -230,6 +231,64 @@ def dibuja(img, t):
         pj.etiqueta(img, 8 + (c - c0) * 16, oy + 180, str(c), 0x99A)
 
 
+# ------------------------------------------------------------ el nivel
+CABECERA = """; 3-4, «La colada» (diseño aprobado el 2026-12-13, tools/mapa_w3l4.py: este
+; archivo sale de él). 13 filas de metatiles; sólo se ven las 4-12.
+; # basalto (cornisa y columna), - repisa (sólo por arriba), | cadena (se trepa),
+; ~ lava (mata), j jade, f fruta, x altar, E pórtico, 1 2 3 cuentas, P inicio.
+; b balsa hundible (suelo invisible; el módulo pone el sprite y la quita al hundirse).
+; Fase 1: sin enemigos ni calderos (se añaden en las fases siguientes).
+"""
+
+
+def suelo_de(c):
+    """La fila de la superficie del suelo en la columna c."""
+    return next(f for a, b, f in SUELO if a <= c <= b)
+
+
+def escribe(ruta):
+    g = [["."] * ANCHO for _ in range(13)]
+    for a, b, f in SUELO:
+        for c in range(a, b + 1):
+            for r in range(f, 12):
+                g[r][c] = "#"
+    for c in range(ANCHO):
+        g[12][c] = "~"
+    for a, b, f in REPISAS:
+        for c in range(a, b + 1):
+            g[f][c] = "-"
+    for a, b, f in BALSAS:              # (suelo invisible que el módulo quita al hundirse)
+        for c in range(a, b + 1):
+            g[f][c] = "b"
+    for col, arriba, abajo in CADENAS:
+        for r in range(arriba, abajo):
+            g[r][col] = "|"
+    for k, c, f in ENEMIGOS:            # (el Forjador no está: sus puestos son de Lancero y Escudero)
+        assert g[f - 1][c] == ".", (k, c, f)
+        g[f - 1][c] = k.lower()
+    for c, f in MURCIELAGOS:            # colgados en el aire (la fila es la del propio murciélago)
+        assert g[f][c] == ".", ("m", c, f)
+        g[f][c] = "m"
+    cosas = [("j", JADE), ("f", FRUTAS), ("x", ALTARES)] + [(str(k + 1), (p,)) for k, p in enumerate(CUENTAS)]
+    for ch, lista in cosas:
+        for c, f in lista:
+            r = max(4, f - 1)
+            assert g[r][c] == ".", (ch, c, r, g[r][c])
+            g[r][c] = ch
+    for c in CALDEROS:                  # cadenas (fila 4) y caldero (fila 5); el chorro lo pone el módulo
+        for r, par in ((4, "uv"), (5, "wy")):
+            for k in (0, 1):
+                assert g[r][c - 1 + k] == ".", (c, r, g[r][c - 1 + k])
+                g[r][c - 1 + k] = par[k]
+    c0, f = PORTICO
+    for r in range(f - 3, f):
+        for c in range(c0, c0 + 3):
+            g[r][c] = "E"
+    g[9][1] = "P"
+    with open(ruta, "w", encoding="utf-8", newline="\n") as s:
+        s.write(CABECERA + "".join("".join(f) + "\n" for f in g))
+
+
 def main(carpeta):
     os.makedirs(carpeta, exist_ok=True)
     revisa()
@@ -244,4 +303,8 @@ def main(carpeta):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--nivel"]:
+        revisa()
+        escribe(sys.argv[2])
+        sys.exit()
     main(sys.argv[1] if len(sys.argv) > 1 else "output/diseno_w3")

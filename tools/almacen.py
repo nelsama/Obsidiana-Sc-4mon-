@@ -31,7 +31,7 @@ def main(carpeta, salida=None, *ovls):
                      and os.path.isfile(os.path.join(carpeta, n)))
     nombres.sort(key=lambda n: n.upper() != PRIMERO)      # (sort es estable)
     datos = [open(os.path.join(carpeta, n), "rb").read() for n in nombres]
-    for n, ovl in zip(("W2.OVL", "W2.OVT", "W31.OVL", "W32.OVL", "W33.OVL", "W1J.OVL"), ovls):     # los módulos de los mundos 2 y 3 (de esta compilación)
+    for n, ovl in zip(("W2.OVL", "W2.OVT", "W31.OVL", "W32.OVL", "W33.OVL", "W1J.OVL", "W34.OVL"), ovls):     # los módulos de los mundos 2 y 3 (de esta compilación)
         nombres.append(n)
         datos.append(open(ovl, "rb").read())
     assert len(nombres) <= 255, len(nombres)

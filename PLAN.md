@@ -212,6 +212,90 @@ hundidos, hasta la fortaleza del volcán.
       19 enemigos de todos los tipos (como mucho 2 grandes en pantalla);
       altares en 55, 99 y 128. Cuentas: sobre el río (desde una balsa), arriba
       de una cadena en plena subida y en una repisa bajo un caldero.
+      **Ajustes del 2026-12-15:** balsas hundibles (fijas, se mecen, se hunden
+      ~1,5 s al pisarlas y vuelven; arte aprobado, `tools/propuesta_balsas.py`);
+      **sin Forjador** (sus tres puestos pasan a Lanceros o Escuderos);
+      la lava sube por tabla de scroll en Y (fase 2). La repisa de la columna
+      80 baja a la fila 5; la banda de juego empieza en la línea 88 (filas
+      4-12 del nivel) y la ladera sólo conserva 16 líneas (72-87).
+      **Fase 1 hecha** (módulo OVL8 `src/colada.s`, `W34.OVL`; arte en
+      `tools/colada.py`; `niveles/w3l4.txt` sale de `mapa_w3l4.py --nivel`;
+      `make W3=4`): fondo, basalto, repisas, cadenas, pórtico y la lava quieta
+      en la fila 12. Faltan: lava que sube, balsas, calderos, enemigos,
+      erupción y salida (fases 3-6).
+      **Fase 2 hecha** (2026-12-16): la lava sube por la tabla de scroll en
+      Y (`LS_CTRL` = 3): desde la línea `lava_l` hasta la 239, cada bloque de
+      8 líneas apunta a la fila 27 (cresta) y luego a la 28 (costra repetida),
+      sin escribir tiles. Objetivo = `LAVA4_TAB[columna de Yara]` (generado
+      por `colada.py` desde `mapa_w3l4.lava`); sube 1 px cada 4 frames y baja 1
+      cada 2. Yara pierde una vida si `y_wy >= línea - 50` (pies 6 px dentro),
+      y al reaparecer la lava vuelve a la altura de su columna
+      (`pierde_vida` se exporta desde player.s). Medido en el emulador: sube
+      sin cortes ni artefactos y mata; el módulo ocupa ~0,6 KB.
+      **Fase 4 hecha** (2026-12-16): tres calderos (chorros en las columnas 105,
+      112 y 123; el de la 112 junto a la repisa de la cuenta, no encima): cuelgan
+      de cadenas en las filas 4-5 (metatiles CAL_*, el mapa los trae) y el módulo
+      pone el chorro con `cambia` en un ciclo de 150 frames (0-69 fríos, 70-99
+      aviso: rojo y gota, 100-149 chorro, cuadro nuevo cada 16 frames); quema con
+      `jug_dano` si Yara lo cruza. Cada caldero empieza en un punto distinto.
+      **La lava se mueve despacio** (pedido del usuario: no es agua): sube 1 px
+      cada 8 frames y baja 1 cada 4; la cresta cambia de cuadro cada 20 frames;
+      burbujas cada 4. Vale para cualquier lava en movimiento que se añada.
+      **Fase 5 hecha en parte** (2026-12-16): enemigos en el mapa (`ENEMIGOS`
+      de `mapa_w3l4.py`; letras s p a l e en el txt; el Forjador pasa a Lancero
+      en la 102 y a Escudero en la 168). Soldado y Perro como siempre
+      (`dibuja_w1`); Arquero con el dibujo del 3-1; Lancero (3-2) y Escudero
+      (3-3) son soldados con marca en la fila de la lista (bit 6 Lancero, bit 7
+      Escudero) y se dibujan con `W3L4E.DAT` (21 cuadros, 4 búferes en los
+      patrones 18, 63, 83 y 127; `N_ENE` = 3). Con balsas a la vista (cámara en
+      x 208-847) los enemigos se quedan en los sprites 11-31; sin ellas pueden
+      llegar al 47 y `balsas` no se dibuja. **Los 4 murciélagos** (letra m: 36, 48,
+      78 y 148; cuadros desde `F_MUR` en `W3L4E.DAT`) caben tras compactar
+      calderos y tablas. Probado el 2026-12-16: con las 4 balsas a la vista,
+      el Arquero y los murciélagos (hasta 44 sprites activos) se ven las 4
+      balsas completas; máximo 16 sprites en la línea de las balsas (el tope
+      del hardware): si Yara se hunde con una, sus sprites bajan a esa línea
+      y podría faltar alguna pieza de balsa un instante (no se vio).
+      **Fase 6 hecha en parte** (2026-12-16): la erupción (`erupcion` en
+      colada.s) sale cada 512 frames (8,5 s): destello blanco por `vid_fade`
+      (nivel $18, 3 frames por paso), `FX_IMPACTO` y 60 frames de temblor de
+      3 px en X (`sacude` suma `sh_l/sh_h` al scroll de cada franja);
+      medido en el emulador (imagen 100-145 de brillo y 3 px de
+      desplazamiento). Para hacer sitio: `bal_x` común a las balsas, variables
+      de las balsas sobre las de los enemigos y la tabla del cielo ignora
+      saltos de una unidad de color (15 cambios en vez de 21).
+      **Al módulo OVL8 le quedan 3 bytes**: cualquier cosa nueva exige sitio.
+      Salida (2026-12-16): las frases del pórtico de **todos** los mundos
+      salen ya de la PSRAM: `tools/frases.py` genera `FRASES.TXT` (15 registros
+      de 64 bytes, largo + letras; mundo * 5 + nivel; largo 0 = sin frase) y
+      `salida.s` lo abre con `abre`, suma el desplazamiento al puerto y escribe
+      2 letras por frame releyendo el puntero. Liberó ~100 bytes del residente
+      (RODATA acaba en $5956 de $59BF). En el volcán el texto se centra con el
+      scroll de su fila (tabla `sh_cam`: cam / 4 en el 3-1 y el 3-4, / 2 en
+      el 3-2, / 8 en el 3-3); comprobado en pantalla el 3-2, 3-3, 3-4 y el 1-1
+      (`probar_salida.py`: todo bien salvo «pórtico al final del nivel», del
+      nivel fantasma y ajeno a este cambio). El 3-1 no se pudo ver (un soldado
+      mata a Yara junto al pórtico en la prueba; usa el mismo cam / 4 que el
+      3-4). Los registros vacíos (1-5, 2-2 a 2-4, 3-5) no
+      muestran frase. Progreso 14 comprobado (2026-12-16, `make`: CONTINUAR entra al 3-4,
+      lo supera, progreso 14 y vuelve al título).
+      **Fase 3 hecha** (2026-12-16): 4 balsas fijas de 2 columnas (33, 37, 45 y
+      49; `mapa_w3l4.BALSAS`, 'b' en el txt = suelo invisible de la fila 11) con
+      el arte aprobado: 4 sprites de 8x8 cada una (32-47; los enemigos del 3-4
+      deberán quedarse en el 11-31: `actors.s` llega hasta el 39 y el residente
+      no tiene bytes para recortarlo), roca en la paleta 4 (la 5 es el pelo de Yara; `W3L4S.CHR`, que el
+      módulo vuelve a leer al reaparecer) y fuego en la 6. La costra de la lava
+      son 3 filas de tiles (28-30 del tilemap; las 29 y 30 van en `W3D.SKY`) y
+      la paleta de fondo 3 lleva el color vivo primero: su 3.er color es la
+      entrada 15, el fondo que cambia la IRQ por líneas. Se mecen 1 px; al
+      pisarlas ceden 2 px, avisan (tiemblan y parpadean al rojo, ~1 s), se
+      hunden (a los 62 frames pierden el suelo) y quedan burbujas y vapor; a
+      los 200 frames vuelven. La lava descansa en el río (columnas 29-54) a la
+      línea 205, 5 px bajo las balsas, y sus tiles llevan prioridad (índices
+      240+): la cresta tapa a la balsa al hundirse. Yara se dibuja hundida con
+      ella (`y_hunde`). Los 16 sprites son todos los del 3-4 fuera de los
+      enemigos; con Arquero y murciélagos en el río hay que vigilar el límite
+      de 16 por línea.
     - **3-5, reglas del jefe aprobadas el 2026-12-13** (tiempos de partida,
       sin probar). Yara con 4 corazones; cada golpe quita 1; si muere, se
       reinicia **la fase en la que estaba**.

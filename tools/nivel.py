@@ -378,6 +378,7 @@ CS_HUECO = {4: 133, 2: 134, 1: 135, 3: 141, 0: 142, 5: 143}   # huecos del puent
 MT_PUENTE = 128                            # los puentes del 3-3 (comba): 128-159; caídos, 160-191
 FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
 MURALLAS = "build/murallas.json"          # el 3-3 (tools/murallas.py)
+COLADA = "build/colada.json"              # el 3-4 (tools/colada.py)
 
 
 def tabla_w3(mts, ruta=VOLCAN):
@@ -695,6 +696,67 @@ def construye_murallas(ruta, idx):
     return ancho, ini, m, trampas
 
 
+def construye_colada(ruta, idx):
+    """El 3-4: cornisas de basalto, repisas, cadenas y la lava de la fila 12."""
+    filas = [l.rstrip() for l in open(ruta, encoding="utf-8")
+             if l.strip() and not l.startswith(";")]
+    assert len(filas) == FILAS, (ruta, len(filas))
+    ancho = max(len(f) for f in filas)
+    assert 20 <= ancho <= 182, ancho
+    g = [list(f.ljust(ancho, ".")) for f in filas]
+    m = [[0] * ancho for _ in range(FILAS)]
+    ini, trampas = (1, 10), []
+    for c in range(ancho):
+        for r in range(FILAS):
+            ch = g[r][c]
+            if ch == "P":
+                ini = (c, r)
+                continue
+            if ch == ".":
+                continue
+            assert r >= 4, "%s: %r en la fila %d (no se ve: col %d)" % (ruta, ch, r, c)
+            par = 0                             # posición en su tira de iguales
+            while c > par and g[r][c - par - 1] == ch:
+                par += 1
+            if ch == "#":
+                if g[r - 1][c] != "#":
+                    n = "BASALTO_%d" % (c % 4)
+                elif g[r - 2][c] != "#":
+                    n = "BASALTO_NUCLEO"
+                else:
+                    n = "BASALTO_CUERPO"
+            elif ch == "-":
+                n = "REPISA"
+            elif ch == "|":
+                n = "CADENA"
+            elif ch == "~":
+                assert r == 12, "%s: lava fuera de la fila 12 (col %d)" % (ruta, c)
+                n = "PRIO_LAVA_%d" % (c % 4)    # (con prioridad: tapa a las balsas)
+            elif ch == "b":
+                n = "BALSA"
+            elif ch == "m":                     # murciélago: un Arquero con el bit 7 de la fila
+                trampas.append((3, c, r | 0x80))
+                continue
+            elif ch in "spale":                 # enemigos de pie sobre lo de debajo; el Lancero (bit 6) y
+                assert g[r + 1][c] in "#-", "%s: enemigo sin suelo (col %d)" % (ruta, c)   # el Escudero
+                trampas.append((ENEMIGOS.get(ch, 1), c, r | {"l": 0x40, "e": 0x80}.get(ch, 0)))    # (bit 7) son soldados con marca
+                continue
+            elif ch in "uvwy":                  # el caldero: cadenas y cuerpo
+                n = ("CAL_CAD_0", "CAL_CAD_1", "CAL_I", "CAL_D")["uvwy".index(ch)]
+            elif ch == "E":
+                r0 = r
+                while g[r0 - 1][c] == "E":
+                    r0 -= 1
+                n = "PUERTA_%d%d" % (r - r0, par)
+            elif ch in OBJETOS:
+                n = OBJETOS[ch]
+            else:
+                raise SystemExit("%s: carácter %r en fila %d col %d" % (ruta, ch, r, c))
+            m[r][c] = idx[n]
+    trampas.sort(key=lambda e: (e[1], e[0]))
+    return ancho, ini, m, trampas
+
+
 def main(argv):
     sim = simbolos(argv[2])
     mts = lee_metatiles(argv[1], sim)
@@ -736,6 +798,7 @@ def main(argv):
         out.append("MT_W3_LOSA = %d" % idx3["LOSA_I"])  # _D, temblando _I y _D
         tablaf, idxf = tabla_w3(mts, FORJAS)
         tablam, idxm = tabla_w3(mts, MURALLAS)
+        tablac, idxc = tabla_w3(mts, COLADA)
         out.append("MT_MU_PUENTE = %d" % MT_PUENTE)     # (la familia: y el caído, + 32)
         out.append("MT_MU_POSTEV = 192")               # y + 8 ennegrecidos; la soga, 208
         out.append("MT_MU_SOGAV = 208")
@@ -748,6 +811,9 @@ def main(argv):
                     tv[dl_ | e_ << 3] = ROPE_PAIRS.index(((dl_ + 1) // 2, (dr_ + 1) // 2))
         out.append("  .byte " + ",".join(map(str, tv)))
         out.append(".endmacro")
+        out.append("MT_CO_BALSA = %d" % idxc["BALSA"])   # (el 3-4: el suelo invisible de las balsas)
+        for n in ("CAL_I", "CAL_D", "CAL_IV", "CAL_DV", "CHORRO_A", "CHORRO_B", "GOTA", "SALPICA"):
+            out.append("MT_CO_%s = %d" % (n, idxc[n]))    # (el 3-4: el caldero y su chorro)
         for n in ("FUEGO",):    # los que cambia el fuego
             out.append("MT_MU_%s = %d" % (n, idxm[n]))
     macros = []
@@ -776,6 +842,11 @@ def main(argv):
             ancho, (ci, ri), m, enemigos = construye_murallas(ruta, idxm)
             mts_n = tablam
             anim, version = json.load(open(MURALLAS))["anim"], 3   # la lava y los incendios
+        elif ruta in w3 and nombre == "W3L4":
+            import json
+            ancho, (ci, ri), m, enemigos = construye_colada(ruta, idxc)
+            mts_n = tablac
+            anim, version = json.load(open(COLADA))["anim"], 3     # la lava
         elif ruta in w3:
             import json
             ancho, (ci, ri), m, enemigos = construye_w3(ruta, idx3)
