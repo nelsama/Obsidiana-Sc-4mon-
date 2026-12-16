@@ -219,7 +219,7 @@ output/sd/FRASES.TXT: tools/frases.py
 
 # Música y efectos (aprobados el 2026-11-30): MUSICA.SND va a la SD y
 # musica.inc (efectos, notas y acordes) a sound.s.
-$(G)/musica.inc output/sd/MUSICA.SND: tools/musica.py tools/sid_motor.py src/hardware.s
+$(G)/musica.inc output/sd/MUSICA.SND output/sd/MUSICA3.SND: tools/musica.py tools/sid_motor.py src/hardware.s
 	@mkdir -p $(G) output/sd
 	python tools/musica.py $(G)/musica.inc output/sd/MUSICA.SND
 

@@ -17,6 +17,7 @@
 ; música de esa voz sigue su camino sin escribir en el SID, y vuelve a sonar
 ; con su nota siguiente.
 .include "hardware.s"
+.import carga_musica
 .export snd_init, snd_play, snd_frame, snd_pista
 .exportzp snd_vol
 
@@ -38,6 +39,7 @@ m_i     = $F2               ; instrumento (o la tabla de patrones)
 .bss
 s_row:  .res 13             ; la fila del efecto que empieza (snd_play)
 pista:  .res 1              ; $FF = sin música
+mus_set: .res 1             ; el archivo que hay en MUS: 0 MUSICA.SND, 1 MUSICA3.SND (mundo 3)
 m_fp:   .res 1              ; frames por paso
 m_tic:  .res 1              ; frames hasta el siguiente paso
 m_frm:  .res 1              ; frames (vibrato)
@@ -132,6 +134,8 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
     sta voz_fx+1
     lda #$FF
     sta pista
+    lda #0
+    sta mus_set             ; (carga_yara leyó MUSICA.SND)
     lda #$0F
     sta snd_vol
     rts
@@ -331,6 +335,20 @@ fx_n:   .res N_FX           ; veces que sonó cada efecto (para las pruebas)
     sta voz_fx+1
     rts
 @hay:
+    ldx #0                  ; ¿de qué archivo es? (las del mundo 3, de MUSICA3.SND, cuentan desde 0)
+    cmp #PISTA_VOLCAN_A
+    bcc @set
+    inx
+    sbc #PISTA_VOLCAN_A
+@set:
+    cpx mus_set
+    beq @ya
+    pha                     ; se cambia el archivo de MUS (las voces están sueltas)
+    stx mus_set
+    txa
+    jsr carga_musica
+    pla
+@ya:
     asl                     ; la cabecera
     tay
     lda MUS+1,y

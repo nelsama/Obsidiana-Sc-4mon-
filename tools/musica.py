@@ -403,6 +403,120 @@ def suspenso():
                    filtro=(300, 600, 400, 0.7), voz_fx=(0, 1))
 
 
+# ------------------------------------------------------------ 10-12. el volcán (mundo 3)
+# Tres pistas graves que suben de tensión (motivo del tiburón, bajo cromático de castillo, tema
+# heroico). Van en MUSICA3.SND (se cambia por MUSICA.SND al entrar y salir del mundo 3: no caben
+# juntas en la RAM); sus números de pista (PISTA_VOLCAN_*) cuentan desde 9 y en ese archivo desde 0.
+def bajo_dict(ac, patron, octava=1):
+    out = []
+    for a in ac:
+        n = acorde(a, octava)
+        d = {"r": _nom(n[0]), "o": _nom(n[0] + 12), "q": _nom(n[2]), "s": _nom(n[0] + 1), "-": "-", ".": "."}
+        out += [d[t] for t in patron.split()]
+    return out
+
+
+def tiburon(ac, longitudes):
+    """El motivo del tiburón: la raíz de cada compás (octava 3) y su semitono, alternados; cuanto
+    más corta la nota, más cerca parece."""
+    out = []
+    for a, l in zip(ac, longitudes):
+        r = acorde(a, 3)[0]
+        for k in range(16 // l):
+            out += larga((_nom(r + (k & 1)), l))
+    return out
+
+
+def baja(nota, octavas):
+    return _nom(midi(nota) - 12 * octavas)
+
+
+def graves(ac, desde, patron="N - . . . . . . N - . . S . . ."):
+    """Notas graves de metal (octava 3) en cada compás desde el `desde`, con la caja; antes, sólo la caja."""
+    out = []
+    for k, a in enumerate(ac):
+        n = _nom(acorde(a, 3)[0])
+        out += [(n if t == "N" else t) if k >= desde else ("S" if t == "S" else ".") for t in patron.split()]
+    return out
+
+
+# ------------------------------------------------------------ 3-1 y 3-2
+def volcan_a():
+    """Mi menor. Ocho compases de tiburón (Mi-Fa en el grave, cada vez más deprisa, sólo con latidos de
+    timbal) y ocho de tema grave de metal con el bajo al galope."""
+    ac = ["Em", "Em", "C", "D", "Em", "Em", "C", "B", "Em", "Em", "G", "D", "C", "C", "B", "B"]
+    mel = tiburon(ac[:8], [4, 4, 2, 2, 2, 2, 1, 1])
+    for fr in ([("E3", 8), ("G3", 4), ("B3", 4)], [("E4", 8), ("D4", 4), ("B3", 4)],
+               [("G3", 8), ("B3", 4), ("D4", 4)], [("F#4", 8), ("A3", 4), ("D4", 4)],
+               [("C4", 8), ("G3", 4), ("E3", 4)], [("C4", 4), ("D4", 4), ("E4", 8)],
+               [("B3", 8), ("D#4", 4), ("F#4", 4)], [("F#4", 4), ("F4", 4), ("E4", 4), ("D#4", 4)]):
+        mel += larga(*fr)
+    suave = bajo_dict(ac[:8], "r . . . . . . . . . . . . . . .")
+    ritmo1 = pasos(["T . . . . . T . T . . . . . T ."] * 8)
+    galope = bajo_dict(ac[8:], "r r o r r o r r r r o r r o q r")
+    ritmo2 = pasos(["K . . . . . . . K . . . . . . ."] * 8)
+    bajo = bajo_con(suave, ritmo1) + bajo_con(galope, ritmo2)
+    bajo_d = percusion(Inst("sierra", 0, 5, 7, 4, filtro=True, vol=1.0))
+    caja = percusion(None, 0.9)
+    caja["_"] = Inst("pulso", 0, 5, 4, 5, pw=0.35, vol=0.5)
+    mel_i = Inst("sierra", 2, 7, 10, 6, vib=0.12, vib_v=6, vol=0.8)
+    return Cancion("volcan_a", 5, [(mel_i, mel), (caja, graves(ac, 8)), (bajo_d, bajo)],
+                   filtro=(380, 1000, 140, 0.8))
+
+
+# ------------------------------------------------------------ 3-3 y 3-4
+def volcan_b():
+    """Do menor: bajo cromático en semicorcheas (como el castillo de Mario) con bombo y caja, tema grave
+    con tritonos (Do-Fa#) y una subida cromática antes de repetir."""
+    ac = ["Cm", "Cm", "Db", "G", "Cm", "Cm", "Ab", "G", "Fm", "Fm", "Db", "G", "Cm", "Db", "G", "G"]
+    bajo = bajo_con(bajo_dict(ac, "r r s r r s r r r r s r r o s r"),
+                    pasos(["K . . . S . . . K . . . S . H H"] * 16))
+    bajo_d = percusion(Inst("pulso", 0, 6, 8, 5, pw=0.3, filtro=True, vol=1.0))
+    caja = percusion(None, 0.9)
+    caja["_"] = Inst("sierra", 0, 5, 3, 5, vol=0.5)
+    mel = []
+    for fr in ([("C4", 8), ("G3", 4), ("F#3", 4)], [("G3", 4), ("A#3", 4), ("C4", 8)],
+               [("C#4", 8), ("G#3", 4), ("G3", 4)], [("B3", 4), ("D4", 4), ("G3", 8)],
+               [("C4", 4), ("D#4", 4), ("G4", 8)], [("F#4", 8), ("F4", 4), ("D#4", 4)],
+               [("G#3", 4), ("C4", 4), ("D#4", 4), ("C4", 4)], [("D4", 4), ("B3", 4), ("G3", 4), ("B3", 4)],
+               [("F3", 8), ("G#3", 4), ("C4", 4)], [("F4", 8), ("D#4", 4), ("C#4", 4)],
+               [("C#4", 4), ("F4", 4), ("G#4", 8)], [("G4", 4), ("F4", 4), ("D4", 4), ("B3", 4)],
+               [(n, 2) for n in ("C3", "C#3", "D3", "D#3", "E3", "F3", "F#3", "G3")],
+               [(n, 2) for n in ("G#3", "A3", "A#3", "B3", "C4", "C#4", "D4", "D#4")],
+               [("D4", 4), ("B3", 4), ("G3", 4), ("B3", 4)], [("G3", 8), ("F#3", 4), ("G3", 4)]):
+        mel += larga(*fr)
+    mel_i = Inst("pulso", 1, 7, 9, 6, pw=0.4, barrido=0.002, vib=0.1, vib_v=6, vol=0.85)
+    return Cancion("volcan_b", 4, [(mel_i, mel), (caja, graves(ac, 0, "N - . N - . N - . . S . . S . . .")),
+                                   (bajo_d, bajo)], filtro=(600, 1300, 180, 0.7))
+
+
+# ------------------------------------------------------------ 3-5, el General
+def volcan_jefe():
+    """Fa# menor, la más rápida: cuatro compases de tiburón que se aceleran hasta el golpe, y el tema
+    heroico, grave y de metal, sobre un bajo cromático, bombo a negras y redobles de timbal."""
+    ac = ["F#m"] * 4 + ["F#m", "F#m", "D", "E", "F#m", "F#m", "D", "C#", "Bm", "Bm", "D", "E"]
+    mel = tiburon(ac[:4], [4, 2, 1, 1])
+    for fr in ([("F#5", 4), ("C#6", 4), ("A5", 2), ("F#5", 2), ("A5", 4)],
+               [("C#6", 8), ("A5", 4), ("F#5", 4)], [("D6", 4), ("A5", 4), ("F#5", 4), ("A5", 4)],
+               [("B5", 4), ("G#5", 4), ("E6", 8)], [("F#6", 4), ("C#6", 4), ("A5", 4), ("C#6", 4)],
+               [("E6", 2), ("F#6", 2), ("E6", 4), ("C#6", 8)], [("D6", 4), ("F#6", 4), ("A6", 4), ("F#6", 4)],
+               [("F6", 4), ("G#5", 4), ("C#6", 8)], [("B5", 4), ("D6", 4), ("F#6", 8)],
+               [("E6", 4), ("D6", 4), ("C#6", 4), ("B5", 4)], [("A5", 4), ("D6", 4), ("F#6", 4), ("A6", 4)],
+               [("G#6", 8), ("E6", 4), ("B5", 4)]):
+        mel += larga(*[(baja(n, 2), l) for n, l in fr])
+    ritmos = []
+    for k in range(16):
+        ritmos.append("T . . . . . T . T . . . . . T ." if k < 4 else
+                      ("K . T . K . T . K T K T T T T T" if k % 4 == 3 else "K . . . K . . . K . . . K . T T"))
+    bajo = bajo_con(bajo_dict(ac, "r r r s r r r s r r o s r q o s"), pasos(ritmos))
+    bajo_d = percusion(Inst("sierra", 0, 4, 8, 4, filtro=True, vol=1.0), 1.1)
+    caja = percusion(None, 1.0)
+    caja["_"] = Inst("pulso", 0, 4, 5, 4, pw=0.3, vol=0.55)
+    mel_i = Inst("sierra", 1, 6, 11, 5, vib=0.15, vib_v=7, vol=0.8)
+    return Cancion("volcan_jefe", 3, [(mel_i, mel), (caja, graves(ac, 4, "N - . N - . N - . . S . S S S S")),
+                                      (bajo_d, bajo)], filtro=(450, 1300, 96, 0.8))
+
+
 # ------------------------------------------------------------ efectos
 HW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "hardware.s")
 
@@ -455,23 +569,31 @@ def efectos(aco):
     return [tabla[k] for k in orden], fx
 
 
-def canciones():
-    """Las canciones en el orden de PISTA_* (src/hardware.s)."""
+def canciones(volcan=False):
+    """Las canciones en el orden de PISTA_* (src/hardware.s): las de MUSICA.SND, o con volcan=True
+    las del mundo 3 (MUSICA3.SND, desde PISTA_VOLCAN_A)."""
     p = constantes("PISTA_")
     fn = {"HISTORIA": historia, "ALDEA": aldea, "VIAJE": viaje, "CAZADOR": cazador,
           "VICTORIA": victoria, "SERPIENTE": serpiente, "TEMPLO_A": templo_a, "TEMPLO_B": templo_b,
-          "SUSPENSO": suspenso}
-    return [fn[k]() for k in sorted(p, key=p.get)]
+          "SUSPENSO": suspenso, "VOLCAN_A": volcan_a, "VOLCAN_B": volcan_b, "VOLCAN_JEFE": volcan_jefe}
+    w3 = p["VOLCAN_A"]
+    return [fn[k]() for k in sorted(p, key=p.get) if (p[k] >= w3) == volcan]
 
 
-def datos():
-    """(MUSICA.SND, efectos, acordes, base)."""
+def datos(volcan=False):
+    """(MUSICA.SND o, con volcan=True, MUSICA3.SND; efectos, acordes, base). Los dos archivos
+    comparten los acordes (van en el código): el del mundo 3 no puede añadir ninguno."""
     mus = constantes("MUS")
     base = mus[""]
     aco = S.Acordes()
     sfx, fx = efectos(aco)
     snd = S.compila(canciones(), aco, NOTAS, ACORDES, midi, base)
     assert len(snd) <= mus["_MAX"], "MUSICA.SND: %d bytes, caben %d" % (len(snd), mus["_MAX"])
+    if volcan:
+        n = len(aco.lista)
+        snd = S.compila(canciones(True), aco, NOTAS, ACORDES, midi, base)
+        assert len(aco.lista) == n, "MUSICA3.SND añade acordes"
+        assert len(snd) <= mus["_MAX"], "MUSICA3.SND: %d bytes, caben %d" % (len(snd), mus["_MAX"])
     return snd, sfx, fx, aco, base
 
 
@@ -503,8 +625,8 @@ def acordes_lista(aco):
     return [list(a or (0,)) for a in aco.lista]
 
 
-def motor():
-    snd, sfx, fx, aco, base = datos()
+def motor(volcan=False):
+    snd, sfx, fx, aco, base = datos(volcan)
     return S.Motor(snd, base, sfx, acordes_lista(aco)), fx
 
 
@@ -520,6 +642,11 @@ def wavs(carpeta):
         frames = len(c.voces[0][1]) * c.fp * vueltas + 90
         guarda(os.path.join(carpeta, "%s.wav" % nombre.lower()), S.toca(m, frames))
         print("%-9s %5.1f s" % (nombre.lower(), frames / 60))
+    p3 = constantes("PISTA_")["VOLCAN_A"]
+    for k, c in enumerate(canciones(True)):
+        m, fx = motor(True)
+        m.pon_pista(k)
+        guarda(os.path.join(carpeta, "%s.wav" % c.nombre), S.toca(m, len(c.voces[0][1]) * c.fp * 2 + 60))
     m, fx = motor()
     orden = ["JADE", "VIDA", "FRUTA", "ALTAR", "SALTO", "ESTOCADA", "EN_HERIDO", "HERIDA", "SELLO", "FIN"]
     ef, fr = {}, 10
@@ -543,6 +670,9 @@ def main(a):
     escribe_inc(a[0], snd, sfx, aco)
     open(a[1], "wb").write(snd)
     print("MUSICA.SND: %d bytes en $%04X (acordes: %d)" % (len(snd), base, len(aco.lista)))
+    snd3 = datos(True)[0]
+    open(os.path.join(os.path.dirname(a[1]), "MUSICA3.SND"), "wb").write(snd3)
+    print("MUSICA3.SND: %d bytes" % len(snd3))
 
 
 if __name__ == "__main__":

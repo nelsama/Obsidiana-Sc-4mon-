@@ -28,7 +28,7 @@
 .import vid_w2, vid_gfx, vid_anim, pon_celda, input_read, vid_frame, vid_fundido, vid_negro, vid_colores
 .importzp c_fila, c_col, c_pal, joy
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
-.export carga_tab, carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
+.export carga_musica, carga_tab, carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
 .export w2e_ps, carga_spr_tras_morir
 .import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__, __OVL7_SIZE__
 .export carga_w3, carga_jefe, abre
@@ -462,6 +462,27 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     sta c_max+1
     lda #<n_tab
     ldx #>n_tab
+    jmp lee
+.endproc
+
+; Las canciones en MUS: A = 0, MUSICA.SND; A = 1, MUSICA3.SND (las del mundo 3). Las dos no caben
+; juntas en la RAM; snd_pista cambia de archivo al pasar de unas a otras (unos milisegundos).
+.proc carga_musica
+    pha
+    lda #<MUS
+    ldx #>MUS
+    jsr destino
+    lda #<MUS_MAX
+    sta c_max
+    lda #>MUS_MAX
+    sta c_max+1
+    pla
+    bne @w3
+    lda #<n_mus
+    ldx #>n_mus
+    jmp lee
+@w3:lda #<n_mus3
+    ldx #>n_mus3
     jmp lee
 .endproc
 
@@ -1120,6 +1141,7 @@ n_han:  .byte "H?.AN1", 0
 n_dat: .byte "OBSIDIAN.DAT", 0
 n_ani: .byte "YARA.ANI", 0
 n_mus: .byte "MUSICA.SND", 0
+n_mus3: .byte "MUSICA3.SND", 0
 n_muerte: .byte "MUERTE.ANI", 0
 n_chr: .byte "W1.CHR", 0
 n_spr: .byte "W1S.CHR", 0

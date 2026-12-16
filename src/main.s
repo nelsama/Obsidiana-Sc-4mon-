@@ -309,6 +309,22 @@ con_ram:
     lda #PISTA_CAZADOR
     bne @musica
 @m2:
+    cpx #3
+    bne @m2b
+    lda niv_num             ; mundo 3: 3-1 y 3-2, el tiburón; 3-3 y 3-4, el bajo cromático; 3-5, el General
+    cmp #3
+    bcc @v_a
+    cmp #5
+    bcs @v_jefe
+    lda #PISTA_VOLCAN_B
+    bne @musica
+@v_a:
+    lda #PISTA_VOLCAN_A
+    bne @musica
+@v_jefe:
+    lda #PISTA_VOLCAN_JEFE
+    bne @musica
+@m2b:
     lda niv_num             ; mundo 2: el 2-5 es el de la Serpiente
     cmp #5
     bne @viaje

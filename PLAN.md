@@ -2394,3 +2394,17 @@ CANTERA, 3-2 LA FORJA, 3-3 LAS MURALLAS, 3-4 LA COLADA, 3-5 LA MASCARA.
   elegido; izquierda/derecha entre nodos, derecha bloqueada ante el 3-3 cerrado y FIRE
   entra al 3-2; el mapa del 2 (progreso 8) sigue igual. Sin probar: el camino que se
   dibuja al superar un nivel y la lava en movimiento (no se vio), ni en la placa.
+
+### Música del mundo 3 (2026-12-16)
+Tres pistas graves aprobadas por WAV (`graficos/propuestas/musica3`): `PISTA_VOLCAN_A` (3-1 y 3-2: Mi
+menor, motivo del tiburón que se acelera y tema grave de metal), `PISTA_VOLCAN_B` (3-3 y 3-4: Do
+menor, bajo cromático en semicorcheas, tritonos) y `PISTA_VOLCAN_JEFE` (3-5: Fa# menor, la más rápida,
+el tiburón acelera hasta el golpe y entra el tema heroico con redobles de timbal). Definidas en
+`tools/musica.py` (`volcan_a/b/jefe`).
+- No caben con las otras en `MUS` (2.779 B de 3.032): van en `MUSICA3.SND` (1.609 B). `snd_pista`
+  cambia el archivo de `MUS` (`carga_musica`, `mus_set`) al pasar de una pista < 9 a una ≥ 9 y al
+  revés (la fanfarria, el mapa y el título son del primero); en el segundo la pista cuenta desde 0.
+  Comparten la tabla de acordes del código: `musica.py` comprueba que las del 3 no añaden ninguno.
+- `main.s` elige la pista por nivel. Probado en el emulador: en el mapa del 3 `MUS` tiene
+  `MUSICA.SND` y al entrar al 3-2 `MUSICA3.SND`. Sin oír en la placa; sin probar el 3-3 a 3-5 ni la
+  vuelta a `MUSICA.SND` tras la fanfarria.

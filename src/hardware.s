@@ -102,6 +102,11 @@ PISTA_SERPIENTE = 5         ; 2-5, el jefe del mundo 2
 PISTA_TEMPLO_A = 6          ; 2-1 y 2-2, marcha del templo hundido
 PISTA_TEMPLO_B = 7          ; 2-3 y 2-4, la persecución
 PISTA_SUSPENSO = 8          ; 2-5, mientras la Serpiente sale de la poza
+; Las del mundo 3 están en MUSICA3.SND (no caben juntas con las otras en MUS): snd_pista cambia de
+; archivo por sí sola; allí cuentan desde 0 (número de pista - PISTA_VOLCAN_A).
+PISTA_VOLCAN_A = 9          ; 3-1 y 3-2, el tiburón y el tema grave
+PISTA_VOLCAN_B = 10         ; 3-3 y 3-4, el bajo cromático
+PISTA_VOLCAN_JEFE = 11      ; 3-5, el General
 
 ; --- Bits de joy / joy_new (input.s) ---
 J_LEFT  = $01
