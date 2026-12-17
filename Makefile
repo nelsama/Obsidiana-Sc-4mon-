@@ -209,7 +209,7 @@ $(G)/menu2.inc: tools/menu2.py tools/mapa_tab.py tools/menu.py src/hardware.s to
 $(G)/menu3.inc: tools/menu3.py tools/mapa_tab.py tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt $(G)/yara.txt
 	python tools/menu3.py $@
 
-$(G)/historia.inc: tools/historia.py src/hardware.s tools/menu.py tools/gfx.py tools/tiles_anim.py tools/propuesta_interludio1.py tools/propuesta_interludio2.py $(G)/yara.txt gfx/paletas.txt
+$(G)/historia.inc: tools/historia.py src/hardware.s tools/menu.py tools/gfx.py tools/tiles_anim.py tools/propuesta_interludio1.py tools/propuesta_interludio2.py tools/propuesta_final.py $(G)/yara.txt gfx/paletas.txt
 	python tools/historia.py $@
 
 # Las frases del pórtico de salida (a la PSRAM con el almacén; ver tools/frases.py).

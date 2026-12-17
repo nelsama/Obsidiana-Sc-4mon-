@@ -16,10 +16,10 @@ MB_CEL  = NIVEL + 32
 .import vid_fundido, vid_negro
 .import vid_init, vid_frame, vid_flush, vid_celda, vq_put, spr_prepara
 .import x5
-.import carga_menu, carga_anim_menu, carga_tab, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
+.import pag_car, carga_menu, carga_anim_menu, carga_tab, sav_lee, input_read, snd_frame, snd_play, snd_pista, anim_init, anim_pon
 .importzp v_lo, v_hi, joy_new, anim_base, niv_num
 .import mundo
-.export titulo, mapa, historia, interludio, interludio2
+.export titulo, mapa, historia, interludio, interludio2, final
 .exportzp progreso, p_visto, N_NIV_W1   ; (N_NIV_W1: la música del jefe, main.s)
 
 COL_CURSOR = 12
@@ -312,6 +312,12 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     bne paginas
 .endproc
 
+.proc final                 ; el final: la máscara partida, las cautivas, las canoas y FIN
+    lda #N_PAGINAS + N_INTER + N_INTER2 + 1
+    ldx #N_PAGINAS + N_INTER + N_INTER2 + N_FINAL + 1
+    bne paginas
+.endproc
+
 .proc historia
     lda #1
     ldx #N_PAGINAS + 1
@@ -322,7 +328,7 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     stx m_fin
 @pag:
     lda m_sel
-    ora #'0'                ; (en RAM: se cambia el dígito)
+    jsr pag_car             ; (en RAM: se cambia la letra)
     sta n_hpan+1
     lda #<n_hpan
     ldx #>n_hpan

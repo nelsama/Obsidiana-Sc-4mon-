@@ -1953,7 +1953,7 @@ gt5 = _v
 _v .set _v + 1
 gt6 = _v
 _v .set _v + 1
-lay = $5E00                ; (fuera de la ventana: el mapa del nivel mide aquí 20 columnas, y NIVEL llega a $62FF)
+lay = $5E00                ; (fuera de la ventana: el mapa del nivel mide aquí 20 columnas, y NIVEL llega a $637F)
 ; la colocación de cada búfer: patrones, sprites, (dx, dy, flags, patrón)...
 sal_ya = _v
 _v .set _v + 1

@@ -29,7 +29,7 @@
 .importzp c_fila, c_col, c_pal, joy
 .export yara_ps, muerte_ps, niv_ps, niv_ver, carga_yara, carga_menu, carga_juego, carga_nivel, sav_lee, sav_guarda
 .export carga_musica, carga_tab, carga_anim_menu, carga_anim_nivel, carga_liana, carga_fondo, sol_ps
-.export w2e_ps, carga_spr_tras_morir
+.export w2e_ps, carga_spr_tras_morir, pag_car
 .import __OVL2_RUN__, __OVL2_SIZE__, __OVL3_SIZE__, __OVL7_SIZE__
 .export carga_w3, carga_jefe, abre
 .export sav, mundo
@@ -424,7 +424,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     beq @menu
     cmp #$FF
     beq @menu2
-    ora #'0'                ; (el programa está en RAM: se cambia el dígito)
+    jsr pag_car             ; (el programa está en RAM: se cambia la letra de la página)
     sta n_hchr+1
     lda #<n_hchr
     ldx #>n_hchr
@@ -486,6 +486,16 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     jmp lee
 .endproc
 
+; El carácter del nombre de la página A de la historia (Hn.CHR): 1-9 y desde la 10, A-D.
+.proc pag_car
+    cmp #10
+    bcc @d
+    adc #'A' - 11           ; (C = 1)
+    rts
+@d: ora #'0'
+    rts
+.endproc
+
 ; Los tiles animados de la pantalla: A = 0, el mapa (hueco 0); A = n, la
 ; página n de la historia, su grupo Y (Hn.AN1 o Hn.AN2, en el hueco Y).
 .proc carga_anim_menu
@@ -493,7 +503,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     beq @mapa
     cmp #$FF
     beq @mapa2
-    ora #'0'
+    jsr pag_car
     sta n_han+1
     tya
     clc

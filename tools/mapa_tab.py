@@ -1,6 +1,6 @@
 """La tabla de un mapa de mundo (2 y 3) para src/menu.s: MAPn.TAB, en el almacén.
 
-Se copia a NIVEL ($59C0; el mapa del nivel, que durante el mapa del mundo no se usa) y menu.s
+Se copia a NIVEL ($5A40; el mapa del nivel, que durante el mapa del mundo no se usa) y menu.s
 la lee con direcciones fijas (MB_* en src/hardware.s). Disposición (desplazamientos):
     0  tramo_ini     5 bytes (3 * celda de inicio de cada tramo; el último, el total), 8 reservados
     8  nodos_fila    5
@@ -11,7 +11,7 @@ la lee con direcciones fijas (MB_* en src/hardware.s). Disposición (desplazamie
     32 celdas del camino: fila, columna, tile (como mucho 85)
        y tras ellas, los nombres (texto terminado en 0)
 """
-NIVEL = 0x59C0
+NIVEL = 0x5A40
 MAX_CELDAS = 85
 
 

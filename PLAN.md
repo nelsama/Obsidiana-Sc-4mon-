@@ -812,6 +812,15 @@ hundidos, hasta la fortaleza del volcán.
         tras morir en el 3-5 no se recarga W3S.CHR (pisaba patrones del General).
       - Choque que suelta la Lanza: alcance a 80 px (las puntas se tocan a ~75).
       - salida.s: el acarreo al calcular el registro de la frase se perdía.
+      **Páginas del final** (2026-12-17, sin comitear; vistas en el emulador, falta
+      jugarlas desde el 3-5): `tools/historia.py` (`final()`) pasa a H10-H13 (HA-HD)
+      las cuatro páginas aprobadas de `propuesta_final.py`; `menu.s` tiene `final`
+      (N_FINAL), que `main.s` llama al vencer al General, y `pag_car` (carga.s) da la
+      letra del archivo (1-9, A-D). Los grupos de tiles animados no cruzan una
+      página de 32 patrones (los fijos rellenan el hueco); las tablas de color
+      iguales se comparten. **Memoria:** el código llega a $5A3F (+$80): NIVEL,
+      MTT_*, ACT_LISTA, YANI, MANI y MUS suben $80 y MUS_MAX baja a 2904 B (la
+      música ocupa 2779). Queda: la animación final aprobada y su música.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

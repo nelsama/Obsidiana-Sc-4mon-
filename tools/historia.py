@@ -412,18 +412,9 @@ def desde_escenas(fases, lineas, grupos):
     por_grupo = {}
     for k, (sec, celdas) in enumerate(anim.items()):
         por_grupo.setdefault(grupos(celdas[0][0], k), []).append((sec, celdas))
-    for g in sorted(por_grupo):                  # sus tiles, seguidos
-        nombres = []
-        for k, (sec, celdas) in enumerate(por_grupo[g]):
-            n = "A%d_%d" % (g, k)
-            pg.tile(n, list(sec[0]))
-            nombres.append(n)
-            for f, c in celdas:
-                pg.pon(f, c, n, esc.tp[f][c])
-        filas = [[r for sec, _ in por_grupo[g] for r in sec[fase]] for fase in range(len(fases))]
-        pg.anim.append((nombres[0], filas, 7))
+    n_anim = sum(len(v) for v in por_grupo.values())
     # si no caben en 128 tiles, se juntan los fijos que menos se distinguen
-    libres = 128 - len(pg.T) - len({ch for l in lineas for ch in l if ch in TILDES})
+    libres = 128 - n_anim - len({ch for l in lineas for ch in l if ch in TILDES})
     cambia = {}
     while True:
         usos = {}
@@ -446,7 +437,30 @@ def desde_escenas(fases, lineas, grupos):
     for f, c, t in fijas:
         if t not in ya:
             ya[t] = "F%d" % len(ya)
-            pg.tile(ya[t], list(t))
+    libres_f = [(n, t) for t, n in ya.items()]         # los fijos, para rellenar huecos
+
+    def fijo():
+        n, t = libres_f.pop(0)
+        pg.tile(n, list(t))
+    # los grupos de animación, seguidos y sin cruzar una página de 32 patrones (los
+    # fijos rellenan el hueco hasta la página siguiente)
+    for g in sorted(por_grupo):
+        n = len(por_grupo[g])
+        assert n <= 32, "grupo %d: %d tiles" % (g, n)
+        while (len(pg.T) % 32) + n > 32:
+            fijo()
+        nombres = []
+        for k, (sec, celdas) in enumerate(por_grupo[g]):
+            nm = "A%d_%d" % (g, k)
+            pg.tile(nm, list(sec[0]))
+            nombres.append(nm)
+            for f, c in celdas:
+                pg.pon(f, c, nm, esc.tp[f][c])
+        filas = [[r for sec, _ in por_grupo[g] for r in sec[fase]] for fase in range(len(fases))]
+        pg.anim.append((nombres[0], filas, 7))
+    while libres_f:
+        fijo()
+    for f, c, t in fijas:
         pg.pon(f, c, ya[t], esc.tp[f][c])
     pg.texto(lineas)
     return pg
@@ -496,6 +510,30 @@ def interludio2():
     return [p1, p2, p3]
 
 
+def final():
+    """El final tras vencer al General (tools/propuesta_final, aprobado el 2026-12-06):
+    la máscara partida, las cautivas al amanecer, las canoas y FIN."""
+    import propuesta_final as pr
+    lava = [0xC30, 0xD41, 0xE52, 0xF63, 0xF74, 0xF63, 0xE52, 0xD41]
+    sol = [0xE83, 0xE94, 0xFA5, 0xFB6, 0xFC7, 0xFC7, 0xFC7, 0xFC7]
+    filo = [0xFC8, 0xFC8, 0xFC8, 0xFD9, 0xFEB, 0xFFE, 0xFEB, 0xFD9]
+    p1 = desde_escenas([pr.pagina1(lava[0])], pr.TEXTOS[0], None)
+    p1.color = (1 * 4 + 3, [lava[k % 8] for k in range(16)])       # la lava de las grietas
+    p2 = desde_escenas([pr.pagina2(sol[7], k) for k in range(2)], pr.TEXTOS[1],
+                       lambda fila, k: 0)
+    p2.color = (0 * 4 + 3, [sol[min(k, 7)] for k in range(16)])    # el sol sube
+    p3 = desde_escenas([pr.pagina3(k) for k in range(8)], pr.TEXTOS[2],
+                       lambda fila, k: k % 2)                      # agua y remos (2 grupos)
+    p4 = desde_escenas([pr.pagina4(filo[0], k) for k in range(4)], pr.TEXTOS[3],
+                       lambda fila, k: 0)
+    p4.color = (0 * 4 + 3, [filo[k % 8] for k in range(16)])       # el filo destella
+    for k, p in enumerate((p1, p2, p3, p4)):
+        if p.juntados:
+            print("final, página %d: %d tiles juntados, %d píxeles como mucho"
+                  % (k + 1, len(p.juntados), max(p.juntados)))
+    return [p1, p2, p3, p4]
+
+
 def escribe(inc):
     """H1.CHR/H1.PAN... en output/sd (las 3 del comienzo y las 3 del
     interludio 1 -> 2) y, en inc, lo que necesita src/menu.s: N_PAGINAS, N_INTER,
@@ -505,24 +543,34 @@ def escribe(inc):
     os.makedirs("output/sd", exist_ok=True)
     inter = interludio()
     inter2 = interludio2()
+    fin = final()
     out = ["; Generado por tools/historia.py", "N_PAGINAS = %d" % len(PAGINAS),
-           "N_INTER = %d" % len(inter), "N_INTER2 = %d" % len(inter2)]
+           "N_INTER = %d" % len(inter), "N_INTER2 = %d" % len(inter2),
+           "N_FINAL = %d" % len(fin)]
     anims, ys, entradas, tablas, colores = [], [], [], [], []
-    for k, (pg, yara) in enumerate(todas() + [(p, None) for p in inter + inter2]):
-        open("output/sd/H%d.CHR" % (k + 1), "wb").write(pg.chr_())
+    for k, (pg, yara) in enumerate(todas() + [(p, None) for p in inter + inter2 + fin]):
+        nom = "H%s" % "0123456789ABCDEFGH"[k + 1]
+        open("output/sd/%s.CHR" % nom, "wb").write(pg.chr_())
         pan = pg.pan()
         assert len(pg.anim) <= 2
         for g, (primero, fases, frames) in enumerate(pg.anim):
-            open("output/sd/H%d.AN%d" % (k + 1, g + 1), "wb").write(
+            open("output/sd/%s.AN%d" % (nom, g + 1), "wb").write(
                 tiles_anim.binario(pg.indices()[primero], fases, frames))
-        open("output/sd/H%d.PAN" % (k + 1), "wb").write(pan)
+        open("output/sd/%s.PAN" % nom, "wb").write(pan)
         anims.append(str(len(pg.anim)))
         ys.append(yara or (0, 0))
         entradas.append(pg.color[0] if pg.color else 0)
-        tablas.append(len(colores) * 2 if pg.color else 0)
         if pg.color:
             assert len(pg.color[1]) == 16
-            colores += pg.color[1]
+            for i in range(0, len(colores), 1):          # una tabla igual ya escrita se comparte
+                if colores[i:i + 16] == pg.color[1]:
+                    break
+            else:
+                i = len(colores)
+                colores += pg.color[1]
+            tablas.append(i * 2)
+        else:
+            tablas.append(0)
     assert len(colores) * 2 <= 256
     for nombre, v in (("hist_anim", anims), ("hist_yara_x", [x for x, y in ys]),
                       ("hist_yara_y", [y for x, y in ys]), ("hist_col_i", entradas),

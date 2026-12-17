@@ -10,7 +10,7 @@
 .import obj_init, obj_nivel, obj_frame
 .import carga_w3, carga_jefe
 .import carga_yara, carga_juego, carga_liana, carga_anim_nivel, carga_fondo, titulo, mapa, historia, sav_guarda, sav, mundo
-.import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2
+.import sal_init, sal_frame, tab_frame, tab_dibuja, interludio, interludio2, final
 .import hud_init, hud_frame, pon_celda
 .import snd_init, snd_frame, snd_play, snd_pista
 .import niv_carga, cam_init, cam_sigue, niv_tapa
@@ -239,6 +239,7 @@ con_ram:
     lda niv_num
     cmp #5
     bne @mapa3              ; (superados el 3-1 a el 3-4, de vuelta al mapa)
+    jsr final               ; vencido el General: las cuatro páginas del final
 @al_titulo:
     jmp @titulo
 .endif
