@@ -782,6 +782,26 @@ hundidos, hasta la fortaleza del volcán.
       Visto en el emulador (en mano, estocada, agachada y lanzada; con la ficticia
       g_f >= 1). **Sin hacer:** la diagonal de agacharse sigue siendo la azagaya (con la
       paleta nueva), y no se ha visto la Lanza del suelo.
+      **Ajustes del combate del 3-5** (2026-12-17, `df7d3ab`; probados sólo
+      en parte, sin llegar a la fase 3 en el emulador):
+      - Zonas de golpe y choque más cortas (medidas de las poses: estocada 43 px,
+        patada 24, barrido 37; choque a menos de 72 px). Tabla `zona`.
+      - **Fase 1:** las parejas de losas (`g_par` cuenta las rotas) se rompen en el
+        barrido sólo si Yara ya está cerca de la pareja (`pares_x` 40/104/168); la
+        fase 2 llega con las tres rotas, no a los 9 ataques. Si Yara está a más de
+        150 px, el General **tira su lanza** (estado 14: aviso de 28 frames, vuela
+        4 px/frame hasta el final de la sala, daña a la altura del pecho; se
+        esquiva saltando o agachada) y la recupera. Se dibuja con los sprites 38-42
+        (`lanza_ia` en player.s, paleta 4).
+      - **Fase 3:** estrellitas del mareo (patrones 126/127, sprites 38-40) sobre
+        su cabeza. Barra de 8 segmentos: la estocada quita 1; la lanza arrojada de
+        Yara, medio (dos lanzazos = 1; `g_lz`). Grietas y brasas por la vida que
+        le queda (`etapa`), no por el número de golpes.
+      - La Lanza del suelo, en un nicho de las columnas 0-1 (el fondo queda
+        vacío ahí, sin romper la plataforma). Tras morir se recargan los gráficos
+        del nivel (`carga_spr_tras_morir`): los patrones 110-117 ya no se pisan.
+      - OVL9 estaba lleno: sus variables y `lay` van ahora fuera del módulo
+        ($5E00-$5F7C, libres con el mapa de 20 columnas); quedan unos 55 bytes.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,
