@@ -166,6 +166,11 @@ def main(ruta_json, ruta_inc):
             if pat not in fondo:
                 fondo.append(pat)
             mapa_t[ty][tx], mapa_a[ty][tx] = fondo.index(pat), 0x08 | ORDEN.index(pal)
+    # el nicho de la Lanza (columnas 0-1 de la fila 10 = tiles 0-3 de las filas 20-21): vacío, como lo deja
+    # sala.s al quitarla (tile 0)
+    for ty in (20, 21):
+        for tx in range(4):
+            mapa_t[ty][tx], mapa_a[ty][tx] = 0, 0x08
     # las llamas de los braseros: cada cuadro (0, 1 y 3 de la propuesta) cambia unas celdas
     llamas = []
     for fr in FRAMES_LLAMA:

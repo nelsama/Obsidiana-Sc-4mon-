@@ -22,10 +22,11 @@
 .include "nivel.inc"
 .include "general.inc"
 .import vid_celda, pon_celda, v_w3, abre, vq_put, cambia, snd_play, vid_spat_ps, vid_gfx
-.import vc_lo, vc_hi, vc_x
+.import vc_lo, vc_hi, vc_x, x5
 .export g_f              ; (player.s: la Lanza de Obsidiana se ve desde la fase 3)
-.import sal_inicia, jug_dano, y_agacha
-.importzp y_izq
+.importzp l_est, l_x, l_y
+.import sal_inicia, jug_dano, y_agacha, lanza_ia
+.importzp y_izq, px, py
 .importzp y_est, y_vida, y_wx, y_wy, y_suelo, c_fila, c_col, c_pal, v_lo, v_hi, o_col, o_fil
 
 IRQ_VEC   = $077E           ; el monitor salta aquí (v3.6.0)
@@ -269,6 +270,8 @@ w3_frame:
     jsr ia
     jsr gen_carga
     jsr gen_dibuja
+    jsr lanza_tira
+    jsr estrellas
     jsr brasas
     jsr chispas
     jsr mascara
@@ -792,6 +795,8 @@ fa_x: .byte 20, <252
     sta g_t
     sta g_n
     sta g_p
+    sta g_par
+    sta g_lz
     lda #<HOME
     sta g_x
     lda #>HOME
@@ -822,34 +827,33 @@ fa_x: .byte 20, <252
     jmp ia_ini
 .endproc
 
-; La Lanza en el suelo, al otro extremo (columnas 1-2 de la fila 10).
+; La Lanza en el suelo, al otro extremo: en un nicho de la pared (columnas 0-1 de la fila 10; el fondo
+; de sala.py lo deja vacío, así que sin la Lanza no falta nada).
 .proc lanza_pon
-    lda #1
-    sta o_col
-    lda #10
-    sta o_fil
-    lda #MT_SA_LANZA_A
-    jsr cambia
-    lda #2
-    sta o_col
-    lda #10
-    sta o_fil
-    lda #MT_SA_LANZA_B
-    jmp cambia
+    ldx #MT_SA_LANZA_A
+    ldy #MT_SA_LANZA_B
+    jmp lanza_dos
 .endproc
 
 .proc lanza_quita
+    ldx #MT_VACIO
+    ldy #MT_VACIO
+    jmp lanza_dos
+.endproc
+
+.proc lanza_dos                 ; X, Y: los metatiles de las columnas 0 y 1
+    sty gt0
+    lda #0
+    sta o_col
+    lda #10
+    sta o_fil
+    txa
+    jsr cambia
     lda #1
     sta o_col
     lda #10
     sta o_fil
-    lda #MT_VACIO
-    jsr cambia
-    lda #2
-    sta o_col
-    lda #10
-    sta o_fil
-    lda #MT_VACIO
+    lda gt0
     jmp cambia
 .endproc
 
@@ -1009,7 +1013,10 @@ fa_x: .byte 20, <252
 @fc:cmp #13
     bne @fd
     jmp @vence
-@fd:rts
+@fd:cmp #14
+    bne @fe
+    jmp @tira
+@fe:rts
 
 ; --- fase 2: la estocada fuerte (aviso largo). Se desvía con la azagaya de cara a él
 ; (en E_GOLPE cuando le llega); si no, o se rueda, o hiere (y se repite).
@@ -1052,9 +1059,9 @@ fa_x: .byte 20, <252
     lda y_izq
     cmp g_mi
     bne @g2
-    jsr dist_y              ; (y a su alcance: a menos de 96 px)
+    jsr dist_y              ; (y a su alcance: a menos de 72 px: la punta de ella a la de él)
     bne @g2
-    cpx #96
+    cpx #72
     bcs @g2
     lda #FX_GOLPE
     jsr snd_play
@@ -1077,15 +1084,8 @@ fa_x: .byte 20, <252
     cmp #62                 ; (los primeros frames de la embestida aún no hieren: la ventana)
     bcs @g3
     rts
-@g3:lda #64
-    sta h_zl
-    lda #6
-    sta h_zr
-    lda #100
-    sta h_y0
-    lda #176
-    sta h_y1
-    jmp golpe
+@g3:ldx #0
+    jmp zona
 @g9:lda #4                  ; falló: vuelve a su sitio y repite
     sta g_e
     lda #0
@@ -1146,15 +1146,8 @@ fa_x: .byte 20, <252
     sta g_t
     sta g_h
     rts
-@sh:lda #6                  ; si le alcanza, hiere
-    sta h_zl
-    lda #0
-    sta h_zr
-    lda #130
-    sta h_y0
-    lda #190
-    sta h_y1
-    jmp golpe
+@sh:ldx #1
+    jmp zona
 
 @descansa:
     inc g_t
@@ -1168,8 +1161,8 @@ fa_x: .byte 20, <252
     lda g_t
     cmp #45
     bcc @rd
-    ldx g_n
-    cpx #9
+    lda g_par               ; las tres parejas de losas rotas: la fase 2
+    cmp #3
     bcc @ataca
     lda #5
     sta g_e
@@ -1181,9 +1174,21 @@ fa_x: .byte 20, <252
 @ataca:
     lda #0
     sta g_t
-    lda pares,x
-    sta g_par
-    lda ataques,x
+    jsr dist_y              ; si Yara está lejos (a más de 150 px), le tira la lanza
+    bne @lejos
+    cpx #150
+    bcc @cerca
+@lejos:
+    lda #14
+    sta g_e
+    rts
+@cerca:
+    ldx g_n
+    cpx #9
+    bcc @ax
+    ldx #0
+    stx g_n
+@ax:lda ataques,x
     sta g_e
     inc g_n
     rts
@@ -1201,15 +1206,8 @@ fa_x: .byte 20, <252
     lda #G_ESTOCADA
     sta g_p
     jsr avanza1
-    lda #70
-    sta h_zl
-    lda #6
-    sta h_zr
-    lda #146
-    sta h_y0
-    lda #164
-    sta h_y1
-    jmp golpe
+ldx #2
+    jmp zona
 @fin:
     lda #4
     sta g_e
@@ -1236,15 +1234,8 @@ fa_x: .byte 20, <252
     sta g_p
     jsr avanza1
     jsr avanza1
-    lda #48
-    sta h_zl
-    lda #0
-    sta h_zr
-    lda #134
-    sta h_y0
-    lda #156
-    sta h_y1
-    jmp golpe
+ldx #3
+    jmp zona
 @p2:cmp #64
     bcc @p3
     jmp @fin
@@ -1265,14 +1256,22 @@ fa_x: .byte 20, <252
     lda g_f
     cmp #1
     bne @b2s
-    ldx g_par               ; (a los 28) se rompe el par de losas de este barrido
-    lda pares_col,x
+    ldx g_par               ; (a los 28) si Yara se acerca, se rompe la pareja de losas que tiene delante
+    cpx #3
+    bcs @b2s
+    lda y_wx+1
+    bne @br
+    lda y_wx
+    cmp pares_x,x
+    bcc @b2s
+@br:lda pares_col,x
     pha
     jsr losa_rompe
     pla
     clc
     adc #1
     jsr losa_rompe
+    inc g_par
 @b2s:lda g_t
 @b2:cmp #40
     bcs @b3
@@ -1280,15 +1279,8 @@ fa_x: .byte 20, <252
     sta g_p
     jsr avanza1
     jsr avanza1
-    lda #72
-    sta h_zl
-    lda #0
-    sta h_zr
-    lda #166
-    sta h_y0
-    lda #176
-    sta h_y1
-    jmp golpe
+ldx #4
+    jmp zona
 @b3:cmp #56
     bcc @b4
     jmp @fin
@@ -1296,6 +1288,44 @@ fa_x: .byte 20, <252
     lda #G_BARRIDO_3
     sta g_p
     rts
+
+; la lanza: el aviso (28 frames); luego, sin ella en la mano, vuela hacia Yara 4 px por frame (g_t es
+; la distancia de la punta a g_x, desde 30) hasta el final de la sala (255 px), y la recupera
+@tira:
+    lda g_t
+    cmp #28
+    bcs @vuela
+    inc g_t
+    lda #G_CARGA
+    sta g_p
+    lda g_t
+    cmp #28
+    bcc @rt
+    lda #30
+    sta g_t
+@rt:rts
+@vuela:
+    lda #G_DESARMADO
+    sta g_p
+    lda g_t
+    clc
+    adc #4
+    sta g_t
+    bcc @tz                 ; (hasta el final de la sala: pasa de 255)
+    lda #4
+    sta g_e
+    lda #0
+    sta g_t
+    rts
+@tz:sta h_zl
+    sec
+    sbc #14
+    sta h_zr
+    lda #146
+    sta h_y0
+    lda #164
+    sta h_y1
+    jmp golpe
 
 ; --- fase 3: tras fallar un ataque queda aturdido y es cuando se le hiere (el golpe,
 ; de cara y a menos de 48 px). Tres golpes: la armadura, la máscara, y cae de rodillas.
@@ -1313,12 +1343,11 @@ fa_x: .byte 20, <252
     bne @a1
     cpx #48
     bcs @a1
-    ldx g_h                 ; herido: la barra baja 3, 3 y 2
-    lda g_vida
-    sec
-    sbc danos,x
-    sta g_vida
-    inc g_h
+@herido:
+    dec g_vida              ; herido: un segmento de la barra (la estocada; el lanzazo, medio)
+    ldx g_vida
+    lda etapa,x             ; y el estado de la armadura: 1 a los 3 golpes, 2 a los 6 y 3 al caer
+    sta g_h
     lda #FX_GOLPE
     jsr snd_play
     lda g_x
@@ -1337,7 +1366,30 @@ fa_x: .byte 20, <252
     lda #12
     sta g_e
     rts
-@a1:lda g_t
+@a1:lda l_est               ; la lanza arrojada que le da (en vuelo, a su altura y delante): medio golpe
+    cmp #1
+    bne @a4
+    lda l_y
+    cmp #130
+    bcc @a4
+    cmp #190
+    bcs @a4
+    lda l_x
+    sec
+    sbc g_x
+    clc
+    adc #40
+    cmp #50
+    bcs @a4
+    lda #0
+    sta l_est               ; (vuelve a la mano)
+    lda g_lz
+    eor #1
+    sta g_lz
+    beq @herido             ; el segundo lanzazo cuenta como un golpe
+    lda #FX_GOLPE
+    jsr snd_play
+@a4:lda g_t
     cmp #54
     bcc @a2
     lda #4
@@ -1495,6 +1547,106 @@ lda g_x+1               ; salta los huecos: la columna de sus pies
     rts
 .endproc
 
+; La lanza en vuelo del General (sprites 38-42, dibujada por player.s).
+.proc lanza_tira
+    lda g_e
+    cmp #14
+    bne @r
+    lda g_t
+    cmp #30
+    bcc @r
+    lda g_mi
+    bne @der
+    lda g_x                 ; mira a la izquierda: la punta en g_x - g_t
+    sec
+    sbc g_t
+    sta px
+    lda g_x+1
+    sbc #0
+    jmp @y
+@der:
+    lda g_t                 ; a la derecha: el sprite de la punta, 16 px antes de ella
+    sec
+    sbc #16
+    clc
+    adc g_x
+    sta px
+    lda g_x+1
+    adc #0
+@y: sta px+1
+    lda #152
+    sta py
+    lda g_mi
+    eor #1
+    jmp lanza_ia
+@r: rts
+.endproc
+
+; Las tres estrellitas del mareo (como las del Cazador: patrones 126 y 127, paleta 1) girando sobre la
+; cabeza del General mientras está aturdido (sprites 38-40).
+T_ESTRELLA = 126
+.proc estrellas
+    lda g_e
+    cmp #10
+    bne @r
+    lda #<-16               ; (su cabeza: a 12 px de g_x, hacia donde mira)
+    ldx g_mi
+    beq @b
+    lda #8
+@b: sta gt5
+    ldx #2
+@s: stx gt0
+    lda x5+38,x
+    sta gt1                 ; el sprite
+    lda g_t
+    lsr
+    lsr
+    clc
+    adc est_f,x
+    and #7
+    tax                     ; su posición en la órbita
+    lda est_dx,x
+    clc
+    adc gt5
+    sta gt3
+    and #$80                ; (con signo)
+    beq @p
+    lda #$FF
+@p: sta gt4
+    lda g_x
+    clc
+    adc gt3
+    ldy gt1
+    sta OAM_X,y
+    lda g_x+1
+    adc gt4
+    and #1
+    asl
+    asl
+    ora #1                  ; paleta 1 (oro)
+    sta OAM_F,y
+    lda est_dy,x
+    clc
+    adc #140
+    sta OAM_Y,y
+    lda g_t
+    lsr
+    lsr
+    lsr
+    clc
+    adc gt0
+    and #1
+    ora #T_ESTRELLA
+    sta OAM_T,y
+    ldx gt0
+    dex
+    bpl @s
+@r: rts
+.endproc
+est_f:  .byte 0, 3, 5
+est_dx: .byte 16, 11, 0, <-11, <-16, <-11, 0, 11
+est_dy: .byte 0, 3, 4, 3, 0, <-3, <-4, <-3
+
 ; Distancia (A: alta, X: baja) de Yara al General, en el lado al que mira.
 .proc dist_y
     lda g_mi
@@ -1602,9 +1754,27 @@ lda g_x+1               ; salta los huecos: la columna de sus pies
 @no:rts
 .endproc
 
+; Las zonas de golpe (h_zl, h_zr, h_y0, h_y1) de cada ataque: X = cuál (fuerte, tras la Lanza, estocada,
+; patada, barrido).
+.proc zona
+    lda zn_l,x
+    sta h_zl
+    lda zn_r,x
+    sta h_zr
+    lda zn_y0,x
+    sta h_y0
+    lda zn_y1,x
+    sta h_y1
+    jmp golpe
+.endproc
+zn_l:  .byte 46, 6, 46, 28, 40
+zn_r:  .byte 6, 0, 6, 0, 0
+zn_y0: .byte 100, 130, 146, 134, 166
+zn_y1: .byte 176, 190, 164, 156, 176
+
 ataques:   .byte 1, 2, 3, 1, 2, 3, 1, 2, 3
-danos:     .byte 3, 3, 2
-pares:     .byte 0, 0, 0, 1, 1, 1, 2, 2, 2
+etapa:     .byte 3, 2, 2, 1, 1, 1, 0, 0, 0   ; (por segmentos que le quedan)
+pares_x:   .byte 40, 104, 168         ; (Yara a partir de aquí: se rompe la pareja que tiene delante)
 pares_col: .byte 4, 8, 12
 
 ; La barra de vida: g_vida (0-8) segmentos llenos; sólo se redibuja si cambia.
@@ -1666,55 +1836,110 @@ cielo5_hi: CIELO5_HI
 n_sky:     .byte "W3L5.SKY", 0
 txt_sala:  .byte " VOLCAN 3- ", 0     ; (el último, para la paleta del dígito)
 
-f_i:       .res 1           ; (IRQ) el próximo cambio del cielo
-fl_t:      .res 1           ; frames (las llamas)
-fl_b:      .res 1           ; el brasero que toca (0 o 16)
-fl_o:      .res 1           ; el cuadro (0, 32 o 64)
-fl_y:      .res 1
-ls_t:      .res N_LOSAS     ; losas: 0 entera, 1.. rompiéndose, $FF rota
-ls_i:      .res 1
-g_base:    .res 3           ; W3L5E.DAT en la PSRAM
-g_x:       .res 2           ; el General: X de sus pies y línea del suelo
-g_y:       .res 1
-g_p:       .res 1           ; la pose que se pide, la que se ve y la que se sube
-g_c:       .res 1
-g_l:       .res 1
-g_b:       .res 1           ; el búfer que se ve y el que se llena
-g_ob:      .res 1
-g_k:       .res 1           ; patrones subidos y total
-g_np:      .res 1
-g_e:       .res 1           ; la IA: estado, frames, ataques hechos, par de losas, corazones de Yara
-g_t:       .res 1
-g_n:       .res 1
-g_par:     .res 1
-g_yv:      .res 1
-g_f:       .res 1           ; la fase del combate (1, 2) y si la Lanza está en el suelo
-g_ok:      .res 1
-g_h:       .res 1
-g_mi:      .res 1           ; mira hacia la derecha (Yara está a su derecha): 0 o 1, y su FLIP_X
-g_mf:      .res 1
-fl_on:     .res 1           ; destello (frames), y las chispas: cuántos faltan y dónde
-ch_t:      .res 1
-ch_x:      .res 1
-ch_y:      .res 1
-fx_s:      .res 1           ; la máscara: variante pedida, celda por la que va
-fx_i:      .res 1
-em_on:     .res 1           ; las brasas: si ya cayeron, su sitio, y la semilla
-em_r:      .res 1
-em_y:      .res 5
-em_x:      .res 5           ; golpes que ha recibido el General (fase 3)
-h_zl:      .res 1           ; la zona de golpe
-h_zr:      .res 1
-h_y0:      .res 1
-h_y1:      .res 1
-g_vida:    .res 1           ; la vida del General (segmentos de la barra) y la que muestra
-g_vm:      .res 1
-gt0:       .res 1           ; temporales
-gt1:       .res 1
-gt2:       .res 1
-gt3:       .res 1
-gt4:       .res 1
-gt5:       .res 1
-gt6:       .res 1
-lay:       .res G_LAY * 2   ; la colocación de cada búfer: patrones, sprites, (dx, dy, flags, patrón)...
-sal_ya:    .res 1
+_v .set $5F20                ; (y tras ella las variables del módulo: también fuera de él, a ras de la ventana libre)
+f_i = _v             ; (IRQ) el próximo cambio del cielo
+_v .set _v + 1
+fl_t = _v             ; frames (las llamas)
+_v .set _v + 1
+fl_b = _v             ; el brasero que toca (0 o 16)
+_v .set _v + 1
+fl_o = _v             ; el cuadro (0, 32 o 64)
+_v .set _v + 1
+fl_y = _v
+_v .set _v + 1
+ls_t = _v       ; losas: 0 entera, 1.. rompiéndose, $FF rota
+_v .set _v + N_LOSAS
+ls_i = _v
+_v .set _v + 1
+g_base = _v             ; W3L5E.DAT en la PSRAM
+_v .set _v + 3
+g_x = _v             ; el General: X de sus pies y línea del suelo
+_v .set _v + 2
+g_y = _v
+_v .set _v + 1
+g_p = _v             ; la pose que se pide, la que se ve y la que se sube
+_v .set _v + 1
+g_c = _v
+_v .set _v + 1
+g_l = _v
+_v .set _v + 1
+g_b = _v             ; el búfer que se ve y el que se llena
+_v .set _v + 1
+g_ob = _v
+_v .set _v + 1
+g_k = _v             ; patrones subidos y total
+_v .set _v + 1
+g_np = _v
+_v .set _v + 1
+g_e = _v             ; la IA: estado, frames, ataques hechos, par de losas, corazones de Yara
+_v .set _v + 1
+g_t = _v
+_v .set _v + 1
+g_n = _v
+_v .set _v + 1
+g_par = _v
+_v .set _v + 1
+g_yv = _v
+_v .set _v + 1
+g_f = _v             ; la fase del combate (1, 2) y si la Lanza está en el suelo
+_v .set _v + 1
+g_ok = _v
+_v .set _v + 1
+g_h = _v
+_v .set _v + 1
+g_mi = _v             ; mira hacia la derecha (Yara está a su derecha): 0 o 1, y su FLIP_X
+_v .set _v + 1
+g_mf = _v
+_v .set _v + 1
+fl_on = _v             ; destello (frames), y las chispas: cuántos faltan y dónde
+_v .set _v + 1
+ch_t = _v
+_v .set _v + 1
+ch_x = _v
+_v .set _v + 1
+ch_y = _v
+_v .set _v + 1
+fx_s = _v             ; la máscara: variante pedida, celda por la que va
+_v .set _v + 1
+fx_i = _v
+_v .set _v + 1
+em_on = _v             ; las brasas: si ya cayeron, su sitio, y la semilla
+_v .set _v + 1
+em_r = _v
+_v .set _v + 1
+em_y = _v
+_v .set _v + 5
+em_x = _v             ; golpes que ha recibido el General (fase 3)
+_v .set _v + 5
+h_zl = _v             ; la zona de golpe
+_v .set _v + 1
+h_zr = _v
+_v .set _v + 1
+h_y0 = _v
+_v .set _v + 1
+h_y1 = _v
+_v .set _v + 1
+g_vida = _v             ; la vida del General (segmentos de la barra) y la que muestra
+_v .set _v + 1
+g_vm = _v
+_v .set _v + 1
+g_lz = _v             ; 1 = ya le dio un lanzazo (el segundo cuenta como golpe)
+_v .set _v + 1
+gt0 = _v             ; temporales
+_v .set _v + 1
+gt1 = _v
+_v .set _v + 1
+gt2 = _v
+_v .set _v + 1
+gt3 = _v
+_v .set _v + 1
+gt4 = _v
+_v .set _v + 1
+gt5 = _v
+_v .set _v + 1
+gt6 = _v
+_v .set _v + 1
+lay = $5E00                ; (fuera de la ventana: el mapa del nivel mide aquí 20 columnas, y NIVEL llega a $62FF)
+; la colocación de cada búfer: patrones, sprites, (dx, dy, flags, patrón)...
+sal_ya = _v
+_v .set _v + 1

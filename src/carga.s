@@ -752,8 +752,9 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     beq @r
     lda #<n_spr
     ldx #>n_spr
-    jmp chr_a_vram
-@r: rts
+    jsr chr_a_vram
+    jmp chr_propio          ; (y los del nivel: en el 3-5, la brasa, la chispa y la Lanza de Obsidiana
+@r: rts                     ; están en 110-117, que W3S.CHR pisa)
 .endproc
 
 ; (No va entre carga_juego y carga_nivel: carga_juego sigue en carga_nivel.)

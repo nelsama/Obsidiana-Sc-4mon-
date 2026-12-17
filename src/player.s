@@ -20,7 +20,7 @@
 .endif
 .include "muerte.inc"
 .importzp niv_num, niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
-.export agarra, prop_xy, es_obs
+.export agarra, prop_xy, es_obs, lanza_ia
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta, pierde_vida
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
@@ -2047,7 +2047,7 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     sta k2
     lda #8
     sta k4
-    jmp @dibuja
+    jmp lanza_bucle
 @no_diag:
     ldx #N_MANO-1
 @busca:
@@ -2076,7 +2076,7 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     sta k2
     lda #0
     sta k4
-    beq @dibuja
+    jmp lanza_bucle
 @h0: jmp @oculta
 @es:
     cpx #0                  ; la estocada de pie, sólo golpeando (no al lanzar)
@@ -2132,9 +2132,23 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     sta k2
     lda #8
     sta k4
+    jmp lanza_bucle
+@oculta:
+    ldx #2
+    jsr es_obs
+    bcc @o
+    ldx #12-8
+@o: lda #SPR_OFF
+@oc:ldy x5+8,x
+    sta OAM_Y,y
+    dex
+    bpl @oc
+    rts
+.endproc
+
 ; Los sprites de lo_dx / lo_dy / lo_t desde lo_ini[modo] hasta el $7F; el sprite k4+i. Con espejo
 ; la X pasa de dx a 8 - dx (px es la X de Yara, o de la punta).
-@dibuja:
+.proc lanza_bucle
     ldy k2
     lda lo_ini,y
     sta k3
@@ -2183,7 +2197,8 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     lda lo_t,y
     ldy x5,x
     sta OAM_T,y
-    lda #3                  ; paleta de la lanza
+    ldy k2                  ; paleta de la lanza (3; la del General, 8)
+    lda lo_pa,y
     ldy k1
     beq @f
     ora #FLIP_X
@@ -2200,17 +2215,17 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     jmp @s
 @fin:
     rts
-@oculta:
-    ldx #2
-    jsr es_obs
-    bcc @o
-    ldx #12-8
-@o: lda #SPR_OFF
-@oc:ldy x5+8,x
-    sta OAM_Y,y
-    dex
-    bpl @oc
-    rts
+.endproc
+
+; La lanza que tira el General (sala.s): px y py puestos, A = espejo (1: la punta a la izquierda);
+; los sprites 38-42, con la paleta 4 (la suya).
+.proc lanza_ia
+    sta k1
+    lda #38
+    sta k4
+    lda #4
+    sta k2
+    jmp lanza_bucle
 .endproc
 
 ; C = 1 si Yara lleva la Lanza de Obsidiana: el 3-5 (3.er mundo, 5.º nivel), con el General en la
@@ -2290,7 +2305,8 @@ mano_y: .byte 7,        18,        18,      19
 ; 1 la Lanza de Obsidiana en horizontal (asta x3, empalme y punta); 2 la misma en vertical sobre Yara
 ; (punta arriba, a 8 px sobre ella). dx: X del sprite respecto a px; $7F: fin del modo.
 S_OBS = 112                 ; (patrones de sprite 112-117, de W3L5.CHR)
-lo_ini: .byte 0, 4, 10, 16
+lo_ini: .byte 0, 4, 10, 16, 4
+lo_pa:  .byte 3, 3, 3, 3, 8
 lo_dx:  .byte <-8, 0, 8, $7F
         .byte <-24, <-16, <-8, 0, 8, $7F
         .byte 11, 11, 11, 11, 11, $7F
