@@ -133,7 +133,11 @@ con_ram:
     lda sav+3
     sta progreso
     sta p_visto             ; (su camino, ya dibujado)
-    lda sav+4
+    lda sav+4               ; las vidas guardadas, pero al continuar siempre 3 como mínimo
+    cmp #3
+    bcs @vidas
+    lda #3
+@vidas:
     sta y_vidas
     lda sav+5
     sta o_jade
