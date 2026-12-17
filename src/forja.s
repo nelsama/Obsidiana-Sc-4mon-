@@ -1672,7 +1672,7 @@ sin_escudo:
     ldy y_suelo
     beq @h
     adc #12                 ; ... agachada, y + 14
-@h: cmp #77
+@h: cmp #73                 ; (la altura del lingote, 4 más arriba)
     bcs @dib
     lda fo_g
     jsr jug_dano
@@ -1769,7 +1769,7 @@ mart_t: MART_T              ; filas de 7: cabeza (3), émbolo, guías, yunque y 
 mart_p: MART_P
 chor_t: CHOR_T              ; cae (2 cuadros), salpica (2 cuadros x 3) y la gota
 ga_x:   .byte 0, 8, 16, 8, 8        ; el lingote (3) y su cadena (2)
-ga_y:   .byte 92, 92, 92, 76, 84
+ga_y:   .byte 88, 88, 88, 72, 80        ; (2026-12-17: 4 más arriba: rozaba el pelo de Yara agachada)
 ga_tile: .byte T_LINGOTE, T_LINGOTE+1, T_LINGOTE+2, T_LINGOTE+3, T_LINGOTE+3
 ga_fl:  .byte $0A, $0A, $0A, $01, $01
 rej_t:  REJA_T              ; barrotes, con travesaño y la punta

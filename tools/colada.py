@@ -262,7 +262,50 @@ def enemigos():
 
 
 # ------------------------------------------------------------ salida
+# El fondo se mueve: la columna de lava del cráter (18 tiles) y las llamas de la ladera (4 tiles) cambian
+# en 4 cuadros. Son tiles animados del banco 1 (bit 7 de «frames» en el .AN: tiles_anim.binario), con
+# ids reservados en el banco (seguidos, dentro de una página de 32 tiles): el cráter desde el 32 y la
+# ladera desde el 64. Los demás tiles del fondo se reparten por el resto.
+RES = {"crater": 32, "ladera": 64}
+FRAMES_FONDO = {"crater": 9, "ladera": 12}
+
+
+def fondo_anim():
+    """{capa: (capa en el cuadro 0, {(ty, tx): (id, cuadros)}, ty mínimo)} de lo que se anima."""
+    paleta(("humo", "lejos", "fuego"))
+    r = {}
+    for nombre, fn, ty_min in (("crater", p4.crater, 0), ("ladera", p4.ladera, 2)):
+        cuadros = [fn(f) for f in range(4)]
+        for c in cuadros:
+            c.ajusta()
+        c0 = cuadros[0]
+        cel = {}
+        for ty in range(ty_min, c0.h // 8):
+            for tx in range(c0.w // 8):
+                pal = c0.pal.get((ty, tx))
+                if pal is None:
+                    continue
+                seq = tuple(celda(c, c.pal.get((ty, tx)) or pal, ty, tx) for c in cuadros)
+                if len(set(seq)) > 1:
+                    cel[(ty, tx)] = (RES[nombre] + len(cel), seq)
+        r[nombre] = (c0, cel)
+    return r
+
+
+def anim_fondo(fa):
+    """Las entradas .AN (para tools/nivel.py) de las dos capas animadas del fondo."""
+    out = []
+    for nombre in ("crater", "ladera"):
+        cel = fa[nombre][1]
+        celdas = sorted(cel.values())
+        fases = [sum((list(seq[f]) for _, seq in celdas), []) for f in range(4)]
+        assert [i for i, _ in celdas] == list(range(RES[nombre], RES[nombre] + len(celdas)))
+        out.append({"tile": RES[nombre], "frames": FRAMES_FONDO[nombre], "banco": 1, "fases": fases})
+    return out
+
+
 def main(ruta_json, ruta_inc):
+    fa = fondo_anim()
     tiles, indice, libres = {}, {}, iter(LIBRES)
 
     def tile(t):
@@ -343,7 +386,7 @@ def main(ruta_json, ruta_inc):
                                "".join(map(str, (pal_cresta[2 * m], pal_cresta[2 * m + 1],
                                                  pal_costra[2 * m], pal_costra[2 * m + 1]))), "M"]
     anim = [{"tile": T_LAVA, "frames": 20,
-             "fases": [sum((list(fases[f][q]) for q in range(8)), []) for f in range(4)]}]
+             "fases": [sum((list(fases[f][q]) for q in range(8)), []) for f in range(4)]}] + anim_fondo(fa)
     json.dump({"metatiles": meta, "anim": anim}, open(ruta_json, "w"), indent=0)
 
     # ---- los sprites del nivel: las balsas (W3L4S.CHR; paleta 5 la roca, paleta 6 el fuego)
@@ -386,25 +429,36 @@ def main(ruta_json, ruta_inc):
 
     # ---- el fondo: el cráter (cam/8) y la ladera (cam/4)
     paleta(("humo", "lejos", "fuego"))
-    cra = p4.crater(0)
-    cra.ajusta()
-    lad = p4.ladera(0)
-    lad.ajusta()
-    fondo = [tuple("0" * 8 for _ in range(8))]      # el banco 1
+    fondo = {0: tuple("0" * 8 for _ in range(8))}   # el banco 1: id -> patrón
+    ids = {fondo[0]: 0}
+    reservado = {i for n in RES for i in range(RES[n], RES[n] + len(fa[n][1]))}
+    sig = [1]
+
+    def id_de(pat):
+        if pat not in ids:
+            while sig[0] in reservado:
+                sig[0] += 1
+            ids[pat] = sig[0]
+            fondo[sig[0]] = pat
+            sig[0] += 1
+        return ids[pat]
     mapa_t = {(f, c): 0 for f in range(N_FONDO_F) for c in range(64)}
     mapa_a = {k: 0x08 for k in mapa_t}
-    for capa, fila0, filas, ty0 in ((cra, 0, 6, 0), (lad, 6, 2, 2)):    # (de la ladera, sus 16 líneas de abajo)
+    for nombre, fila0, filas, ty0 in (("crater", 0, 6, 0), ("ladera", 6, 2, 2)):    # (de la ladera, sus 16 líneas de abajo)
+        capa, anim_c = fa[nombre]
         for ty in range(filas):
             for tx in range(64):
                 sx = tx % (capa.w // 8)
                 pal = capa.pal.get((ty0 + ty, sx))
                 if pal is None:
                     continue
-                pat = celda(capa, pal, ty0 + ty, sx)
-                if pat not in fondo:
-                    fondo.append(pat)
-                mapa_t[fila0 + ty, tx], mapa_a[fila0 + ty, tx] = fondo.index(pat), 0x08 | ORDEN.index(pal)
-    assert len(fondo) <= 256, len(fondo)
+                if (ty0 + ty, sx) in anim_c:                 # animada: su id reservado y el cuadro 0
+                    i, seq = anim_c[(ty0 + ty, sx)]
+                    fondo[i] = seq[0]
+                else:
+                    i = id_de(celda(capa, pal, ty0 + ty, sx))
+                mapa_t[fila0 + ty, tx], mapa_a[fila0 + ty, tx] = i, 0x08 | ORDEN.index(pal)
+    assert max(fondo) <= 255, max(fondo)
 
     # ---- W3L4.CHR
     os.makedirs("output/sd", exist_ok=True)
@@ -414,7 +468,7 @@ def main(ruta_json, ruta_inc):
         for k in range(3):
             pal[e0 + 1 + k] = COLORES[nombre][k]
     out = b"".join(bytes([0, n] + gfx.planos(tiles[n])) for n in sorted(tiles))
-    out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in enumerate(fondo))
+    out += b"".join(bytes([2, n] + gfx.planos(t)) for n, t in sorted(fondo.items()))
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
     open("output/sd/W3L4.CHR", "wb").write(out)

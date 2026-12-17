@@ -184,14 +184,19 @@ def yunque():
 # El lingote que cuelga del gancho (24 x 8, con pinchos; paleta s6) y el
 # eslabón de su cadena (paleta s1).
 def lingote():
-    f = (".....3333333333333......",
-         "3...333333333333333....3",
-         ".32.222222222222222..23.",
-         "..3322222222222222223...",
-         ".32.222222222222222..23.",
-         "3...111111111111111....3",
-         "....111111111111111.....",
-         "........................")
+    # (2026-12-17, propuesta A de propuesta_lingote.py: el anterior, de extremos retorcidos, parecía un caramelo)
+    g = [["0"] * 24 for _ in range(8)]
+    anchos = {1: (3, 20), 2: (2, 21), 3: (1, 22), 4: (1, 22), 5: (0, 23), 6: (0, 23)}
+    for r, (a, b) in anchos.items():
+        for x in range(a, b + 1):
+            g[r][x] = "3" if r == 1 else ("2" if r < 5 else "1")
+        g[r][a] = "1" if r > 1 else "2"
+        g[r][b] = "1" if r > 1 else "2"
+    for x in range(5, 19):                       # el brillo del centro y las grietas del calor
+        g[2][x] = "3"
+    for x, y in ((6, 3), (7, 4), (8, 4), (13, 3), (14, 4), (15, 4), (16, 3)):
+        g[y][x] = "3"
+    f = ["".join(r) for r in g]
     f = [x.replace(".", "0") for x in f]
     eslabon = ["00032000", "00300200", "00300200", "00032000", "00021000", "00021000", "00021000", "00032000"]
     return [[x[c:c + 8] for x in f] for c in (0, 8, 16)] + [eslabon]
@@ -477,8 +482,8 @@ def main(ruta_json, ruta_inc):
     for k, nombre in enumerate(("COL_TOP", "COL", "COL_PIE")):
         mt(nombre, columna(k), 0, 0, HIERRO, "-")
     g = yunque()
-    mt("YUNQUE_I", g, 0, 0, HIERRO, "-")
-    mt("YUNQUE_D", g, 16, 0, HIERRO, "-")
+    mt("YUNQUE_I", g, 0, 0, HIERRO, "A")   # se sube a él (sólo por arriba)
+    mt("YUNQUE_D", g, 16, 0, HIERRO, "A")
     g = volcan.portico()
     for r in range(3):
         for c in range(3):

@@ -22,7 +22,7 @@ import menu  # noqa: E402
 
 FONDO = 0x400
 PAL = [[0x211, 0x434, 0x877],       # 0 basalto: sombra, roca, luz
-       [0xA20, 0xF71, 0xFC4],       # 1 fuego: brasa, llama, destello
+       [0x434, 0xF71, 0xFC4],       # 1 fuego: roca (como la del basalto), llama, destello
        [0x530, 0xA73, 0xED8],       # 2 bronce: camino, nodos y texto (el 3 es el texto)
        [0xB31, 0xF93, FONDO]]       # 3 lava (2 colores y el fondo)
 P_ROCA, P_FUEGO, P_BRONCE, P_LAVA = 0, 1, 2, 3
@@ -160,7 +160,8 @@ tile("V_SR", ["".join("0" if x > y else ("1" if x == y else ("1" if (x * 3 + y) 
 tile("V_FA", ["".join("1" if (x * 3 + y * 5) % 7 == 0 else "2" for x in range(8)) for y in range(8)])
 tile("V_FB", ["".join("3" if (x * 5 + y * 3) % 9 == 0 else ("1" if (x + y * 2) % 8 == 0 else "2") for x in range(8))
               for y in range(8)])
-tile("V_VETA", ["11111111", "12111111", "13211111", "11321111", "11132111", "11113221", "11111321", "11111121"])
+tile("V_VETA_I", ["11111121", "11111231", "11112311", "11123211", "11232111", "12321111", "12311111", "11211111"])   # /
+tile("V_VETA_D", ["12111111", "13211111", "11321111", "11232111", "11123211", "11112321", "11111321", "11111121"])   # \\
 tile("V_CRA", ["00000000", "01111110", "12222221", "12322321", "12232231", "12222221", "12223221", "12222221"])
 tile("V_HUMO0", ["00000000", "00000000", "00011000", "00122100", "01222210", "00122100", "00011000", "00000000"])
 tile("V_HUMO1", ["00000000", "00110000", "01221000", "01221100", "00112210", "00001221", "00000110", "00000000"])
@@ -170,7 +171,7 @@ VOLCAN = (8, 11)                    # fila del cráter y columna izquierda de su
 NODOS = [(22, 4), (22, 14), (22, 24), (13, 30), (7, 30)]   # (fila, col; col <= 30)
 NOMBRES = ["LA CANTERA", "LA FORJA", "LAS MURALLAS", "LA COLADA", "LA MASCARA"]
 ISLAS = [(5, 23, 6, 4), (15, 23, 6, 4), (25, 23, 6, 4), (30, 14, 6, 4), (32, 5, 7, 4),
-         (12, 12, 9, 5), (20, 14, 4, 3), (36, 21, 3, 3), (22, 6, 4, 3), (2, 17, 3, 3)]
+         (12, 16, 9, 3), (20, 14, 4, 3), (36, 21, 3, 3), (22, 6, 4, 3), (2, 17, 3, 3)]
 # Tramos: puntos (fila, col) unidos en línea recta, de un nodo al siguiente
 RUTAS = [[(23, 5), (23, 15)], [(23, 15), (23, 25)],
          [(23, 25), (18, 25), (18, 31), (14, 31)], [(14, 31), (8, 31)]]
@@ -206,8 +207,10 @@ def volcan(p):
         for c in range(c0 - k, c0 + 2 + k):
             if k == 0:
                 pon(p, f, c, "V_CRA", P_FUEGO)
-            elif hsh(c, f, 3) % 4 == 0:
-                pon(p, f, c, "V_VETA", P_FUEGO)
+            elif c == c0 - (k - 1):                      # las dos coladas de lava por las laderas
+                pon(p, f, c, "V_VETA_I", P_FUEGO)
+            elif c == c0 + k:
+                pon(p, f, c, "V_VETA_D", P_FUEGO)
             else:
                 pon(p, f, c, "V_FA" if hsh(c, f) % 2 else "V_FB", P_ROCA)
     pon(p, f0 - 1, c0, "V_HUMO0", P_ROCA)

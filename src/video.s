@@ -886,8 +886,15 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
     inc l_fase
     and l_fase
     sta l_fase
-    lda PS_DATA             ; frames hasta la siguiente
-    sta l_t
+    lda PS_DATA             ; frames hasta la siguiente (bit 7: tiles del banco 1)
+    bpl @b0
+    and #$7F
+    pha
+    lda an_hi
+    ora #$10                ; ($80 -> $90: el fondo del banco 1)
+    sta an_hi
+    pla
+@b0:sta l_t
     lda l_fase              ; su desplazamiento: 4 + 2 * fase
     asl
     clc

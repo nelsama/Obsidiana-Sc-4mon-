@@ -638,7 +638,7 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     rts
 .endproc
 
-; Los del nivel (WmLn.AN1 y .AN2: las llamas, el río), en los huecos 1 y 2.
+; Los del nivel (WmLn.AN1, .AN2 y .AN3: las llamas, el río; huecos 1, 2 y 0).
 .proc carga_anim_nivel
     jsr nombre_nivel
     ldx #0
@@ -659,11 +659,19 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     ldy #1
     jsr carga_anim
     pla
+    pha
     tax
     inc n_lvl+2,x
     lda #<n_lvl
     ldx #>n_lvl
     ldy #2
+    jsr carga_anim
+    pla
+    tax
+    inc n_lvl+2,x           ; el 3.º (AN3) va al hueco 0: las del fondo del 3-4 (W3L4.AN3)
+    lda #<n_lvl
+    ldx #>n_lvl
+    ldy #0
     jmp carga_anim
 .endproc
 

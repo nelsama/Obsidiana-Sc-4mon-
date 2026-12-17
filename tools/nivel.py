@@ -923,13 +923,13 @@ def main(argv):
         if anim:
             blob[1] = version
         os.makedirs("output/sd", exist_ok=True)
-        for k in (1, 2):                 # tiles animados: WmLn.AN1 y .AN2
+        for k in (1, 2, 3):              # tiles animados: WmLn.AN1, .AN2 y .AN3 (huecos 1, 2 y 0)
             ruta_an = "output/sd/%s.AN%d" % (nombre, k)
             if anim and k <= len(anim):
                 import tiles_anim
                 g = anim[k - 1]
                 with open(ruta_an, "wb") as f:
-                    f.write(tiles_anim.binario(g["tile"], g["fases"], g.get("frames", 8)))
+                    f.write(tiles_anim.binario(g["tile"], g["fases"], g.get("frames", 8), g.get("banco", 0)))
             elif os.path.exists(ruta_an):
                 os.remove(ruta_an)
         with open("output/sd/%s.LVL" % nombre, "wb") as f:

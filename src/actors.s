@@ -855,10 +855,14 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
     bcs @vuelta
     rts
 @vuelta:
+    lda a_t,x               ; (recién girado: no vuelve a girar hasta pasados unos frames; si
+    bne @rv                 ; giraba cada frame, el perro se veía doble)
     lda a_izq,x
     eor #1
     sta a_izq,x
-    rts
+    lda #20
+    sta a_t,x
+@rv:rts
 @salta:
     lda a_y,x               ; en el aire avanza sólo por donde podría ir andando
     pha                     ; (ni paredes, ni rampas, ni bordes): si no, caía

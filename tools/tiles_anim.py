@@ -20,7 +20,7 @@ def planos(filas):
             for f in filas for p in (0, 1)]
 
 
-def binario(tile, fases, frames):
+def binario(tile, fases, frames, banco=0):
     """fases: lista de fases (potencia de 2); cada una, las filas de sus tiles
     seguidas (8 por tile)."""
     n = len(fases[0])
@@ -38,7 +38,8 @@ def binario(tile, fases, frames):
     for d in datos:
         dirs.append(pos)
         pos += len(d)
-    out = bytes([tile, n, len(fases), frames])
+    assert frames < 128
+    out = bytes([tile, n, len(fases), frames | (0x80 if banco else 0)])     # (bit 7: tiles del banco 1)
     for r in refs:
         out += bytes([dirs[r] & 255, dirs[r] >> 8])
     return out + b"".join(datos)
