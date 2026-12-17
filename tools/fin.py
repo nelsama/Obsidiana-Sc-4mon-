@@ -38,6 +38,7 @@ def entrada(p, k):
     return (p * 4 if p < 4 else 32 + (p - 4) * 4) + 1 + k
 
 
+AREA_SPAT0 = 0xC8                             # (hardware.s)
 FRAMES_CUADRO = 6                             # frames de juego por cuadro de la propuesta
 F_FIN = 900                                   # y los que dura la película
 CAP = 10                                      # patrones que se suben como mucho por frame
@@ -102,6 +103,120 @@ def cielo_cambios():
     return pf.cielo(0), out
 
 
+# ------------------------------------------------------------ sprites
+GRUPOS = 8                                    # 0-3 las amazonas, 4 Yara, 5 la Lanza, 6 el guacamayo, 7 libre
+G_YARA, G_LANZA, G_GUAC = 4, 5, 6
+SESGO = 64                                    # las anclas llevan +64 (el guacamayo entra por la izquierda)
+
+
+def bloque_sprite(g, bx, by):
+    """El trozo de 8x8 de la rejilla g (colores o None) en (bx, by): (patrón, paleta de sprite) o None."""
+    pix = [(i, j) for j in range(by, by + 8) for i in range(bx, bx + 8)
+           if 0 <= j < len(g) and 0 <= i < len(g[0]) and g[j][i] is not None]
+    if not pix:
+        return None
+    pal = min(range(8), key=lambda n: sum(min(pf.dist(g[j][i], c) for c in pf.SPR[n]) for i, j in pix))
+    cols = pf.SPR[pal]
+    return (tuple("".join("0" if not (0 <= j < len(g) and 0 <= i < len(g[0])) or g[j][i] is None else
+                          str(cols.index(min(cols, key=lambda q: pf.dist(g[j][i], q))) + 1)
+                          for i in range(bx, bx + 8)) for j in range(by, by + 8)), pal)
+
+
+def espejo(p):
+    return tuple(f[::-1] for f in p)
+
+
+class Sprites:
+    """Recoge, cuadro a cuadro, los sprites de propuesta_fin.escena: (grupo, dx, y, patrón, paleta, voltea)."""
+
+    def __init__(self):
+        self.cuadro = []                        # (grupo, ancla, dx, y, patrón, paleta)
+        self.anclas = {}                        # grupo -> ancla (mundo, o pantalla para el guacamayo)
+        self.cam = 0
+        self.orden = []
+        self.k = 0
+
+    def grupo_figura(self, t):
+        llega = pf.estado(t)[2]
+        ks = [k for k, _, _ in (reversed(pf.FILA) if t < llega else pf.FILA)]
+        return ks[self.k] if self.k < 4 else G_YARA
+
+    def figura(self, img, g, x, pie, espejar=False):
+        t = self.t
+        if espejar:
+            g = [f[::-1] for f in g]
+        xs = [i for f in g for i, v in enumerate(f) if v is not None]
+        ys = [j for j, f in enumerate(g) if any(v is not None for v in f)]
+        grupo = self.grupo_figura(t)
+        self.k += 1
+        if not xs:
+            return 0
+        x0, y0 = min(xs), min(ys)
+        n = 0
+        self.anclas[grupo] = x + self.cam
+        for by in range(y0, max(ys) + 1, 8):
+            for bx in range(x0, max(xs) + 1, 8):
+                b = bloque_sprite(g, bx, by)
+                if b:
+                    self.cuadro.append((grupo, bx, pie - (len(g) - 1) + by, b[0], b[1]))
+                    n += 1
+        return n
+
+    def suelto(self, grupo, f, x, mundo, *a, **k):
+        """Lo que se dibuja con punto(): en un lienzo vacío, troceado desde su recuadro."""
+        lienzo = [[None] * w3.W for _ in range(w3.H)]
+        original = w3.gfx.rgb
+        w3.gfx.rgb = lambda v: v
+        try:
+            f(lienzo, x, *a, **k)
+        finally:
+            w3.gfx.rgb = original
+        xs = [i for fila in lienzo for i, v in enumerate(fila) if v is not None]
+        ys = [j for j, fila in enumerate(lienzo) if any(v is not None for v in fila)]
+        if not xs:
+            return
+        self.anclas[grupo] = x + (self.cam if mundo else 0)
+        mejor = None                            # la rejilla (desplazada 0-7) que menos sprites gasta
+        for oy in range(8):
+            for ox in range(8):
+                bl = [(bx, by, bloque_sprite(lienzo, bx, by))
+                      for by in range(min(ys) - oy, max(ys) + 1, 8)
+                      for bx in range(min(xs) - ox, max(xs) + 1, 8)]
+                bl = [b for b in bl if b[2]]
+                if mejor is None or len(bl) < len(mejor):
+                    mejor = bl
+        for bx, by, b in mejor:
+            self.cuadro.append((grupo, bx - x, by, b[0], b[1]))
+
+
+def sprites_de_la_pelicula():
+    """Por cuadro: (anclas {grupo: ancla}, sprites [(grupo, dx, y, patrón, paleta)])."""
+    r = Sprites()
+    pf.figura = r.figura
+    lanza, guac = pf.jefe.lanza, pf.guacamayo
+    pf.jefe.lanza = lambda img, x, y, ang, brillo=False: (
+        r.suelto(G_LANZA, lanza, x, True, y, ang, brillo=False))   # (sin el destello: no caben los sprites)
+    pf.jefe.chispas = lambda *a, **k: None       # (los 48 sprites no dan para chispas)
+    pf.guacamayo = lambda img, x, y, ala, col: r.suelto(G_GUAC, lambda l, xx: guac(l, xx, y, ala, col), x, False)
+    vacio = {}
+
+    class Vacia:
+        h, w, g = 0, 1, []
+    cap = (type("D", (dict,), {"__missing__": lambda s, k: Vacia()})(),) * 3
+    out = []
+    for t in range(pf.N):
+        r.cuadro, r.anclas, r.k, r.t, r.cam = [], {}, 0, t, pf.estado(t)[0]
+        pf.escena(cap, t)
+        # (el orden de dibujo: lo último, delante; en la OAM, el primero)
+        c = list(reversed(r.cuadro))
+        while len(c) > 48:                       # (sobra: se quita el trozo de guacamayo con menos píxeles)
+            k = min((i for i, e in enumerate(c) if e[0] == G_GUAC),
+                    key=lambda i: sum(ch != "0" for f in c[i][3] for ch in f))
+            del c[k]
+        out.append((dict(r.anclas), c))
+    return out
+
+
 def main(ruta_inc):
     cs = capas()
     ks = [claves(t) for t in range(pf.N)]
@@ -146,26 +261,80 @@ def main(ruta_inc):
         attrs[celda_i] |= bk << 3
         pat.slot = getattr(pat, "slot", {})
         pat.slot[celda_i] = (i, bk)
+    # los sprites: cada patrón (o su espejo) en una casilla del banco de sprites
+    sp = sprites_de_la_pelicula()
+    canon = lambda p: min(p, espejo(p), key=repr)
+    casilla, uso, subidas, de_cuadro = {}, {}, [[] for _ in range(pf.N)], []
+    libres = list(range(1, 256))
+    prot_ant = set()
+    for t, (_, c) in enumerate(sp):
+        necesarios = {canon(e[3]) for e in c}
+        enuso = {casilla[q] for q in necesarios if q in casilla} | prot_ant
+        for q in sorted(necesarios, key=repr):
+            if q not in casilla:
+                if libres:
+                    sl = libres.pop(0)
+                else:
+                    sl = min((c_ for c_ in uso if c_ not in enuso), key=lambda c_: uso[c_])
+                    casilla = {k: v for k, v in casilla.items() if v != sl}
+                casilla[q] = sl
+                subidas[t].append((sl, q))
+            enuso.add(casilla[q])
+        for q in necesarios:
+            uso[casilla[q]] = t
+        prot_ant = {casilla[q] for q in necesarios}
+        de_cuadro.append(dict(casilla))
+    pat.sprite = {sl: q for sl, q in subidas[0]}       # (los del cuadro 0, ya en FIN.CHR)
+    # el guion de los sprites: por cuadro, las anclas y cada sprite
+    spr = bytearray()
+    for t, (anclas, c) in enumerate(sp):
+        sig = sp[t + 1][0] if t + 1 < pf.N else {}
+        for g in range(GRUPOS):
+            if g not in anclas:
+                spr += bytes([0, 0, 0])
+                continue
+            a0 = anclas[g] + SESGO
+            vel = round((sig[g] - anclas[g]) * 64 / FRAMES_CUADRO) if g in sig else 0
+            if not -127 <= vel <= 127:                  # (un salto de pose: no se interpola)
+                vel = 0
+            assert 0 <= a0 < 1024, (t, g, a0)
+            spr += bytes([a0 & 255, a0 >> 8, vel & 255])
+        spr.append(len(c))
+        for g, dx, y, p, pal in c:
+            q = canon(p)
+            flags = (pal & 3) | (8 if pal > 3 else 0) | (0x40 if p != q else 0)
+            assert -128 <= dx < 128 and 0 <= y < 248, (t, g, dx, y)
+            spr += bytes([g, dx & 255, y, de_cuadro[t][q], flags])
     # el guion: por frame, los patrones que cambian (se reparten con un tope por frame)
     unicos, offs = [], {}
+
+    def desplaz(patron):
+        if patron not in offs:
+            offs[patron] = 16 * len(unicos)
+            unicos.append(patron)
+        return offs[patron]
     por_cuadro = [[] for _ in range(pf.N)]
     for celda_i, p, seq in dinamicas:
         i, bk = pat.slot[celda_i]
         for t in range(1, pf.N):
             if seq[t] != seq[t - 1]:
-                if seq[t] not in offs:
-                    offs[seq[t]] = 16 * len(unicos)
-                    unicos.append(seq[t])
-                por_cuadro[t].append((i, bk, offs[seq[t]]))
-    cola, ani, max_cola = [], bytearray(), 0
+                por_cuadro[t].append((i, 0x80 + 0x10 * bk, desplaz(seq[t])))
+    cola, cola_s, ani, max_cola = [], [], bytearray(), 0
     for f in range(F_FIN):
         t = f // FRAMES_CUADRO
-        if f % FRAMES_CUADRO == 0 and t < pf.N:
-            cola += por_cuadro[t]
-        lote, cola = cola[:CAP], cola[CAP:]
+        if f % FRAMES_CUADRO == 0:
+            assert not cola_s, ("los sprites del cuadro %d no llegan a tiempo" % t)
+            if t < pf.N:
+                cola += por_cuadro[t]
+            if t + 1 < pf.N:                       # los patrones de sprite del cuadro siguiente
+                cola_s += [(sl, AREA_SPAT0, desplaz(q)) for sl, q in subidas[t + 1]]
+        n_s = min(CAP, len(cola_s))
+        lote, cola_s = cola_s[:n_s], cola_s[n_s:]
+        n_b = min(CAP - n_s, len(cola))
+        lote, cola = lote + cola[:n_b], cola[n_b:]
         ani.append(len(lote))
-        for i, bk, o in lote:
-            ani += bytes([i, bk, o & 255, o >> 8])
+        for i, base, o in lote:
+            ani += bytes([i, base, o & 255, o >> 8])
         max_cola = max(max_cola, len(cola))
     print("fin: %d celdas que cambian, %d patrones nuevos, %d bytes de guion, cola máxima %d, sin vaciar: %d"
           % (len(dinamicas), len(unicos), len(ani), max_cola, len(cola)))
@@ -175,6 +344,7 @@ def main(ruta_inc):
     out = b""
     for tipo, b in ((0, 0), (2, 1)):
         out += b"".join(bytes([tipo, n] + gfx.planos(p)) for n, p in sorted(pat.banco[b].items()))
+    out += b"".join(bytes([1, n] + gfx.planos(p)) for n, p in sorted(getattr(pat, "sprite", {}).items()))
     out += bytes([255])
     for p, nombre in enumerate(ORDEN):
         for k in range(3):
@@ -182,7 +352,13 @@ def main(ruta_inc):
                 continue                                # la entrada 15 es el fondo
             v = pf.PALS[nombre][k]
             out += bytes([entrada(p, k), v & 255, v >> 8])
+    for n in range(8):                                  # las 8 paletas de sprite de la propuesta
+        base = (n & 3) * 4 + 16 + (32 if n >= 4 else 0)
+        for k in range(3):
+            v = pf.SPR[n][k]
+            out += bytes([base + 1 + k, v & 255, v >> 8])
     open("output/sd/FIN.CHR", "wb").write(out + bytes([255]))
+    open("output/sd/FIN.SPR", "wb").write(bytes(spr))
     open("output/sd/FIN.SKY", "wb").write(bytes(tiles) + bytes(attrs))
     inicio, cambios = cielo_cambios()
     with open(ruta_inc, "w") as f:

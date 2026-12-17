@@ -22,6 +22,10 @@ IRQ_LINEA = $D81F
 IRQ_STAT  = $D820
 IRQ_DE_LINEA = $02
 N_CELDAS  = 64 * 30
+GRUPOS    = 8               ; (tools/fin.py)
+G_GUAC    = 6
+SESGO     = 64
+N_CUADROS = 130
 CAP       = 10              ; patrones por frame como mucho (tools/fin.py)
 CAM_MAX   = 192             ; hasta dónde se mueve la cámara
 F_ARRANCA = 48              ; frames quieta (8 cuadros de 6) antes de moverse
@@ -57,6 +61,15 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     sta f_ap+1
     lda PS_PTR2
     sta f_ap+2
+    lda #<n_spr             ; los sprites de cada cuadro (FIN.SPR)
+    ldx #>n_spr
+    jsr abre
+    lda PS_PTR0
+    sta s_ap
+    lda PS_PTR1
+    sta s_ap+1
+    lda PS_PTR2
+    sta s_ap+2
     lda #<n_sky
     ldx #>n_sky
     jsr abre
@@ -92,7 +105,12 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     sta f_c3
     lda #8
     sta f_c8
+    lda #0
+    sta s_k
+    sta s_cu
+    sta s_n
     jsr fin_frame
+    jsr spr_paso            ; el primer cuadro de sprites
     sei
     lda #<irq_cielo
     sta IRQ_VEC
@@ -124,6 +142,7 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     jsr snd_frame
     jsr input_read
     jsr avanza
+    jsr spr_paso
     lda joy_new
     and #J_FIRE
     bne @fin
@@ -198,6 +217,230 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
 @r: rts
 .endproc
 
+; Los sprites de la película (FIN.SPR): cada 6 frames un cuadro nuevo (las 8 anclas
+; con su velocidad, y n sprites: grupo, dx, y, patrón y flags); entre cuadros, las
+; anclas se mueven y se reescribe la OAM. Un ancla en 1/64 de píxel (más 64 px de
+; sesgo); las del mundo restan la cámara y el guacamayo (grupo 6) no.
+.proc spr_paso
+    lda s_cu
+    cmp #N_CUADROS
+    bcs @mueve              ; (acabada la película: se quedan donde están)
+    lda s_k
+    bne @mueve
+    jsr lee_cuadro
+    jmp @dibuja
+@mueve:
+    ldx #GRUPOS * 3 - 3
+@v: lda s_a+2,x             ; pos += velocidad (con signo)
+    bmi @neg
+    clc
+    adc s_a,x
+    sta s_a,x
+    lda s_a+1,x
+    adc #0
+    jmp @g
+@neg:
+    clc
+    adc s_a,x
+    sta s_a,x
+    lda s_a+1,x
+    adc #$FF
+@g: sta s_a+1,x
+    txa
+    sec
+    sbc #3
+    tax
+    bpl @v
+@dibuja:
+    inc s_k
+    lda s_k
+    cmp #6
+    bcc @d
+    lda #0
+    sta s_k
+    inc s_cu
+@d: jmp dibuja
+.endproc
+
+; Lee el cuadro s_cu: anclas (pos = ancla << 6, velocidad) y los sprites.
+.proc lee_cuadro
+    lda s_ap
+    sta PS_PTR0
+    lda s_ap+1
+    sta PS_PTR1
+    lda s_ap+2
+    sta PS_PTR2
+    ldx #0
+@g: lda PS_DATA             ; ancla (10 bits) -> << 6
+    sta t_lo
+    lda PS_DATA
+    sta t_hi
+    ldy #6
+@s: asl t_lo
+    rol t_hi
+    dey
+    bne @s
+    lda t_lo
+    sta s_a,x
+    lda t_hi
+    sta s_a+1,x
+    lda PS_DATA
+    sta s_a+2,x
+    inx
+    inx
+    inx
+    cpx #GRUPOS * 3
+    bne @g
+    lda PS_DATA
+    sta s_n
+    asl
+    asl
+    clc
+    adc s_n                 ; 5 bytes por sprite (n <= 48: sin acarreo)
+    tay
+    ldx #0
+    cpy #0
+    beq @f
+@l: lda PS_DATA
+    sta s_l,x
+    inx
+    dey
+    bne @l
+@f: lda PS_PTR0
+    sta s_ap
+    lda PS_PTR1
+    sta s_ap+1
+    lda PS_PTR2
+    sta s_ap+2
+    rts
+.endproc
+
+; La OAM sombra de este frame.
+.proc dibuja
+    lda #GRUPOS - 1
+    sta t_g
+    ldx #GRUPOS * 3 - 3     ; x de pantalla de cada ancla: pos >> 6, - 64, - cámara
+@a: lda s_a,x
+    sta t_lo
+    lda s_a+1,x
+    sta t_hi
+    ldy #6
+@s: lsr t_hi
+    ror t_lo
+    dey
+    bne @s
+    lda t_lo
+    sec
+    sbc #SESGO
+    sta t_lo
+    lda t_hi
+    sbc #0
+    sta t_hi
+    cpx #G_GUAC * 3         ; (el guacamayo vuela por la pantalla, no por el mundo)
+    beq @g
+    lda t_lo
+    sec
+    sbc f_x2
+    sta t_lo
+    lda t_hi
+    sbc f_x2+1
+    sta t_hi
+@g: lda t_g
+    asl
+    tay
+    lda t_lo
+    sta s_sx,y
+    lda t_hi
+    sta s_sx+1,y
+    dec t_g
+    txa
+    sec
+    sbc #3
+    tax
+    bpl @a
+    lda s_n                 ; los sprites: x = ancla + dx
+    sta t_c
+    ldx #0                  ; (desplazamiento en s_l)
+    ldy #0                  ; (en la OAM)
+@sp:lda t_c
+    bne @uno
+    jmp @resto
+@uno:
+    lda s_l+1,x
+    sta t_dx
+    lda s_l+2,x
+    sta t_y
+    lda s_l+3,x
+    sta t_p
+    lda s_l+4,x
+    sta t_f
+    lda s_l,x
+    asl
+    stx t_x
+    tax
+    lda #0                  ; dx con signo
+    bit t_dx
+    bpl @p
+    lda #$FF
+@p: sta t_h
+    lda s_sx,x
+    clc
+    adc t_dx
+    sta t_lo
+    lda s_sx+1,x
+    adc t_h
+    sta t_hi
+    ldx t_x
+    lda t_hi
+    beq @ver
+    cmp #1
+    bne @off
+    lda t_lo
+    cmp #64                 ; (x < 320)
+    bcs @off
+    lda t_f
+    ora #SPR_X8
+    sta t_f
+@ver:
+    lda t_lo
+    sta OAM_SHADOW,y
+    lda t_y
+    sta OAM_SHADOW+1,y
+    lda t_p
+    sta OAM_SHADOW+2,y
+    lda t_f
+    sta OAM_SHADOW+3,y
+    lda #0
+    sta OAM_SHADOW+4,y
+    jmp @sig
+@off:
+    lda #SPR_OFF
+    sta OAM_SHADOW+1,y
+@sig:
+    txa
+    clc
+    adc #5
+    tax
+    tya
+    clc
+    adc #5
+    tay
+    dec t_c
+    jmp @sp
+@resto:
+    cpy #NSPR * 5
+    bcs @fin
+    lda #SPR_OFF
+    sta OAM_SHADOW+1,y
+    tya
+    clc
+    adc #5
+    tay
+    jmp @resto
+@fin:
+    rts
+.endproc
+
 ; Dentro del VBLANK (vid_flush): la tabla X, por delante del haz.
 .proc fin_frame
     lda #0
@@ -270,10 +513,7 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     iny
     cpy #16
     bne @r
-    lda f_buf+1,x           ; banco 1: $90; banco 0: $80
-    beq @b0
-    lda #$10
-@b0:ora #AREA_PAT0
+    lda f_buf+1,x           ; la base de VRAM del patrón: $80, $90 (fondo) o $C8 (sprite)
     sta t_hi
     lda f_buf,x             ; tile * 8 en v_lo, (tile >> 5) en v_hi
     pha
@@ -351,6 +591,7 @@ n_chr:    .byte "FIN.CHR", 0
 n_sky:    .byte "FIN.SKY", 0
 n_pat:    .byte "FIN.PAT", 0
 n_ani:    .byte "FIN.ANI", 0
+n_spr:    .byte "FIN.SPR", 0
 
 f_i:  .res 1                ; (IRQ) el próximo cambio del cielo
 f_f:  .res 2                ; frames desde el principio
@@ -364,5 +605,21 @@ f_n:  .res 1                ; patrones que quedan de este frame
 f_pb: .res 3                ; FIN.PAT en la PSRAM
 f_ap: .res 3                ; por dónde va el guion
 t_hi: .res 1
+t_lo: .res 1
+t_g:  .res 1
+t_c:  .res 1
+t_x:  .res 1
+t_h:  .res 1
+t_dx: .res 1
+t_y:  .res 1
+t_p:  .res 1
+t_f:  .res 1
+s_ap: .res 3                ; por dónde va FIN.SPR
+s_k:  .res 1                ; frame dentro del cuadro (0-5)
+s_cu: .res 1                ; cuadro
+s_n:  .res 1                ; sprites del cuadro
+s_a:  .res GRUPOS * 3       ; anclas: posición (1/64 px) y velocidad
+s_sx: .res GRUPOS * 2       ; y su x de pantalla en este frame
+s_l:  .res 48 * 5           ; los sprites: grupo, dx, y, patrón, flags
 f_buf: .res CAP * 4         ; tile, banco y desplazamiento de cada patrón
 f_pat: .res 16

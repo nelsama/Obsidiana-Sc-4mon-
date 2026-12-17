@@ -187,7 +187,7 @@ $(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.p
 $(G)/general.inc output/sd/W3L5E.DAT output/sd/W3L5S.CHR: tools/general.py tools/general_rig.py tools/propuesta_general.py
 	python tools/general.py $(G)/general.inc
 # La animación final: FIN.CHR y FIN.SKY (el fondo) y el degradado del cielo.
-$(G)/fin.inc output/sd/FIN.CHR output/sd/FIN.SKY output/sd/FIN.PAT output/sd/FIN.ANI: tools/fin.py tools/propuesta_fin.py tools/propuesta_w3.py
+$(G)/fin.inc output/sd/FIN.CHR output/sd/FIN.SKY output/sd/FIN.PAT output/sd/FIN.ANI output/sd/FIN.SPR: tools/fin.py tools/propuesta_fin.py tools/propuesta_w3.py
 	python tools/fin.py $(G)/fin.inc
 $(B)/fin.o: $(G)/fin.inc
 $(B)/sala.o: $(G)/sala.inc $(G)/nivel.inc $(G)/general.inc

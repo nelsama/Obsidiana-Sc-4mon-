@@ -861,6 +861,17 @@ hundidos, hasta la fortaleza del volcán.
       como mucho 10; 27 KB). `fin.s` los sube en el VBLANK (`parches`), sin
       `vid_anim`. Lo que no cabe en un frame espera su turno (el sol tarda ~1 s en
       cambiar). Sin medir aún `tarde` ni el tiempo del VBLANK.
+      **Fase 3, hecha** (2026-12-17; vista en el emulador, caminan, llegan, saludan,
+      aparece FIN y el guacamayo): `tools/fin.py` recoge de `propuesta_fin` los
+      sprites de cada cuadro (5 figuras x 8 + la Lanza 6 + guacamayo 2-3 = 48 como
+      mucho; se recorta un trozo de guacamayo si pasa), con casillas del banco de
+      sprites (patrones o su espejo, con FLIP_X; se suben de FIN.PAT en el cuadro
+      anterior, antes que los del fondo) y escribe `FIN.SPR` (por cuadro: 8 anclas
+      con velocidad —el cuadro se interpola frame a frame, la cámara aparte— y los
+      sprites). `fin.s`: `spr_paso`/`dibuja` escriben la OAM. **Recortes respecto a la
+      propuesta:** sin las chispas de la Lanza y sin su destello (no caben los 48
+      sprites). Falta: el destello blanco de los cuadros 0 y 92 (`DESTELLO`), la
+      música y medir el VBLANK (`tarde`) con todo a la vez.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,
