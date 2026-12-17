@@ -776,6 +776,9 @@ def construye_sala(ruta, idx):
             elif ch == "S":
                 assert r == 11, "%s: losa fuera de la fila 11 (col %d)" % (ruta, c)
                 m[r][c] = idx["LOSA"]
+            elif ch == "r":                 # un saliente de columna (invisible: lo dibuja el fondo)
+                assert r < 11, "%s: saliente en la losa (col %d)" % (ruta, c)
+                m[r][c] = idx["REPISA"]
             elif ch == "~":
                 assert r == 12, "%s: lava fuera de la fila 12 (col %d)" % (ruta, c)
                 m[r][c] = idx["LAVA_%d" % (c % 2)]

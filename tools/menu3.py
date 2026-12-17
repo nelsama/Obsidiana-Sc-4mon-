@@ -7,6 +7,7 @@ de 3 colores (la 3, con 2 colores y el fondo). Escribe en output/sd:
   MENU3.CHR   tiles (desde el 128) y paletas, en el formato de MENU.CHR
   MAPA3.PAN   la pantalla (1200 bytes de tile y 300 de paleta), sin camino
   MAPA3.AN1   la lava, que se desliza despacio (un único tile animado)
+  MAPA3.AN2   el cráter y las dos coladas del volcán (3 tiles seguidos, 4 cuadros)
   MAP3.TAB    nodos, nombres y celdas de cada tramo del camino (tools/mapa_tab.py)
 El mar es de lava, las islas de basalto, el volcán humea sobre la mayor y el camino
 es de bronce; el último nodo es la sala de la máscara (el 3-5).
@@ -48,6 +49,37 @@ def hsh(a, b, s=0):
 
 # --- lava: un solo tile que se desliza (el primero: es el animado); su fondo es el del mapa
 tile("AGUA0", ["00000000", "00110000", "00010000", "00000000", "00000000", "00000110", "00000100", "00000000"])
+
+
+def veta(lado, f):
+    """Una colada de lava por la ladera (diagonal; lado "/" o "\\"): cada 8 filas, un tramo
+    brillante que baja 2 filas por cuadro."""
+    g = [["1"] * 8 for _ in range(8)]
+    for r in range(8):
+        cx = 7 - r if lado == "/" else r
+        vivo = (r - 2 * f) % 8 < 3
+        for dx in (-1, 0, 1):
+            x = cx + dx
+            if 0 <= x < 8:
+                g[r][x] = ("3" if dx == 0 else "2") if vivo else ("2" if dx == 0 else "1")
+    return ["".join(r) for r in g]
+
+
+def cráter(f):
+    """El cráter: lava con destellos que cambian de sitio en cada cuadro."""
+    base = ["00000000", "01111110", "12222221", "12222221", "12222221", "12222221", "12222221", "12222221"]
+    out = []
+    for y, fila in enumerate(base):
+        out.append("".join(("3" if (x * 3 + y * 5 + f * 4) % 9 == 0 else "2") if (y >= 2 and 0 < x < 7) else c
+                           for x, c in enumerate(fila)))
+    return out
+
+
+# los tres tiles animados del volcán, seguidos (ids 129-131): el cráter y las dos coladas
+VOLCAN_ANIM = [cráter(f) + veta("/", f) + veta("\\", f) for f in range(4)]
+tile("V_CRA", cráter(0))
+tile("V_VETA_I", veta("/", 0))
+tile("V_VETA_D", veta("\\", 0))
 tile("CAMINO", ["22222221", "22222221", "22222221", "22222221", "22222221", "22222221", "22222221", "11111111"])
 tile("PUENTE", ["32222223", "21111112", "32222223", "21111112", "32222223", "21111112", "32222223", "21111112"])
 
@@ -160,9 +192,6 @@ tile("V_SR", ["".join("0" if x > y else ("1" if x == y else ("1" if (x * 3 + y) 
 tile("V_FA", ["".join("1" if (x * 3 + y * 5) % 7 == 0 else "2" for x in range(8)) for y in range(8)])
 tile("V_FB", ["".join("3" if (x * 5 + y * 3) % 9 == 0 else ("1" if (x + y * 2) % 8 == 0 else "2") for x in range(8))
               for y in range(8)])
-tile("V_VETA_I", ["11111121", "11111231", "11112311", "11123211", "11232111", "12321111", "12311111", "11211111"])   # /
-tile("V_VETA_D", ["12111111", "13211111", "11321111", "11232111", "11123211", "11112321", "11111321", "11111121"])   # \\
-tile("V_CRA", ["00000000", "01111110", "12222221", "12322321", "12232231", "12222221", "12223221", "12222221"])
 tile("V_HUMO0", ["00000000", "00000000", "00011000", "00122100", "01222210", "00122100", "00011000", "00000000"])
 tile("V_HUMO1", ["00000000", "00110000", "01221000", "01221100", "00112210", "00001221", "00000110", "00000000"])
 VOLCAN = (8, 11)                    # fila del cráter y columna izquierda de sus 2 celdas
@@ -345,6 +374,8 @@ def escribe(inc):
     open("output/sd/MENU3.CHR", "wb").write(chr_(idx))
     open("output/sd/MAPA3.PAN", "wb").write(pan(BASE, idx))
     open("output/sd/MAPA3.AN1", "wb").write(tiles_anim.binario(128, lava(), 16))   # (despacio)
+    assert idx["V_VETA_I"] == idx["V_CRA"] + 1 and idx["V_VETA_D"] == idx["V_CRA"] + 2
+    open("output/sd/MAPA3.AN2", "wb").write(tiles_anim.binario(idx["V_CRA"], VOLCAN_ANIM, 10))   # el volcán
     n = mapa_tab.escribe("output/sd/MAP3.TAB", [[(f, c, idx[nm]) for f, c, nm in tr] for tr in TRAMOS], NODOS,
                          NOMBRES, (idx["NODO_HECHO_00"], idx["NODO_ABIERTO_00"], idx["NODO_CERRADO_00"]))
     open(inc, "w").write("; Generado por tools/menu3.py: el mapa del mundo 3 va en MAP3.TAB (%d bytes)\n" % n)

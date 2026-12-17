@@ -509,7 +509,16 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda #<n_man2
     ldx #>n_man2
     ldy #0
-    jmp carga_anim
+    jsr carga_anim
+    lda #'2'                ; MAPm.AN2 al hueco 1 (el volcán del 3; el mundo 2 no lo tiene)
+    sta n_man2+8
+    lda #<n_man2
+    ldx #>n_man2
+    ldy #1
+    jsr carga_anim
+    lda #'1'
+    sta n_man2+8
+    rts
 @mapa:
     lda #<n_man
     ldx #>n_man

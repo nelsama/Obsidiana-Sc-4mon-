@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gfx  # noqa: E402
 import propuesta_w3 as w3  # noqa: E402
 import propuesta_w3_5 as p5  # noqa: E402
+import propuesta_lanza3 as lanza3  # noqa: E402
 import volcan  # noqa: E402
 
 ORDEN = ("piedra", "lava", "oro", "sombra", "muro", "rojo", "fuego", "hierro")
@@ -103,6 +104,7 @@ def main(ruta_json, ruta_inc):
         meta[nombre] = [ts, "".join(map(str, ps)), prop]
 
     mt("LOSA", 0, 0, "S")
+    meta["REPISA"] = [[0, 0, 0, 0], "0000", "A"]        # los salientes de las columnas: suelo invisible, sólo por arriba
     mt("LAVA_0", 2, 0, "M")
     mt("LAVA_1", 2, 2, "M")
     # la lava: la cresta (fila de tile 2 del suelo) son 4 tiles animados, uno por columna
@@ -136,13 +138,11 @@ def main(ruta_json, ruta_inc):
     paleta(ORDEN[:4])
     g = [[0 if c == "." else int(c) for c in f] for f in volcan.CUENTA.strip("\n").split("\n")]
     meta["CUENTA"] = [[tile(corta(g, 8 * (q & 1), 8 * (q >> 1))) for q in range(4)], "2222", "-"]   # (las cuentas: tabla_w3 la pide)
-    # la Lanza de Obsidiana en el suelo (fase 2): el asta y la guarda en oro, la hoja en piedra
-    asta = ["00000000", "00000000", "33333333", "22222222", "11111111", "00000000", "00000000", "00000000"]
-    asta_g = ["00000000", "00000220", "33333332", "22222222", "11111112", "00000220", "00000000", "00000000"]
-    hoja = ["00000000", "00111100", "01332210", "13322221", "01332210", "00111100", "00000000", "00000000"]
-    vacio = "0" * 8
-    meta["LANZA_A"] = [[0, 0, tile(tuple(asta)), tile(tuple(asta))], "0022", "-"]
-    meta["LANZA_B"] = [[0, 0, tile(tuple(asta_g)), tile(tuple(hoja))], "0020", "-"]
+    # la Lanza de Obsidiana en el suelo (fase 2): la misma de las propuestas (propuesta_lanza3.losetas),
+    # tumbada: el asta (en oro), el empalme y la hoja (en piedra)
+    hor, vert = lanza3.losetas()
+    meta["LANZA_A"] = [[0, 0, tile(hor[0]), tile(hor[0])], "0022", "-"]
+    meta["LANZA_B"] = [[0, 0, tile(hor[3]), tile(hor[4])], "0020", "-"]
     # la barra de vida del General en el HUD (sala.s: un segmento lleno y uno vacío; como
     # en el campamento, tiles 254 y 255, pero con la paleta del fuego: roja)
     for v, f in T_BARRA.items():
@@ -229,6 +229,10 @@ def main(ruta_json, ruta_inc):
     CHISPA = ("00000000", "00030000", "00030000", "03323300", "00030000", "00030000", "00000000", "00000000")
     out += bytes([1, 111] + gfx.planos(list(CHISPA)))      # el patrón de sprite 111: la chispa del choque
     out += bytes([1, 110] + gfx.planos(list(EMBER)))      # el patrón de sprite 110: la brasa
+    # la Lanza de Obsidiana de Yara (fase 3; player.s pon_lanza): horizontal (asta, empalme, punta) y
+    # vertical con la punta arriba (punta, empalme, asta), patrones de sprite 112-117
+    for n, t in zip(range(112, 118), (hor[0], hor[3], hor[4], vert[0], vert[1], vert[2])):
+        out += bytes([1, n] + gfx.planos(list(t)))
     out += bytes([255])
     out += b"".join(bytes([e, pal[e] & 255, pal[e] >> 8]) for e in sorted(pal)) + bytes([255])
     open("output/sd/W3L5.CHR", "wb").write(out)

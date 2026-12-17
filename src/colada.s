@@ -268,35 +268,7 @@ nada:
     lda #152/8              ; (hasta la 239: la lava llega hasta abajo)
     jsr sacude
     jsr franja
-    ; (sigue en dibuja_lava)
-.endproc
-
-; X/Y (el scroll de una franja) más el temblor; conserva A.
-.proc sacude
-    pha
-    txa
-    clc
-    adc sh_l
-    tax
-    tya
-    adc sh_h
-    and #7
-    tay
-    pla
-    rts
-.endproc
-
-; La erupción: un destello blanco, el golpe grave y la pantalla tiembla 60 frames.
-.proc erupcion
-    lda #$18
-    ldx #3
-    ldy #1
-    jsr vid_fade
-    lda #FX_IMPACTO
-    jsr snd_play
-    lda #60
-    sta tm
-    rts
+    ; (sigue en dibuja_lava: nadie más la llama; estuvo mal colocada y la lava no subía)
 .endproc
 
 ; La lava: desde la línea lava_l hasta abajo, la tabla Y manda cada línea a la
@@ -357,6 +329,34 @@ nada:
     sta LS_LO
     lda #$80
     sta LS_HI
+    rts
+.endproc
+
+; X/Y (el scroll de una franja) más el temblor; conserva A.
+.proc sacude
+    pha
+    txa
+    clc
+    adc sh_l
+    tax
+    tya
+    adc sh_h
+    and #7
+    tay
+    pla
+    rts
+.endproc
+
+; La erupción: un destello blanco, el golpe grave y la pantalla tiembla 60 frames.
+.proc erupcion
+    lda #$18
+    ldx #3
+    ldy #1
+    jsr vid_fade
+    lda #FX_IMPACTO
+    jsr snd_play
+    lda #60
+    sta tm
     rts
 .endproc
 
@@ -744,7 +744,7 @@ nada:
     bne @k
 @baja:
     lda lv_t
-    and #3                  ; y baja 1 px cada 4
+    and #1                  ; y baja 1 px cada 2 (a 1 cada 4 aún cubría la copa de la 99 al caer sobre ella)
     bne @k
     inc lava_l
 @k: lda y_est

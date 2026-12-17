@@ -114,7 +114,7 @@ def sala(fase_fuego=0, rota=0, ojos=False):
         c.rect(x0 + 3, 40, x0 + 7, 176, sm)
         c.rect(x0 + 10, 40, x0 + 14, 176, sm)
         c.rect(x0 + 3, 40, x0 + 4, 176, sl)
-        for y in range(56, 176, 32):
+        for y in range(64, 176, 32):        # (los salientes, a 16 + 32k líneas de la losa: son repisas del juego, 2026-12-17)
             c.rect(x0 - 2, y, x0 + 26, y + 5, oro[1])
             c.rect(x0 - 2, y, x0 + 26, y + 1, oro[2])
             c.rect(x0 - 2, y + 4, x0 + 26, y + 5, oro[0])

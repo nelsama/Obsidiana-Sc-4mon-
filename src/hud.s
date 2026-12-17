@@ -164,8 +164,30 @@ N_BARRA   = 8               ; segmentos (la vida del Cazador)
     sta v_hi
     lda #64*F_HUD1+20       ; "VIDAS n": el dígito en la columna 20
     sta v_lo
+    ldx #'0'                ; decenas (con más de 9 vidas, como al probar)
     lda h_vidas
+@dec:
+    cmp #10
+    bcc @un
+    sbc #10                 ; (C = 1)
+    inx
+    bne @dec
+@un:
     ora #'0'
+    pha
+    cpx #'0'
+    beq @solo
+    txa                     ; dos cifras: decenas en la columna 20, unidades en la 21
+    jsr vq_put
+    inc v_lo
+    pla
+    jsr vq_put
+    jmp @medidas
+@solo:
+    pla                     ; una cifra: en la columna 20 y la 21 en blanco
+    jsr vq_put
+    inc v_lo
+    lda #' '
     jsr vq_put
 @medidas:
     lda niv_num             ; «SELVA 1-n»: el dígito en la columna 9 (10 en

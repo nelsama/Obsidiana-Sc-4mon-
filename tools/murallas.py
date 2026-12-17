@@ -199,9 +199,10 @@ def llamas_puente(fase):
 # cuadro que muestra. W3L3E.DAT: un trozo de 512 bytes por cuadro y búfer (hay
 # E_BUFS búferes de E_POR patrones): en +0 los patrones y en +384 la colocación
 # (n y n x (dx, dy, flags)). Los búferes evitan los patrones fijos de Yara
-# (155-232), el asta y la brasa de las flechas (48 y 125) y el 3-1.
+# (155-232), el asta y la brasa de las flechas (48 y 125), los perros (131-154: el búfer que estaba
+# en 128 se los pisaba y salían rotos; 2026-12-17) y el 3-1.
 E_POR, E_BUFS = 20, 4
-E_PATS = (18, 87, 128, 233)
+E_PATS = (18, 63, 87, 233)
 ENE_PAL = {"b": 0x01, "l": 0x02, "i": 0x02, "r": 0x0B}     # s1, s2 y la s7
 CARMESI = (0x101, 0x612, 0xB34)
 ANDA = [("anda", k / 6) for k in range(6)]
@@ -290,6 +291,7 @@ def enemigos():
     mios = [p + k for p in E_PATS for k in range(E_POR)]
     assert not set(yara) & set(mios), "se pisan los fijos de Yara"
     assert not {T_ASTA, T_BRASA_} & set(mios), "se pisan las flechas"
+    assert not set(range(131, 155)) & set(mios), "se pisan los perros"
     assert len(set(mios)) == len(mios) and max(mios) < 256, "patrones repetidos"
 
 

@@ -21,12 +21,18 @@ SUELO = ((0, 14, 10), (17, 23, 9), (26, 30, 10), (41, 42, 11), (53, 58, 10), (60
          (69, 73, 9), (76, 79, 8), (82, 85, 7), (88, 95, 7), (98, 108, 9), (111, 118, 10),
          (121, 129, 9), (130, 135, 10), (138, 141, 9), (144, 148, 8), (151, 153, 7),
          (156, 160, 6), (162, 179, 7))
-REPISAS = ((80, 82, 5), (113, 115, 7))                  # sólo por arriba (la de 80 estaba en la 4: la cuenta no se veía)
-CADENAS = ((83, 5, 7), (116, 7, 10))                    # (col, arriba, abajo)
+REPISAS = ((80, 82, 6), (113, 115, 7))                  # sólo por arriba (la de 80 estaba en la 4: la cuenta no se veía)
+CADENAS = ((83, 6, 7), (116, 7, 10))                    # (col, fila de la repisa a la que llega, fila del suelo)
+# La cadena se dibuja desde 2 filas más arriba que su repisa: al trepar, la cabeza llega al final de la
+# cadena y los pies quedan 30 px más abajo; así los pies quedan a la altura de la repisa y Yara pasa a ella
+# (2026-12-17: con la cadena acabando en la fila de la repisa no podía subir).
 BALSAS = ((33, 34, 11), (37, 38, 11), (45, 46, 11), (49, 50, 11))   # balsas fijas y hundibles (2 cols; 2026-12-16)
 RIO = (29, 54)                                          # donde la lava descansa en la línea 205 (las balsas flotan sobre ella)
 # la lava sube: (col que la dispara, col donde acaba, fila al final)
-SUBIDAS = ((60, 95, 8), (135, 163, 7))
+SUBIDAS = ((60, 90, 8), (135, 163, 7))
+# tras la primera subida la lava BAJA a su fondo entre las columnas 90 y 95: antes seguía alta
+# (fila 8) hasta la 95 y quemaba a Yara al caer sobre la copa de la 99 (2026-12-17)
+BAJADA = (90, 95)
 LAVA = 12
 CALDEROS = (105, 112, 123)                              # columna del chorro (el caldero cuelga sobre ella y la anterior; la 112, junto a la repisa de la cuenta)
 ENEMIGOS = (("S", 9, 10), ("P", 19, 9), ("S", 28, 10), ("A", 42, 11), ("L", 56, 10),
@@ -34,7 +40,7 @@ ENEMIGOS = (("S", 9, 10), ("P", 19, 9), ("S", 28, 10), ("A", 42, 11), ("L", 56, 
             ("E", 126, 9), ("P", 133, 10), ("P", 158, 6), ("E", 168, 7), ("E", 174, 7))
 MURCIELAGOS = ((36, 7), (48, 8), (78, 5), (148, 5))
 ALTARES = ((55, 10), (99, 9), (128, 9))
-CUENTAS = ((36, 9), (80, 5), (113, 7))                  # (col, fila de la repisa o del suelo: la cuenta, encima)
+CUENTAS = ((36, 9), (80, 6), (113, 7))                  # (col, fila de la repisa o del suelo: la cuenta, encima)
 JADE = ((5, 10), (6, 10), (20, 8), (21, 8), (33, 9), (39, 9), (45, 9), (50, 9), (62, 9),
         (71, 7), (77, 6), (84, 5), (92, 6), (101, 7), (109, 8), (120, 7), (132, 8),
         (140, 7), (146, 6), (152, 5), (165, 6), (166, 6))
@@ -75,6 +81,8 @@ def lava(c):
     for a, b, fin in SUBIDAS:
         if a <= c <= b:
             return LAVA - (LAVA - fin) * (c - a) / (b - a)
+    if BAJADA[0] < c < BAJADA[1]:
+        return SUBIDAS[0][2] + (LAVA - SUBIDAS[0][2]) * (c - BAJADA[0]) / (BAJADA[1] - BAJADA[0])
     return LAVA
 
 
@@ -261,7 +269,7 @@ def escribe(ruta):
         for c in range(a, b + 1):
             g[f][c] = "b"
     for col, arriba, abajo in CADENAS:
-        for r in range(arriba, abajo):
+        for r in range(max(4, arriba - 2), abajo):
             g[r][col] = "|"
     for k, c, f in ENEMIGOS:            # (el Forjador no está: sus puestos son de Lancero y Escudero)
         assert g[f - 1][c] == ".", (k, c, f)

@@ -41,9 +41,12 @@ import forjas  # noqa: E402
 import murallas  # noqa: E402
 import enemigos2 as e2  # noqa: E402
 
-ORDEN = ("roca", "lava", "bronce", "ascua", "humo", "lejos", "fuego", "hierro")
+ORDEN = ("roca", "lava", "bronce", "ascua", "humo", "lejos", "fuego", "corteza")
 ROCA, LAVA, BRONCE, ASCUA = range(4)
-COLORES = {n: p4.PALS[n] for n in ORDEN}
+# La 8.ª paleta (antes "hierro", sin uso en el fondo): la lava de la montaña (2026-12-17), con el color del muro
+# lejano (0x412) como primero: las celdas del río (lava arriba, muro debajo) y las del filo del cono quepan en una paleta.
+COLORES = {n: p4.PALS[n] for n in ORDEN if n != "corteza"}
+COLORES["corteza"] = (0x412, 0xF72, 0xFD4)
 # La entrada 15 de la paleta (el 3.er color de la paleta 3) es el color de fondo, que la IRQ cambia
 # línea a línea: en la 3 (ascua) el color vivo va primero y el rojo, el más parecido al fondo, el último.
 _o, _r, _v = COLORES["ascua"]
@@ -227,11 +230,12 @@ def salpica():
 # (10, desde el 11: andar, bloquea, prepara, estocada y herido): el arte aprobado y el
 # formato de W3L2E.DAT / W3L3E.DAT (tools/forjas.py, tools/murallas.py), en un solo
 # archivo. Cada enemigo en pantalla carga sólo el cuadro que muestra en un búfer de
-# E_POR patrones; los 4 búferes evitan los fijos de Yara (155-232), el Arquero
-# (62, 114-124, 233-244 y 253-255), la brasa y el tiro (125, 126), el asta (48) y las
-# balsas (53-56 y 245-252).
-E_POR, E_BUFS = 20, 4
-E_PATS = (18, 63, 83, 127)
+# E_POR patrones (el cuadro mayor lleva 15); los 4 búferes evitan los fijos de Yara (155-232), el
+# Arquero (62, 114-124, 233-244 y 253-255), la brasa y el tiro (125, 126), el asta (48), el humo
+# (49-52), las balsas (53-56 y 245-252) y los PERROS (131-154: el último búfer, en 127-146, se los
+# pisaba y salían rotos; 2026-12-17).
+E_POR, E_BUFS = 15, 4
+E_PATS = (18, 33, 63, 78)
 F_ESC = len(forjas.LAN)
 F_MUR = F_ESC + len(murallas.ESC)               # el murciélago: 6 de vuelo y 2 de picada
 
@@ -253,12 +257,54 @@ def enemigos():
     yara = {int(l.split()[2]) for l in open("build/yara.txt", encoding="utf-8", errors="replace")
             if l.startswith("s YR_")}
     ajenos = yara | {48, 62, 125, 126} | set(range(114, 125)) | set(range(233, 245)) | {253, 254, 255} \
-        | set(range(53, 57)) | set(range(245, 253))
+        | set(range(53, 57)) | set(range(245, 253)) | set(range(131, 155)) | set(range(49, 53))
+    assert max(map(len, cuadros)) <= E_POR, "el cuadro mayor no cabe en el búfer"
     mios = [p + k for p in E_PATS for k in range(E_POR)]
     assert not set(mios) & ajenos, sorted(set(mios) & ajenos)
     assert len(set(mios)) == len(mios) and max(mios) < 256
     print("bat:", [len(c) for c in cuadros[F_MUR:]])
     print("enemigos: %d cuadros, hasta %d sprites" % (len(cuadros), max(map(len, cuadros))))
+
+
+# ------------------------------------------------------------ la lava sobre la montaña
+def crater_lava(fase):
+    """El cráter de la propuesta con la costra de lava sobre el filo del cono (8 px hacia dentro por cada
+    ladera, con vetas amarillas), el borde rebosando y tres lenguas por el centro."""
+    c = p4.crater(fase)
+    cx = 264
+    ho = p4.PALS["humo"][0]
+    for y in range(34, 48):                              # el cono del color del muro lejano: así todas sus celdas
+        for x in range(cx - 60, cx + 61):                # (con y sin lava) son de la misma paleta y no se ven a cuadros
+            if c.g[y][x] == ho:
+                c.g[y][x] = COLORES["corteza"][0]
+    nar, ama = COLORES["corteza"][1:]
+    for y in range(33, 48):
+        k = max(0, y - 34)
+        for lado in (-1, 1):
+            xe = cx + lado * (18 + 3 * k)
+            for d in range(6 if y > 34 else 0):
+                c.px(xe - lado * d, y, ama if d in (2, 3, 4) and (y // 2) % 3 else nar)
+    for x in range(cx - 18, cx + 18):                    # el cráter rebosa
+        c.px(x, 33, nar)
+        c.px(x, 34, ama if x % 6 < 3 else nar)
+        c.px(x, 35, nar if x % 5 else ama)
+    for dx0, inc in ((-11, -1), (2, 0), (11, 1)):        # lenguas por el centro del cono
+        for y in range(36, 48):
+            x = cx + dx0 + inc * (y - 36) // 3
+            c.px(x, y, ama if y % 5 < 2 else nar)
+            c.px(x + 1, y, nar)
+    return c
+
+
+def ladera_rio(fase):
+    """La ladera con el río de lava por lo alto del muro (líneas 72-74 de la pantalla), de lado a lado."""
+    c = p4.ladera(fase)
+    _, nar, ama = COLORES["corteza"]
+    for x in range(c.w):                                  # (sin fila oscura debajo: la cascada sale del río)
+        c.px(x, 16, nar)
+        c.px(x, 17, ama if x % 16 < 11 else nar)
+        c.px(x, 18, nar)
+    return c
 
 
 # ------------------------------------------------------------ salida
@@ -272,9 +318,9 @@ FRAMES_FONDO = {"crater": 9, "ladera": 12}
 
 def fondo_anim():
     """{capa: (capa en el cuadro 0, {(ty, tx): (id, cuadros)}, ty mínimo)} de lo que se anima."""
-    paleta(("humo", "lejos", "fuego"))
+    paleta(("humo", "lejos", "fuego", "corteza"))
     r = {}
-    for nombre, fn, ty_min in (("crater", p4.crater, 0), ("ladera", p4.ladera, 2)):
+    for nombre, fn, ty_min in (("crater", crater_lava, 0), ("ladera", ladera_rio, 2)):
         cuadros = [fn(f) for f in range(4)]
         for c in cuadros:
             c.ajusta()
@@ -428,7 +474,7 @@ def main(ruta_json, ruta_inc):
     open("output/sd/W3L4S.CHR", "wb").write(pats)
 
     # ---- el fondo: el cráter (cam/8) y la ladera (cam/4)
-    paleta(("humo", "lejos", "fuego"))
+    paleta(("humo", "lejos", "fuego", "corteza"))
     fondo = {0: tuple("0" * 8 for _ in range(8))}   # el banco 1: id -> patrón
     ids = {fondo[0]: 0}
     reservado = {i for n in RES for i in range(RES[n], RES[n] + len(fa[n][1]))}

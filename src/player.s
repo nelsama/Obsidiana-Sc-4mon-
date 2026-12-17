@@ -14,13 +14,13 @@
 .include "gfx.inc"
 .include "yara_lanza.inc"
 .import niv_mt, anim_pon, anim_dir, anim_res, snd_play
-.import vid_spat_ps, x5, spr_so, spr_x8, anim_init, muerte_ps, carga_spr_tras_morir, mundo
+.import vid_spat_ps, x5, spr_so, spr_x8, anim_init, muerte_ps, carga_spr_tras_morir, mundo, g_f
 .ifdef DEPURA
 .importzp no_cuenta
 .endif
 .include "muerte.inc"
 .importzp niv_num, niv_px, niv_ancho, niv_ini_c, niv_ini_r, cam_x, joy, joy_new, anim_base, fr_p, anim_act
-.export agarra, prop_xy
+.export agarra, prop_xy, es_obs
 .export jug_init, jug_nivel, jug_frame, jug_dibuja, jug_partida, jug_dano, prop, punta, pierde_vida
 .exportzp y_wx, y_wy, y_vx, y_vy, y_est, y_suelo, y_izq, y_frame, l_est, l_x, l_y, l_izq
 .exportzp y_vida, y_vidas, y_inv, y_reaparece, y_oculta, px, py, y_resp_c, y_resp_r
@@ -104,6 +104,8 @@ pie0:     .res 1            ; pies antes de mover
 k0:       .res 1
 k1:       .res 1
 k2:       .res 1
+k3:       .res 1
+k4:       .res 1
 .bss
 y_rampa:  .res 1            ; 1 = de pie en una rampa
 y_antes:  .res 2            ; mover_y: y_suelo e y_rampa del frame anterior
@@ -768,9 +770,12 @@ m_py:     .res 1
 .proc agarra
     lda px
     and #$F0
+    ldx mundo
+    cpx #3                  ; (las cadenas del mundo 3 se dibujan en el centro del metatile: ahí
+    beq @c                  ; Yara se agarra centrada; la liana de la selva, 4 px a la izquierda)
     sec
     sbc #4
-    sta y_wx
+@c: sta y_wx
     lda px+1
     sbc #0
     sta y_wx+1
@@ -2026,11 +2031,23 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
 ; (S_LANZA, 16 px) y otro trozo de asta detrás (24 px).
 .proc pon_lanza
     lda l_est
-    bne @mundo
+    beq @en_mano
+    jmp @mundo
+@en_mano:
     lda y_frame             ; en la mano: en la estocada y agachada
     cmp #F_AGACHA1
     bne @no_diag
-    jmp lanza_diagonal
+    lda y_wy                ; agachándose: la lanza a 45 grados, 3 sprites (S_LANZA_D) en diagonal en una
+    clc                     ; caja de 24x24 con la mano en el centro, (x+1, y+4); con espejo, (x-9, y+4)
+    adc #4                  ; y los sprites al revés (modo 3 de las tablas)
+    sta py
+    lda y_izq
+    sta k1
+    lda #3
+    sta k2
+    lda #8
+    sta k4
+    jmp @dibuja
 @no_diag:
     ldx #N_MANO-1
 @busca:
@@ -2039,7 +2056,28 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     dex
     bpl @busca
 @lejos:
-    jmp @oculta
+    jsr es_obs              ; con la Lanza de Obsidiana, en la mano (cuadros con lanza) va vertical, delante
+    bcc @h0             ; de Yara (por eso en los sprites 0-4: los de ella pasan a los 8-12)
+    ldx y_frame
+    lda lanza_frames,x
+    cmp y_frame
+    beq @h0
+    lda py
+    cmp #SPR_OFF
+    bcs @h0
+    ldx #24
+@mv:lda OAM_X,x
+    sta OAM_X+40,x
+    dex
+    bpl @mv
+    lda y_izq
+    sta k1
+    lda #2
+    sta k2
+    lda #0
+    sta k4
+    beq @dibuja
+@h0: jmp @oculta
 @es:
     cpx #0                  ; la estocada de pie, sólo golpeando (no al lanzar)
     bne @mano
@@ -2088,172 +2126,109 @@ celda_rampa := rampa::celda     ; (los perros del mundo 3, actors.s)
     lda px+1
     sbc cam_x+1
     sta px+1
-    beq @visible            ; 0-255
-    cmp #1
-    beq @c1
-    jmp @oculta             ; a la izquierda o muy a la derecha
-@c1:
-    lda px
-    cmp #320-256
-    bcc @visible
-    jmp @oculta
-@visible:
-    lda py
-    clc
-    adc #24
-    sta OAM_Y+40            ; (sprites 8, 9 y 10: +40, +45 y +50)
-    sta OAM_Y+45
-    lda #3                  ; paleta de la lanza
-    ldx k1
-    beq @der
-    ora #FLIP_X
-@der:
-    sta OAM_F+40
-    sta OAM_F+45
-    sta OAM_F+50
-    lda px
-    sta OAM_X+40
-    lda px+1
-    asl                     ; bit 8 de X, en FLAGS
-    asl
-    ora OAM_F+40
-    sta OAM_F+40
-    lda px
-    clc
-    adc #8
-    sta OAM_X+45
-    lda px+1
+    jsr es_obs              ; modo 0: la azagaya (3 sprites); 1: la Lanza de Obsidiana horizontal (5)
+    lda #0
     adc #0
-    and #1
-    asl
-    asl
-    ora OAM_F+45
-    sta OAM_F+45
-    lda #S_LANZA            ; con espejo, la mitad de la punta va a la izquierda
-    ldx k1
-    beq @t
-    lda #S_LANZA+1
-@t: sta OAM_T+40
-    eor #1
-    sta OAM_T+45
-    ; sprite 10: otro trozo de asta por detrás (24 px en total, más cerca de
-    ; la lanza en la mano); el asta de S_LANZA, a la izquierda (o a la derecha
-    ; con espejo). La punta, lo que hiere y dónde se clava no cambian.
-    lda #S_LANZA
-    sta OAM_T+50
-    lda OAM_Y+40
-    sta OAM_Y+50
-    lda #<-8
-    ldx k1
-    beq @cola
-    lda #16
-@cola:
-    sta k0
-    clc
-    adc px
-    sta OAM_X+50
-    lda k0                  ; (con signo)
-    and #$80
-    beq @h
-    lda #$FF
-@h: adc px+1
-    and #1
-    asl
-    asl
-    ora OAM_F+50
-    sta OAM_F+50
-    rts
-@oculta:
-    lda #SPR_OFF
-    sta OAM_Y+40
-    sta OAM_Y+45
-    sta OAM_Y+50
-    rts
-.endproc
-
-; Agachándose: la lanza a 45 grados, 3 sprites (S_LANZA_D) en diagonal en una
-; caja de 24x24 con la mano en el centro: (x+1, y+4) a la derecha; con
-; espejo, (x-9, y+4) y los sprites al revés.
-.proc lanza_diagonal
-    lda y_wy
-    clc
-    adc #4+24               ; (pantalla = mundo + 24)
     sta k2
-    ldx #0
-@s: lda y_izq
-    bne @izq
-    lda diag_x,x
-    clc
-    adc #1
-    jmp @x
-@izq:
-    lda #16
+    lda #8
+    sta k4
+; Los sprites de lo_dx / lo_dy / lo_t desde lo_ini[modo] hasta el $7F; el sprite k4+i. Con espejo
+; la X pasa de dx a 8 - dx (px es la X de Yara, o de la punta).
+@dibuja:
+    ldy k2
+    lda lo_ini,y
+    sta k3
+    ldx k4
+@s: ldy k3
+    lda lo_dx,y
+    cmp #$7F
+    beq @fin
+    ldy k1
+    beq @dx
+    sta k0
+    lda #8
     sec
-    sbc diag_x,x
-    sec
-    sbc #9                  ; (con signo)
-@x: sta k0
-    lda k0                  ; px = y_wx + k0 (con signo) - cam_x
-    and #$80
-    beq @pos
+    sbc k0
+@dx:sta k0
+    and #$80                ; (con signo)
+    beq @p
     lda #$FF
-@pos:
-    sta k1
-    lda y_wx
+@p: sta spr_x8
+    lda px
     clc
     adc k0
-    sta px
-    lda y_wx+1
-    adc k1
-    sta px+1
-    lda px
-    sec
-    sbc cam_x
-    sta px
+    sta k0
     lda px+1
-    sbc cam_x+1
-    sta px+1
-    beq @vis
+    adc spr_x8
+    beq @h
     cmp #1
-    bne @fuera
-    lda px
-    cmp #320-256
-    bcs @fuera
-@vis:
-    ldy x5+8,x              ; (sprites 8-10)
-    lda px
-    sta OAM_X,y
-    lda px+1
-    and #1
-    asl                     ; bit 8 de X, en FLAGS
+    bne @off
+    ldy k0
+    cpy #320-256
+    bcs @off
+    lda #1
+@h: asl                     ; bit 8 de X, en FLAGS
     asl
     sta spr_x8
-    lda k2
+    ldy x5,x
+    lda k0
+    sta OAM_X,y
+    ldy k3
+    lda py
     clc
-    adc diag_y,x
+    adc lo_dy,y
+    ldy x5,x
     sta OAM_Y,y
-    txa
-    clc
-    adc #S_LANZA_D
+    ldy k3
+    lda lo_t,y
+    ldy x5,x
     sta OAM_T,y
     lda #3                  ; paleta de la lanza
-    ldy y_izq
+    ldy k1
     beq @f
     ora #FLIP_X
 @f: ora spr_x8
-    ldy x5+8,x
+    ldy x5,x
     sta OAM_F,y
-    jmp @sig
-@fuera:
+    jmp @n
+@off:
     lda #SPR_OFF
-    ldy x5+8,x
+    ldy x5,x
     sta OAM_Y,y
-@sig:
+@n: inc k3
     inx
-    cpx #3
-    beq @fin3
     jmp @s
-@fin3:
+@fin:
+    rts
+@oculta:
+    ldx #2
+    jsr es_obs
+    bcc @o
+    ldx #12-8
+@o: lda #SPR_OFF
+@oc:ldy x5+8,x
+    sta OAM_Y,y
+    dex
+    bpl @oc
+    rts
+.endproc
+
+; C = 1 si Yara lleva la Lanza de Obsidiana: el 3-5 (3.er mundo, 5.º nivel), con el General en la
+; fase 3 y Yara viva (los sprites 11 y 12 son de su muerte).
+.proc es_obs
+    lda mundo
+    cmp #3
+    bne @no
+    lda niv_num
+    cmp #5
+    bne @no
+    lda y_est
+    cmp #E_MUERE
+    beq @no
+    lda g_f
+    cmp #3
+    rts
+@no:clc
     rts
 .endproc
 
@@ -2311,7 +2286,21 @@ mano_f: .byte F_GOLPE2, F_AGACHA2, F_BAJO1, F_BAJO2
 N_MANO = * - mano_f
 mano_x: .byte 12,       10,        4,       16
 mano_y: .byte 7,        18,        18,      19
-; La lanza diagonal: x e y de sus 3 sprites en la caja de 24x24.
-diag_x: .byte 0, 8, 16
-diag_y: .byte 16, 8, 0
+; Los sprites de la lanza, por modo (pon_lanza): 0 la azagaya, en horizontal (cola, asta y punta);
+; 1 la Lanza de Obsidiana en horizontal (asta x3, empalme y punta); 2 la misma en vertical sobre Yara
+; (punta arriba, a 8 px sobre ella). dx: X del sprite respecto a px; $7F: fin del modo.
+S_OBS = 112                 ; (patrones de sprite 112-117, de W3L5.CHR)
+lo_ini: .byte 0, 4, 10, 16
+lo_dx:  .byte <-8, 0, 8, $7F
+        .byte <-24, <-16, <-8, 0, 8, $7F
+        .byte 11, 11, 11, 11, 11, $7F
+        .byte 1, 9, 17, $7F             ; (la diagonal)
+lo_dy:  .byte 24, 24, 24, 0
+        .byte 24, 24, 24, 24, 24, 0
+        .byte <-8, 0, 8, 16, 24, 0
+        .byte 40, 32, 24, 0
+lo_t:   .byte S_LANZA, S_LANZA, S_LANZA+1, 0
+        .byte S_OBS, S_OBS, S_OBS, S_OBS+1, S_OBS+2, 0
+        .byte S_OBS+3, S_OBS+4, S_OBS+5, S_OBS+5, S_OBS+5, 0
+        .byte S_LANZA_D, S_LANZA_D+1, S_LANZA_D+2, 0
 lanza_frames: LANZA_FRAMES      ; frame -> con la lanza en la mano (yara_ani.py)

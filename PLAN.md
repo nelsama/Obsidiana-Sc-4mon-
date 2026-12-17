@@ -765,13 +765,23 @@ hundidos, hasta la fortaleza del volcán.
       Visto en el emulador. OVL9: 3,7 KB de 4. **No cabe** la máscara partida
       en dos de la propuesta (55 patrones nuevos: sólo quedan ~15) ni la lava
       por las grietas; el 3.er golpe la deja con cinco grietas.
-      **La Lanza de Yara en la fase 3** (2026-12-16): los cuadros de Yara ya
-      llevan la lanza en mano (`lanza_frames`, paleta de sprite 3: obsidiana
-      oscura, madera y brillo), así que no hay cuadros nuevos: desde que la
-      recoge, `w3_frame` (en VBLANK) recolorea esa paleta con los colores de
-      la propuesta (hoja 224, asta 643, filo CDF/68B que parpadea cada 2
-      frames). Visto en el emulador (en mano y en la estocada); la lanza es
-      más corta (~32 px) que la de la propuesta (44).
+      **La Lanza de Yara en la fase 3** (2026-12-17): la misma Lanza de Obsidiana
+      del General (asta de madera con nudos, empalme y hoja de obsidiana con el
+      filo que brilla), de 40 px (propuesta aprobada en
+      `graficos/propuestas/mundo3/lanza_obsidiana.png`, `tools/propuesta_lanza3.py`).
+      Desde que la recoge (`g_f` >= 3, `es_obs` en player.s: 3-5, Yara viva),
+      `w3_frame` recolorea la paleta de sprite 3 (hoja 224, asta 863, filo CDF/68B
+      que parpadea) y `pon_lanza` la dibuja con 5 sprites (patrones de sprite
+      112-117 en `W3L5.CHR`): en horizontal (estocada, agachada, en vuelo y
+      clavada) con los sprites 8-12; en la mano, vertical y **delante** de Yara (los
+      sprites 0-4; los de ella pasan a los 8-12 con una copia del OAM), tapando la
+      azagaya de los cuadros con lanza. Con ella, `act_dibuja` empieza en el
+      sprite 13. `pon_lanza` es ahora un bucle con tablas por modo (azagaya, obsidiana
+      horizontal, vertical y la diagonal de agacharse, que así ya no tiene código
+      aparte). La Lanza del suelo (`LANZA_A/B`, fase 2) usa los mismos patrones.
+      Visto en el emulador (en mano, estocada, agachada y lanzada; con la ficticia
+      g_f >= 1). **Sin hacer:** la diagonal de agacharse sigue siendo la azagaya (con la
+      paleta nueva), y no se ha visto la Lanza del suelo.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

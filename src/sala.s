@@ -23,6 +23,7 @@
 .include "general.inc"
 .import vid_celda, pon_celda, v_w3, abre, vq_put, cambia, snd_play, vid_spat_ps, vid_gfx
 .import vc_lo, vc_hi, vc_x
+.export g_f              ; (player.s: la Lanza de Obsidiana se ve desde la fase 3)
 .import sal_inicia, jug_dano, y_agacha
 .importzp y_izq
 .importzp y_est, y_vida, y_wx, y_wy, y_suelo, c_fila, c_col, c_pal, v_lo, v_hi, o_col, o_fil
@@ -242,9 +243,9 @@ w3_frame:
     sta VID_PAL_HI
     lda #30
     sta VID_PAL_PTR
-    lda #$43
+    lda #$63                ; (el asta, 863: la madera del General)
     sta VID_PAL_LO
-    lda #$06
+    lda #$08
     sta VID_PAL_HI
     lda #31
     sta VID_PAL_PTR
@@ -262,6 +263,7 @@ w3_frame:
 
 ; En cada frame, tras la cámara.
 .proc w3_juego
+    jsr fuego_arriba
     jsr llamas
     jsr losas
     jsr ia
@@ -272,6 +274,33 @@ w3_frame:
     jsr mascara
     jsr barra
     rts
+.endproc
+
+; Las llamas de los dos braseros (líneas 29-56 de la pantalla, 5-32 del mundo; x 32-56 y 264-288):
+; si Yara pasa o roza una, daño. Sus pies sobre el saliente de arriba (y = 32 de cabeza) no la tocan.
+.proc fuego_arriba
+    lda y_wy                ; (con signo: saltando por encima de la línea 24 da la vuelta)
+    clc
+    adc #26
+    cmp #56
+    bcs @r
+    ldx #1
+@z: lda y_wx                ; x - 20 (el brasero izquierdo) o x - 252 (el derecho) entre 0 y 33
+    sec
+    sbc fa_x,x
+    sta gt0
+    lda y_wx+1
+    sbc #0
+    bne @n
+    lda gt0
+    cmp #34
+    bcc @h
+@n: dex
+    bpl @z
+@r: rts
+@h: lda #1
+    jmp jug_dano
+fa_x: .byte 20, <252
 .endproc
 
 ; La máscara del fondo: los ojos encendidos mientras avisa y las grietas tras el segundo y el

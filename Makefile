@@ -176,12 +176,12 @@ $(G)/murallas.json $(G)/murallas.inc output/sd/W3L3.CHR output/sd/W3L3E.DAT: too
 $(B)/murallas.o: $(G)/murallas.inc $(G)/volcan.inc
 
 # El 3-4 (La colada): W3L4.CHR y W3D.SKY encima de los del volcán.
-$(G)/colada.json $(G)/colada.inc output/sd/W3L4.CHR output/sd/W3L4S.CHR output/sd/W3D.SKY output/sd/W3L4E.DAT: tools/colada.py tools/propuesta_w3_4.py tools/propuesta_w3.py tools/volcan.py tools/forjas.py tools/murallas.py tools/propuesta_enemigos3.py
+$(G)/colada.json $(G)/colada.inc output/sd/W3L4.CHR output/sd/W3L4S.CHR output/sd/W3D.SKY output/sd/W3L4E.DAT: tools/colada.py tools/mapa_w3l4.py tools/propuesta_w3_4.py tools/propuesta_w3.py tools/volcan.py tools/forjas.py tools/murallas.py tools/propuesta_enemigos3.py
 	python tools/colada.py $(G)/colada.json $(G)/colada.inc
 $(B)/colada.o: $(G)/colada.inc $(G)/volcan.inc
 
 # El 3-5 (La sala de la máscara): W3L5.CHR y W3L5.SKY encima de los del volcán.
-$(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.py tools/propuesta_w3_5.py tools/propuesta_w3.py tools/volcan.py
+$(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.py tools/propuesta_lanza3.py tools/propuesta_w3_5.py tools/propuesta_w3.py tools/volcan.py
 	python tools/sala.py $(G)/sala.json $(G)/sala.inc
 # El General del 3-5: W3L5E.DAT (sus poses), W3L5S.CHR (paletas de sprite) y general.inc.
 $(G)/general.inc output/sd/W3L5E.DAT output/sd/W3L5S.CHR: tools/general.py tools/general_rig.py tools/propuesta_general.py

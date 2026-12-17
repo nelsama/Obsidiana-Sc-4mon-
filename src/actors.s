@@ -15,7 +15,7 @@
 .include "cazador.inc"      ; el jefe del mundo 1 (tools/cazador.py)
 .include "efectos.inc"      ; destellos de golpe y chispas (tools/efectos.py)
 .include "nivel.inc"        ; (MT_RAMPA)
-.import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack
+.import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack, es_obs
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
 .import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha, pq_put
@@ -1667,7 +1667,11 @@ VIDA_JEFE = 8
     beq @s
     lda #SLOT0_MUERE
 @s: sta sl
-    lda #30                 ; (30 y 31: el sol, o el polvo del 2-5)
+    jsr es_obs              ; con la Lanza de Obsidiana (3-5), los sprites 11 y 12 son de ella
+    bcc @n
+    lda #13
+    sta sl
+@n: lda #30                 ; (30 y 31: el sol, o el polvo del 2-5)
     ldy y_mpack             ; con Yara muerta sólo quedan 17 sprites: en el 2-5 la
     beq @f                  ; Serpiente (19) usa también el 30 y el 31 (sin polvo)
     ldy mundo
