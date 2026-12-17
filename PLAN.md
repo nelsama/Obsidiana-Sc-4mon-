@@ -853,6 +853,14 @@ hundidos, hasta la fortaleza del volcán.
       `main.s` lo llama tras las cuatro páginas. **Falta:** los tiles que cambian
       (sol que sube, cascada, llamas, estandartes, FIN), los sprites (fase 3) y la
       música (fase 4). El fondo se ve en su primer estado, sin FIN.
+      **Fase 2b, hecha** (2026-12-17; vista en el emulador: sol que sube, cascadas,
+      llamas, estandartes y FIN): lo que cambia son 202 celdas con su sitio propio
+      en los bancos (509 de 510 patrones en total: casi sin margen). `tools/fin.py`
+      saca de `propuesta_fin` el contenido de cada celda por cuadro y escribe
+      `FIN.PAT` (180 patrones nuevos) y `FIN.ANI` (por frame: cuántos y cuáles,
+      como mucho 10; 27 KB). `fin.s` los sube en el VBLANK (`parches`), sin
+      `vid_anim`. Lo que no cabe en un frame espera su turno (el sol tarda ~1 s en
+      cambiar). Sin medir aún `tarde` ni el tiempo del VBLANK.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

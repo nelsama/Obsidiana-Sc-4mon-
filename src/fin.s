@@ -22,6 +22,7 @@ IRQ_LINEA = $D81F
 IRQ_STAT  = $D820
 IRQ_DE_LINEA = $02
 N_CELDAS  = 64 * 30
+CAP       = 10              ; patrones por frame como mucho (tools/fin.py)
 CAM_MAX   = 192             ; hasta dónde se mueve la cámara
 F_ARRANCA = 48              ; frames quieta (8 cuadros de 6) antes de moverse
 F_FIN     = 900             ; y cuándo acaba (15 s)
@@ -38,6 +39,24 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     ldx #>n_chr
     jsr abre
     jsr vid_gfx             ; los patrones de los dos bancos y las paletas
+    lda #<n_pat             ; dónde están los patrones que cambian (FIN.PAT)...
+    ldx #>n_pat
+    jsr abre
+    lda PS_PTR0
+    sta f_pb
+    lda PS_PTR1
+    sta f_pb+1
+    lda PS_PTR2
+    sta f_pb+2
+    lda #<n_ani             ; ...y el guion (FIN.ANI): qué cambia en cada frame
+    ldx #>n_ani
+    jsr abre
+    lda PS_PTR0
+    sta f_ap
+    lda PS_PTR1
+    sta f_ap+1
+    lda PS_PTR2
+    sta f_ap+2
     lda #<n_sky
     ldx #>n_sky
     jsr abre
@@ -60,6 +79,7 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     stx LS_CTRL             ; X e Y por línea
     lda #0
     sta f_i
+    sta f_on
     sta f_f
     sta f_f+1
     sta f_x0
@@ -96,6 +116,7 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     lda #0                  ; a la vista
     ldx #2
     jsr vid_fundido
+    inc f_on                ; (desde aquí cada frame trae su parte del guion)
 @bucle:
     jsr spr_prepara
     jsr vid_frame
@@ -116,6 +137,7 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     jsr vid_negro
     sei
     lda #0                  ; la IRQ del cielo y la tabla de scroll, fuera
+    sta f_on
     sta IRQ_CTRL
     sta v_w3
     sta LS_CTRL
@@ -191,7 +213,108 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     ldx f_x2
     ldy f_x2+1
     lda #104 / 8
-    jmp franja
+    jsr franja
+    lda f_on
+    beq @r
+    jmp parches
+@r: rts
+.endproc
+
+; El guion de este frame (FIN.ANI): cuántos patrones cambian y cuáles (tile, banco y
+; dónde está el patrón nuevo en FIN.PAT). Se suben ahora, en el VBLANK.
+.proc parches
+    lda f_ap
+    sta PS_PTR0
+    lda f_ap+1
+    sta PS_PTR1
+    lda f_ap+2
+    sta PS_PTR2
+    lda PS_DATA
+    sta f_n
+    asl
+    asl
+    tay                     ; 4 bytes por patrón
+    ldx #0
+    cpy #0
+    beq @sig
+@l: lda PS_DATA
+    sta f_buf,x
+    inx
+    dey
+    bne @l
+@sig:
+    lda PS_PTR0             ; el guion sigue por aquí
+    sta f_ap
+    lda PS_PTR1
+    sta f_ap+1
+    lda PS_PTR2
+    sta f_ap+2
+    lda f_n
+    bne @hay
+    rts
+@hay:
+    ldx #0
+@p: lda f_pb            ; el patrón: f_pb + su desplazamiento
+    clc
+    adc f_buf+2,x
+    sta PS_PTR0
+    lda f_pb+1
+    adc f_buf+3,x
+    sta PS_PTR1
+    lda f_pb+2
+    adc #0
+    sta PS_PTR2
+    ldy #0
+@r: lda PS_DATA
+    sta f_pat,y
+    iny
+    cpy #16
+    bne @r
+    lda f_buf+1,x           ; banco 1: $90; banco 0: $80
+    beq @b0
+    lda #$10
+@b0:ora #AREA_PAT0
+    sta t_hi
+    lda f_buf,x             ; tile * 8 en v_lo, (tile >> 5) en v_hi
+    pha
+    asl
+    asl
+    asl
+    sta v_lo
+    pla
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    ora t_hi
+    sta v_hi
+    txa
+    pha
+    ldy #0
+@f: lda f_pat,y             ; cada fila, sus dos planos seguidos
+    jsr vid_celda
+    lda v_hi
+    ora #$20
+    sta v_hi
+    lda f_pat+8,y
+    jsr vid_celda
+    lda v_hi
+    and #$DF
+    sta v_hi
+    inc v_lo
+    iny
+    cpy #8
+    bne @f
+    pla
+    clc
+    adc #4
+    tax
+    dec f_n
+    beq @fin
+    jmp @p
+@fin:
+    rts
 .endproc
 
 ; El color de fondo (el cielo), en la línea que toca.
@@ -226,6 +349,8 @@ cielo_lo: CIELO_LO
 cielo_hi: CIELO_HI
 n_chr:    .byte "FIN.CHR", 0
 n_sky:    .byte "FIN.SKY", 0
+n_pat:    .byte "FIN.PAT", 0
+n_ani:    .byte "FIN.ANI", 0
 
 f_i:  .res 1                ; (IRQ) el próximo cambio del cielo
 f_f:  .res 2                ; frames desde el principio
@@ -234,3 +359,10 @@ f_x1: .res 2
 f_x2: .res 2
 f_c3: .res 1                ; cuenta atrás hasta que x1 avanza (cada 3 de cam)
 f_c8: .res 1                ; y x0 (cada 8)
+f_on: .res 1                ; 1 = el guion corre (desde que la pantalla está a la vista)
+f_n:  .res 1                ; patrones que quedan de este frame
+f_pb: .res 3                ; FIN.PAT en la PSRAM
+f_ap: .res 3                ; por dónde va el guion
+t_hi: .res 1
+f_buf: .res CAP * 4         ; tile, banco y desplazamiento de cada patrón
+f_pat: .res 16
