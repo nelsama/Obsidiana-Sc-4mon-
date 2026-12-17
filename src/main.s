@@ -240,6 +240,9 @@ con_ram:
     cmp #5
     bne @mapa3              ; (superados el 3-1 a el 3-4, de vuelta al mapa)
     jsr final               ; vencido el General: las cuatro páginas del final
+    lda #6                  ; y la animación final (su módulo: W36.OVL)
+    sta niv_num
+    jsr carga_w3
 @al_titulo:
     jmp @titulo
 .endif

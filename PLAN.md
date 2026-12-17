@@ -843,6 +843,16 @@ hundidos, hasta la fortaleza del volcán.
       juego: 5 figuras x 8 = 40 + la Lanza 5 + guacamayo 3 (fijo) = 48; las
       chispas (92-111) se hacen con 3 sprites y se quitan cuando entra el guacamayo.
       (El medidor da más porque trocea en rejilla la Lanza girada y las chispas.)
+      **Fase 2, hecha** (2026-12-17; vista en el emulador): `tools/fin.py` genera
+      `FIN.CHR` (382 patrones del fondo en los dos bancos: 255 + 127) y `FIN.SKY`
+      (mapa de 64 x 30 tiles con sus atributos) y el degradado del cielo (`fin.inc`,
+      26 cambios por IRQ). `src/fin.s` (OVL10, `W36.OVL`; carga.s lo trae con
+      `carga_w3` y niv_num = 6) corre su propio bucle: tres franjas de scroll por
+      línea (cielo cam/8, selva cam/3, aldea cam), la cámara quieta 48 frames y
+      luego medio píxel por frame hasta 192; acaba a los 900 frames o con FIRE.
+      `main.s` lo llama tras las cuatro páginas. **Falta:** los tiles que cambian
+      (sol que sube, cascada, llamas, estandartes, FIN), los sprites (fase 3) y la
+      música (fase 4). El fondo se ve en su primer estado, sin FIN.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

@@ -83,7 +83,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1 puente colada sala
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1 puente colada sala fin
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -94,7 +94,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7 $(BIN).ovl8 $(BIN).ovl9
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7 $(BIN).ovl8 $(BIN).ovl9 $(BIN).ovl10
 	@ls -l $(BIN)
 
 # Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes
@@ -186,6 +186,10 @@ $(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.p
 # El General del 3-5: W3L5E.DAT (sus poses), W3L5S.CHR (paletas de sprite) y general.inc.
 $(G)/general.inc output/sd/W3L5E.DAT output/sd/W3L5S.CHR: tools/general.py tools/general_rig.py tools/propuesta_general.py
 	python tools/general.py $(G)/general.inc
+# La animación final: FIN.CHR y FIN.SKY (el fondo) y el degradado del cielo.
+$(G)/fin.inc output/sd/FIN.CHR output/sd/FIN.SKY: tools/fin.py tools/propuesta_fin.py tools/propuesta_w3.py
+	python tools/fin.py $(G)/fin.inc
+$(B)/fin.o: $(G)/fin.inc
 $(B)/sala.o: $(G)/sala.inc $(G)/nivel.inc $(G)/general.inc
 
 NIVELES = $(sort $(wildcard niveles/w1l*.txt)) $(sort $(wildcard niveles/w2l*.txt)) $(sort $(wildcard niveles/w3l*.txt)) niveles/prueba.txt niveles/puertas.txt niveles/rampas.txt
@@ -241,7 +245,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 output/sd/CARGA.CHR: tools/pantalla_carga.py
 	python tools/pantalla_carga.py chr $@
 
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/RAMPAS.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE output/sd/W3.CHR output/sd/W3L2.CHR output/sd/W3L3.CHR output/sd/W3L4.CHR output/sd/FRASES.TXT
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/RAMPAS.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE output/sd/W3.CHR output/sd/W3L2.CHR output/sd/W3L3.CHR output/sd/W3L4.CHR output/sd/FRASES.TXT output/sd/FIN.CHR
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)
