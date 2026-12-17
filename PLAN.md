@@ -872,6 +872,9 @@ hundidos, hasta la fortaleza del volcán.
       propuesta:** sin las chispas de la Lanza y sin su destello (no caben los 48
       sprites). Falta: el destello blanco de los cuadros 0 y 92 (`DESTELLO`), la
       música y medir el VBLANK (`tarde`) con todo a la vez.
+      **Fase 4, hecha** (2026-12-17): música `PISTA_VOLCAN_FIN` (fiesta de las
+      amazonas, Re mayor, ~16 s, en MUSICA3.SND: 1947 B de 2800) que suena al empezar
+      la animación; destello blanco por fundido en el cuadro 92. `tarde` quedó a 0.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

@@ -440,6 +440,37 @@ def graves(ac, desde, patron="N - . . . . . . N - . . S . . ."):
     return out
 
 
+# ------------------------------------------------------------ el final
+def volcan_fin():
+    """La fiesta de las amazonas al amanecer (2026-12-17): Re mayor, alegre y bailable. Melodía
+    saltarina en corcheas con síncopas, acordes a contratiempo y un bajo de galope con timbales y
+    charles (I IV V I, dos veces, y a casa). 12 compases a 5 frames por paso (~16 s); suena una vez."""
+    ac = ["D", "G", "A", "D", "D", "G", "A", "D", "D", "G", "A", "D"]
+    mel = larga(("F#5", 2), ("A5", 2), ("F#5", 2), ("D5", 2), ("E5", 2), ("F#5", 2), ("A5", 4),
+                ("B5", 2), ("A5", 2), ("G5", 2), ("B5", 2), ("A5", 4), ("G5", 4),
+                ("A5", 2), ("C#6", 2), ("A5", 2), ("E5", 2), ("F#5", 2), ("E5", 2), ("C#5", 4),
+                ("D5", 2), ("F#5", 2), ("A5", 2), ("D6", 6), ("A5", 4),
+                ("D6", 2), ("D6", 2), ("A5", 2), ("F#5", 2), ("A5", 2), ("D6", 2), ("F#6", 4),
+                ("B5", 2), ("D6", 2), ("B5", 2), ("G5", 2), ("B5", 4), ("D6", 4),
+                ("C#6", 2), ("E6", 2), ("C#6", 2), ("A5", 2), ("B5", 2), ("C#6", 2), ("E6", 4),
+                ("D6", 8), ("A5", 4), ("F#5", 4),
+                ("F#5", 2), ("A5", 2), ("F#5", 2), ("D5", 2), ("E5", 2), ("F#5", 2), ("A5", 4),
+                ("B5", 2), ("A5", 2), ("G5", 2), ("B5", 2), ("A5", 4), ("G5", 4),
+                ("A5", 2), ("C#6", 2), ("A5", 2), ("E5", 2), ("F#5", 2), ("E5", 2), ("C#5", 4),
+                ("D6", 16))
+    stab = []
+    for a in ac:
+        n = {"D": "A4", "G": "D5", "A": "C#5"}[a]
+        stab += larga(("-", 2), (n, 2), ("-", 2), (n, 2), ("-", 2), (n, 2), ("-", 2), (n, 2))
+    bajo_n = bajo_dict(ac, "r . . r . . o . r . . r . . q .", 2)
+    ritmo = pasos(["T . H . S . H . T . H . S . H H"] * 11 + ["T . . . . . . . . . . . . . . ."])
+    bajo = bajo_con(bajo_n, ritmo)
+    mel_i = Inst("pulso", 0, 6, 9, 5, pw=0.5, vib=0.08, vib_v=6, vol=0.85)
+    stab_i = Inst("pulso", 0, 3, 0, 3, pw=0.25, vol=0.45)
+    bajo_d = percusion(Inst("tri", 0, 6, 8, 6, vol=1.0), 1.0)
+    return Cancion("volcan_fin", 5, [(mel_i, mel), (stab_i, stab), (bajo_d, bajo)], repite=False)
+
+
 # ------------------------------------------------------------ 3-1 y 3-2
 def volcan_a():
     """Mi menor. Ocho compases de tiburón (Mi-Fa en el grave, cada vez más deprisa, sólo con latidos de
@@ -575,7 +606,8 @@ def canciones(volcan=False):
     p = constantes("PISTA_")
     fn = {"HISTORIA": historia, "ALDEA": aldea, "VIAJE": viaje, "CAZADOR": cazador,
           "VICTORIA": victoria, "SERPIENTE": serpiente, "TEMPLO_A": templo_a, "TEMPLO_B": templo_b,
-          "SUSPENSO": suspenso, "VOLCAN_A": volcan_a, "VOLCAN_B": volcan_b, "VOLCAN_JEFE": volcan_jefe}
+          "SUSPENSO": suspenso, "VOLCAN_A": volcan_a, "VOLCAN_B": volcan_b, "VOLCAN_JEFE": volcan_jefe,
+          "VOLCAN_FIN": volcan_fin}
     w3 = p["VOLCAN_A"]
     return [fn[k]() for k in sorted(p, key=p.get) if (p[k] >= w3) == volcan]
 

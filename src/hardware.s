@@ -107,6 +107,7 @@ PISTA_SUSPENSO = 8          ; 2-5, mientras la Serpiente sale de la poza
 PISTA_VOLCAN_A = 9          ; 3-1 y 3-2, el tiburón y el tema grave
 PISTA_VOLCAN_B = 10         ; 3-3 y 3-4, el bajo cromático
 PISTA_VOLCAN_JEFE = 11      ; 3-5, el General
+PISTA_VOLCAN_FIN = 12       ; la animación final: el amanecer
 
 ; --- Bits de joy / joy_new (input.s) ---
 J_LEFT  = $01

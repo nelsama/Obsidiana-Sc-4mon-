@@ -13,7 +13,7 @@
 .include "hardware.s"
 .include "fin.inc"
 .import abre, vid_gfx, vid_celda, vid_init, vid_frame, vid_flush, spr_prepara
-.import vid_negro, vid_fundido, franja, v_w3, snd_frame, input_read
+.import vid_negro, vid_fundido, vid_fade, franja, v_w3, snd_frame, snd_pista, input_read
 .importzp v_lo, v_hi, joy_new
 
 IRQ_VEC   = $077E           ; el monitor salta aquí (v3.6.0)
@@ -30,6 +30,7 @@ CAP       = 10              ; patrones por frame como mucho (tools/fin.py)
 CAM_MAX   = 192             ; hasta dónde se mueve la cámara
 F_ARRANCA = 48              ; frames quieta (8 cuadros de 6) antes de moverse
 F_FIN     = 900             ; y cuándo acaba (15 s)
+F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
 
 .segment "OVL10J"
     jmp fin_entra           ; W3_ENTRA
@@ -135,6 +136,8 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     ldx #2
     jsr vid_fundido
     inc f_on                ; (desde aquí cada frame trae su parte del guion)
+    lda #PISTA_VOLCAN_FIN   ; el amanecer
+    jsr snd_pista
 @bucle:
     jsr spr_prepara
     jsr vid_frame
@@ -143,6 +146,17 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     jsr input_read
     jsr avanza
     jsr spr_paso
+    lda f_f+1               ; el destello blanco de la Lanza (cuadro 92)
+    cmp #>F_DESTELLO
+    bne @sd
+    lda f_f
+    cmp #<F_DESTELLO
+    bne @sd
+    lda #$1F
+    ldx #1
+    ldy #1
+    jsr vid_fade
+@sd:
     lda joy_new
     and #J_FIRE
     bne @fin
@@ -153,6 +167,8 @@ F_FIN     = 900             ; y cuándo acaba (15 s)
     cmp #<F_FIN
     bcc @bucle
 @fin:
+    lda #$FF                ; (silencio)
+    jsr snd_pista
     jsr vid_negro
     sei
     lda #0                  ; la IRQ del cielo y la tabla de scroll, fuera
