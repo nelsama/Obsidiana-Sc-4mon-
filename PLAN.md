@@ -821,6 +821,28 @@ hundidos, hasta la fortaleza del volcán.
       iguales se comparten. **Memoria:** el código llega a $5A3F (+$80): NIVEL,
       MTT_*, ACT_LISTA, YANI, MANI y MUS suben $80 y MUS_MAX baja a 2904 B (la
       música ocupa 2779). Queda: la animación final aprobada y su música.
+      **Animación final: plan por fases** (2026-12-17; arte aprobado el 2026-12-13,
+      `tools/propuesta_fin.py`: 488 patrones, 48 sprites justos; hay que mirar si
+      caben, y la música no cabe en la RAM actual: MUS_MAX tiene 21 B de margen).
+      1. `tools/fin.py`: exporta el arte (patrones, paletas, tiles por franja, sprites
+         y el guion por cuadro) a archivos de la PSRAM; mide patrones y sprites.
+      2. Módulo `src/fin.s` (OVL10, como los del mundo 3): las tres franjas de
+         scroll por IRQ (cielo cam/8, selva cam/3, aldea cam), degradado del cielo,
+         sol que sube; sin sprites. Se entra desde `main.s` tras las 4 páginas.
+      3. Sprites: Yara, la Lanza, cuatro amazonas y dos guacamayos, con el guion.
+      4. FIN, destello y música (hay que hacer sitio para ella).
+      **Fase 1, medida** (`python tools/medir_fin.py`, 2026-12-17): fondo 385 patrones
+      base (+106 de estados, que se cambian en su sitio), sprites 388 patrones
+      distintos en total pero **sólo 54 como mucho a la vez** y unos 20 nuevos por
+      cuadro: se suben de la PSRAM con dos búferes (como el General) y entran:
+      385 + 2 x 54 = 493 de 512 patrones. **Sprites: 49-56 en los cuadros 110-129
+      contra 48** (5 figuras x 8 = 40, la Lanza 6-9 en la rejilla —en el juego,
+      5—, 2 guacamayos 2-4 cada uno, chispas): hay que recortar (un guacamayo, o
+      menos chispas, mientras Yara alza la Lanza). Falta medir los 16 por línea.
+      **Decidido el 2026-12-17: un solo guacamayo** (`propuesta_fin.py`). Cuenta del
+      juego: 5 figuras x 8 = 40 + la Lanza 5 + guacamayo 3 (fijo) = 48; las
+      chispas (92-111) se hacen con 3 sprites y se quitan cuando entra el guacamayo.
+      (El medidor da más porque trocea en rejilla la Lanza girada y las chispas.)
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

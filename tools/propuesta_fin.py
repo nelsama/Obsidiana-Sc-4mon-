@@ -393,7 +393,7 @@ def escena(capas, t, cuenta=None):
             jefe.lanza(img, 312 - cam + 17, SUELO - 22, 90)
         n += 4
     if t >= 90:                                                       # los guacamayos
-        for k, col in enumerate(((0x821, 0xC42, 0xE86), (0x224, 0x68B, 0xCDF))):
+        for k, col in enumerate(((0x821, 0xC42, 0xE86),)):          # (uno solo: los 48 sprites)
             u = (t - 90 - k * 6)
             if u >= 0 and n + 2 <= 48:
                 x = (-16 + u * 8) if k == 0 else (W - u * 7)
