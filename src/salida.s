@@ -72,7 +72,11 @@ t_cnt:  .res 1
     lda #<n_fra
     ldx #>n_fra
     jsr abre
-    lda s_h                 ; desplazamiento = registro * 64
+    lda s_h                 ; desplazamiento = registro * 64 (el acarreo del byte bajo pasa al alto)
+    lsr
+    lsr
+    sta s_k
+    lda s_h
     asl
     asl
     asl
@@ -82,9 +86,7 @@ t_cnt:  .res 1
     clc
     adc PS_PTR0
     sta PS_PTR0
-    lda s_h
-    lsr
-    lsr
+    lda s_k
     adc PS_PTR1
     sta PS_PTR1
     lda PS_PTR2

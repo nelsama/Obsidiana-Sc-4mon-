@@ -25,14 +25,25 @@ import gfx  # noqa: E402
 import general_rig as gr  # noqa: E402
 
 POSES = ("guardia", "respira", "carga", "estocada", "barrido_1", "barrido_2", "barrido_3",
-         "patada_1", "patada_2", "patada_3", "desarmado", "aturdido", "corre_1", "corre_2")
-# la zancada del General desarmado (la de propuesta_w3_5.corre)
-gr.POSES["corre_1"] = gr.pose(torso=18, cabeza=-8, mA=40, eA=-20, mB=-30, eB=-50, uA=-30, fA=40, uB=50, fB=130)
-gr.POSES["corre_2"] = gr.pose(torso=20, cabeza=-8, mA=-28, eA=-55, mB=44, eB=-6, uA=55, fA=135, uB=-28, fB=45)
+         "patada_1", "patada_2", "patada_3", "patada_4", "patada_5", "desarmado", "aturdido",
+         "corre_1", "corre_2", "corre_3", "corre_4")
+# La patada voladora lateral (2026-12-18), en cinco poses: impulso, subida, pierna horizontal en el
+# punto más alto, bajada y caída.
+gr.POSES["patada_1"] = gr.pose(torso=6, cabeza=0, mA=30, eA=-10, mB=-20, eB=-40, uA=40, fA=100, uB=-30, fB=-60, aire=6)
+gr.POSES["patada_2"] = gr.pose(torso=-30, cabeza=22, mA=75, eA=20, mB=30, eB=-30, uA=70, fA=90, uB=-50, fB=-70, aire=18)
+gr.POSES["patada_3"] = gr.pose(torso=-68, cabeza=62, mA=90, eA=90, mB=48, eB=-14, uA=80, fA=85, uB=-72, fB=-95, aire=34)
+gr.POSES["patada_4"] = gr.pose(torso=-42, cabeza=40, mA=78, eA=60, mB=30, eB=-26, uA=60, fA=80, uB=-50, fB=-80, aire=24)
+gr.POSES["patada_5"] = gr.pose(torso=-8, cabeza=6, mA=40, eA=-10, mB=-10, eB=-35, uA=30, fA=70, uB=-30, fB=-40, aire=6)
+# La carrera del General desarmado, en cuatro poses: contacto, pasada, contacto (al otro lado), pasada.
+gr.POSES["corre_1"] = gr.pose(torso=18, cabeza=-8, mA=52, eA=8, mB=-42, eB=-62, uA=-55, fA=-15, uB=55, fB=115)
+gr.POSES["corre_2"] = gr.pose(torso=16, cabeza=-8, mA=4, eA=0, mB=22, eB=-105, uA=-10, fA=55, uB=15, fB=70, aire=4)
+gr.POSES["corre_3"] = gr.pose(torso=18, cabeza=-8, mA=-42, eA=-62, mB=52, eB=8, uA=55, fA=115, uB=-55, fB=-15)
+gr.POSES["corre_4"] = gr.pose(torso=16, cabeza=-8, mA=22, eA=-105, mB=4, eB=0, uA=15, fA=70, uB=-10, fB=55, aire=4)
 SLOTS = (1, 2, 4, 6, 7)                # paletas de sprite del General (la 3 es la lanza de Yara)
 FLAGS = {p: (p & 3) | (8 if p > 3 else 0) for p in SLOTS}
 PALS = {}                               # se calcula: las 5 mejores paletas de 3 colores (busca())
-MAX_SPR, MAX_PAT, TROZO, COL = 35, 30, 1024, 640
+RESTARTS = 4
+MAX_SPR, MAX_PAT, TROZO, COL = 30, 30, 1024, 640
 
 
 def dist(a, b):
@@ -80,7 +91,7 @@ def busca(trozos):
         return sum(min(v[k] for v in vs) for k in range(len(cuentas)))
     rnd = random.Random(5)
     mejor, mejor_c = None, 1 << 60
-    for _ in range(4):
+    for _ in range(RESTARTS):
         pals = [tuple(sorted(rnd.sample(range(len(cols)), 3))) for _ in SLOTS]
         c = total(pals)
         mejora = True

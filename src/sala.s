@@ -43,7 +43,7 @@ T_HUECO   = 54              ; y hasta que ya no hay losa
 LL_GRUPO  = 16              ; celdas de cada brasero
 SLOT_G    = 13              ; el General: los sprites 13-47
 G_TROZO   = 8               ; patrones que sube por frame
-G_LAY     = 144             ; bytes de la colocación de un búfer (2 + 4 x 35)
+G_LAY     = 122             ; bytes de la colocación de un búfer (2 + 4 x 30): los dos caben en un índice de 8 bits
 G_PAT_A   = 18              ; sus dos búferes de 30 patrones (fuera de Yara, la lanza...)
 G_PAT_B   = 63
 HOME      = 270             ; la X de sus pies al descansar
@@ -73,6 +73,11 @@ sin_escudo:
     rts
 
 .proc w3_entra
+    lda #0                  ; las variables, fuera del módulo, no vienen a cero
+    ldx #.lobyte(VARS_N - 1)
+@cz:sta VARS_0,x
+    dex
+    bpl @cz
     lda #<n_spr             ; las paletas de sprite del General
     ldx #>n_spr
     jsr abre
@@ -784,6 +789,9 @@ fa_x: .byte 20, <252
 ; Estados (g_e): 0 descansa (guardia y respira), 1 estocada, 2 patada, 3 barrido, 4 vuelve a
 ; su sitio, 5 fase 2 (por hacer). g_t cuenta los frames del estado; g_n, los ataques hechos.
 .proc ia_ini
+    lda #$FF                ; sus poses se vuelven a subir (la muerte de Yara recarga W3S.CHR,
+    sta g_c                 ; que pisa patrones de sus dos búferes)
+    sta g_l
     lda #0
     sta g_ok
     sta g_h
@@ -1059,9 +1067,9 @@ fa_x: .byte 20, <252
     lda y_izq
     cmp g_mi
     bne @g2
-    jsr dist_y              ; (y a su alcance: a menos de 72 px: la punta de ella a la de él)
+    jsr dist_y              ; (y a su alcance: a menos de 80 px: las puntas se tocan a unos 75)
     bne @g2
-    cpx #72
+    cpx #80
     bcs @g2
     lda #FX_GOLPE
     jsr snd_play
@@ -1115,8 +1123,7 @@ fa_x: .byte 20, <252
     lda g_t
     lsr
     lsr
-    lsr
-    and #1
+    and #3                  ; (la carrera: cuatro poses, cuatro frames cada una)
     clc
     adc #G_CORRE_1
     sta g_p
@@ -1230,8 +1237,14 @@ ldx #2
     rts
 @p1:cmp #52
     bcs @p2
-    lda #G_PATADA_2
-    sta g_p
+    ldx #G_PATADA_2         ; despega (6 frames), la pierna horizontal (16) y baja (6)
+    cmp #30
+    bcc @ps
+    ldx #G_PATADA_3
+    cmp #46
+    bcc @ps
+    ldx #G_PATADA_4
+@ps:stx g_p
     jsr avanza1
     jsr avanza1
 ldx #3
@@ -1240,7 +1253,7 @@ ldx #3
     bcc @p3
     jmp @fin
 @p3:
-    lda #G_PATADA_3
+    lda #G_PATADA_5
     sta g_p
     rts
 
@@ -1836,7 +1849,8 @@ cielo5_hi: CIELO5_HI
 n_sky:     .byte "W3L5.SKY", 0
 txt_sala:  .byte " VOLCAN 3- ", 0     ; (el último, para la paleta del dígito)
 
-_v .set $5F20                ; (y tras ella las variables del módulo: también fuera de él, a ras de la ventana libre)
+VARS_0 = $5F20
+_v .set VARS_0                ; (y tras ella las variables del módulo: también fuera de él, a ras de la ventana libre)
 f_i = _v             ; (IRQ) el próximo cambio del cielo
 _v .set _v + 1
 fl_t = _v             ; frames (las llamas)
@@ -1943,3 +1957,4 @@ lay = $5E00                ; (fuera de la ventana: el mapa del nivel mide aquí 
 ; la colocación de cada búfer: patrones, sprites, (dx, dy, flags, patrón)...
 sal_ya = _v
 _v .set _v + 1
+VARS_N = _v - VARS_0

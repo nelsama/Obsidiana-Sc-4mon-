@@ -802,6 +802,16 @@ hundidos, hasta la fortaleza del volcán.
         del nivel (`carga_spr_tras_morir`): los patrones 110-117 ya no se pisan.
       - OVL9 estaba lleno: sus variables y `lay` van ahora fuera del módulo
         ($5E00-$5F7C, libres con el mapa de 20 columnas); quedan unos 55 bytes.
+      **Más ajustes del 3-5** (2026-12-17, sin probar del todo en juego):
+      - General: **carrera de 4 poses** (`corre_1..4`, piernas alternadas) y **patada
+        voladora lateral de 5 poses** (impulso, subida, pierna horizontal, bajada,
+        caída); 18 poses, máx. 30 sprites (`MAX_SPR`). Alcance de la patada 28 px.
+      - Arreglo de los «trozos naranja» junto al pie: el índice de 8 bits de `lay`
+        se desbordaba con la pose en el búfer B (`G_LAY = 122`).
+      - Las variables de sala.s se ponen a cero en `w3_entra` (la RAM no se borra);
+        tras morir en el 3-5 no se recarga W3S.CHR (pisaba patrones del General).
+      - Choque que suelta la Lanza: alcance a 80 px (las puntas se tocan a ~75).
+      - salida.s: el acarreo al calcular el registro de la frase se perdía.
       **Destellos** (2026-12-16): `chispas` (cuatro sprites 43-46, patrón 111,
       que se abren en diagonal 8 frames; pisan a las brasas mientras duran) en el
       choque de la fase 2 (en g_x-22, 178) y en cada golpe de la fase 3 (g_x-8,

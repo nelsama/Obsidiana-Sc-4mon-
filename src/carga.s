@@ -750,10 +750,16 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     lda mundo               ; (mundo 3: el arquero usa los del búfer de la muerte)
     cmp #1
     beq @r
-    lda #<n_spr
+    lda niv_num             ; (el 3-5 no usa esos patrones y W3S.CHR pisa los de dos poses del General)
+    cmp #5
+    bne @w
+    lda mundo
+    cmp #3
+    beq @p
+@w: lda #<n_spr
     ldx #>n_spr
     jsr chr_a_vram
-    jmp chr_propio          ; (y los del nivel: en el 3-5, la brasa, la chispa y la Lanza de Obsidiana
+@p: jmp chr_propio          ; (y los del nivel: en el 3-5, la brasa, la chispa y la Lanza de Obsidiana
 @r: rts                     ; están en 110-117, que W3S.CHR pisa)
 .endproc
 
