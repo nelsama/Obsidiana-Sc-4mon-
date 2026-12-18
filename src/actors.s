@@ -164,8 +164,13 @@ a_ini:  .res 1              ; 1 = nivel recién empezado: aparecen también los 
 .ifdef SIN_ENEMIGOS
     rts                     ; variante de prueba: nivel vacío
 .endif
-    jsr aparece
-    lda #0
+    lda a_ini               ; (aparece, sólo un frame de cada dos: la franja por la que
+    bne @ap                 ; entran miden 16 px o más y la cámara no pasa de 4 por frame)
+    lda frames
+    lsr
+    bcs @sa
+@ap:jsr aparece
+@sa:lda #0
     sta a_ini               ; (sólo el primer fotograma del nivel)
     lda mundo
     cmp #2
