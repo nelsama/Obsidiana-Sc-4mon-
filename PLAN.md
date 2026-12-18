@@ -7,6 +7,13 @@ Binario: `OBSIDIAN.BIN`, se carga con `LOAD OBSIDIAN.BIN 0800` y `R 0800` (o con
 Referencia técnica: `D:\Proyectos\juegos_6502\DeathCanyon` (misma placa, ca65,
 probado). Se reutiliza su infraestructura; ver §6.
 
+> **Estado: BETA 1 (2026-12-18).** El juego está completo de principio a fin: historia,
+> mundos 1 a 3 (jefes: Cazador, Serpiente y General), páginas del final y animación
+> final con música. Se cierra como beta: seguirán las pruebas jugando y es probable
+> que haya cambios. Etiqueta de git: `beta-1`. Pendientes conocidos (sin verificar
+> jugando): frase rara tras vencer al General, espada tras las 3 baldosas, flujo real
+> 3-5 → final (probado por tramos), destello del cuadro 92 de la animación.
+
 ## 1. El juego
 
 **Yara** es la última guerrera de un pueblo de amazonas de la selva. Un imperio
