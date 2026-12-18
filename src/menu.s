@@ -260,6 +260,9 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
 @der2:
     cmp #N_NIV_W1
     bcc @fire
+    ldx mundo               ; (el volcán no tiene mapa a su derecha: el 3-5 es el último)
+    cpx #3
+    beq @fire
     ldx #$FF                ; niv_num = $FF: al mapa del volcán (main)
     bne @fx
 @inc:
