@@ -6,7 +6,7 @@
 .import niv_mt, vq_put, cambia
 .importzp o_col, o_fil, v_lo, v_hi, cam_mt
 .import sg_yt, sg_s, sg_yc, sg_yh, sg_bl, sg_br, sg_on, sg_fl, sg_wx, sg_hondo, sg_var, sg_barre, sg_mc_, sg_r_, sg_par, sg_fila, sg_quiere, sg_i, sg_d, fu_tmp
-.export sin_fuego, fuente, rehace, ennegrece, barre, base_puente, es_puente, tope_, pon_tile, plano, mira_mt
+.export pies, sin_fuego, fuente, rehace, ennegrece, barre, base_puente, es_puente, tope_, pon_tile, plano, mira_mt
 
 N_VACIAS = 6                ; (como en murallas.s: casillas "de fondo")
 
@@ -99,6 +99,18 @@ N_VACIAS = 6                ; (como en murallas.s: casillas "de fondo")
     jmp niv_mt
 .endproc
 
+
+; A = la y de unos pies -> sg_fila = su fila (la de debajo de ellos).
+.proc pies
+    lsr
+    lsr
+    lsr
+    lsr
+    clc
+    adc #2
+    sta sg_fila
+    rts
+.endproc
 
 ; X = la fuente, A = su casilla, sg_fila = su fila, sg_wx = su x: si está en un
 ; puente, apunta sus extremos y lo que cede.

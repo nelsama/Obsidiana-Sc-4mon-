@@ -19,7 +19,7 @@
 .importzp frames, sl, py, dist, dyab, yizq
 .importzp o_sellos, y_vidas, o_col, o_fil, y_wx, y_wy, y_suelo
 .importzp y_hunde, cam_mt, cam_x, v_lo, v_hi, c_fila, c_col, c_pal
-.import base_puente, es_puente, tope_, pon_tile, plano, mira_mt, barre, rehace, ennegrece, fuente, sin_fuego
+.import pies, base_puente, es_puente, tope_, pon_tile, plano, mira_mt, barre, rehace, ennegrece, fuente, sin_fuego
 .export sg_yt, sg_s, sg_yc, sg_yh, sg_bl, sg_br, sg_on, sg_fl, sg_wx, sg_hondo, sg_var, sg_barre, sg_mc_, sg_r_, sg_par, sg_fila, sg_quiere, sg_i, sg_d, fu_tmp
 .import vc_lo, vc_hi, vc_x, v_w3, franja, vid_celda, pon_celda
 
@@ -522,24 +522,27 @@ nada:
     sta sg_on+1
     sta sg_dy
     sta sg_dy+1
+    sta sg_i
     jsr yara_pesa
+    jsr enemigo_pesa
     lda y_suelo
     sta sg_antes
     lda #6
     sta sg_quedan
-    lda #0
-    sta sg_i
-@c: lda sg_on               ; (las columnas a 7 de Yara, si está en un puente, cada frame;
-    beq @l                  ; las demás, quietas, sólo un frame de cada 4: eran 64 por frame)
+@c: ldy #1                  ; (las columnas a 7 de una fuente (Yara o el Escudero, si están en
+@f: lda sg_on,y             ; un puente), cada frame; las demás, quietas, un frame de cada 4)
+    beq @g
     lda sg_i
     sec
-    sbc sg_yt
+    sbc sg_yt,y
     clc
     adc #7
     and #63
     cmp #15
     bcc @j
-@l: lda sg_i
+@g: dey
+    bpl @f
+    lda sg_i
     eor frames
     and #3
     bne @n
@@ -563,13 +566,7 @@ nada:
     and #15
     bne @r
     lda y_wy
-    lsr
-    lsr
-    lsr
-    lsr
-    clc
-    adc #2                  ; la fila de sus pies
-    sta sg_fila
+    jsr pies
     jsr col_yara
     ldx #0
     jsr fuente
@@ -587,6 +584,40 @@ nada:
     inc sg_b
 @sin:
     sta sg_hondo
+@r: rts
+.endproc
+
+; El primer Escudero de pie en un puente es la otra fuente (la 1): el puente
+; cede también bajo él y se dibuja más abajo (sg_ex, sg_dy + 1).
+.proc enemigo_pesa
+    ldy #N_ENE-1
+@l: lda en_a,y
+    bmi @n
+    tax
+    lda a_tipo,x
+    cmp #T_SOLDADO
+    bne @n
+    lda a_est,x
+    cmp #A_HERIDO
+    bcs @n
+    lda a_y,x
+    jsr pies
+    lda a_xl,x
+    sta sg_wx
+    lda a_xh,x
+    sta sg_wx+1
+    stx sg_ex
+    tya
+    pha
+    jsr col_de
+    ldx #1
+    jsr fuente
+    pla
+    tay
+    lda sg_on+1
+    bne @r
+@n: dey
+    bpl @l
 @r: rts
 .endproc
 
@@ -1402,7 +1433,10 @@ MU_PICA   = 2
     lda a_y,x
     clc
     adc #24
-    sta en_py
+    cpx sg_ex
+    bne @y
+    adc sg_dy+1             ; (el que pesa en un puente baja con él)
+@y: sta en_py
     lda a_izq,x
     sta en_izq
     lda en_b,y
@@ -1833,6 +1867,7 @@ repuesto: .res 1            ; ya se ha repuesto una columna en este frame
 sg_d:    .res 64            ; el puente: lo hundido en cada columna del tilemap
 sg_mc:   .res 64            ; y de qué casilla del nivel es
 sg_on:   .res 2             ; Yara está en uno: su fila, casilla y mitad, los
+sg_ex:   .res 1             ; el actor que pesa (la fuente 1)
 sg_fila: .res 1             ; extremos del puente y lo que cede
 sg_yc:   .res 2
 sg_yh:   .res 2
