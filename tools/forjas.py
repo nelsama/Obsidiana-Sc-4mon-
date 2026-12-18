@@ -41,6 +41,7 @@ ORDEN = ("hierro", "metal", "bronce", "suelo", "pared", "horno", "rojo")
 HIERRO, METAL, BRONCE, SUELO = range(4)
 COLORES = {n: p2.PALS[n] for n in ORDEN if n != "rojo"}
 COLORES["suelo"] = (0x323, 0x646, 0x646)
+FONDO_SUELO = (200, 0x112)                    # desde esa línea, el fondo (cielo) es el azul marino del suelo
 COLORES["rojo"] = (0x213, 0xE52, 0xFC4)    # la 6: los corazones del HUD (como la paleta 6 del 3-1)
 
 N_LEJOS = 14                                # filas 3-16 del tilemap
@@ -109,21 +110,23 @@ def viga_con_cadena():
     return g
 
 
-def suelo(zocalo):
-    """Chapas de basalto (fila 11) y su zócalo (fila 12)."""
+def suelo(zocalo, junta=False):
+    """Chapas de basalto de 32 px (fila 11) y su zócalo (fila 12): como en el arte aprobado
+    (propuesta_w3_2). La paleta del suelo sólo tiene 2 colores propios (1 cuerpo, 2 canto y
+    puntos); el 3 es el color de fondo, que desde la línea 200 es el azul marino de las juntas
+    y de la cinta (ver FONDO_SUELO). Una chapa son dos metatiles: el de la izquierda lleva la junta."""
     g = [[1] * 16 for _ in range(16)]
-    if zocalo:
+    if zocalo:                              # una cinta azul marino y debajo el mismo cuerpo
         for x in range(16):
-            g[0][x] = g[1][x] = 0
-            g[2][x] = 2 if x % 8 < 6 else 1
+            g[0][x] = g[1][x] = 3
         return g
     for x in range(16):
-        g[0][x] = g[1][x] = 2
-    for y in range(2, 16):
-        g[y][0] = 0                         # junta
-    for y in (4, 5):
-        g[y][3] = g[y][4] = 2
-        g[y][11] = 2
+        g[0][x] = g[1][x] = 2               # el canto claro
+    if junta:
+        for y in range(2, 16):
+            g[y][0] = 3                     # junta
+        for y in (4, 5):
+            g[y][3] = g[y][4] = 2
     return g
 
 
@@ -476,7 +479,8 @@ def main(ruta_json, ruta_inc):
     mt("VIGA", viga(), 0, 0, HIERRO, "A")
     mt("CADENA", cadena(), 0, 0, BRONCE, "L")
     mt("VIGA_CAD", viga_con_cadena(), 0, 0, (BRONCE, HIERRO, BRONCE, HIERRO), "AL")
-    mt("PISO", suelo(False), 0, 0, SUELO, "S")
+    mt("PISO", suelo(False, True), 0, 0, SUELO, "S")
+    mt("PISO_B", suelo(False), 0, 0, SUELO, "S")
     mt("ZOCALO", suelo(True), 0, 0, SUELO, "S")
     mt("CANAL_F", canal_fondo(), 0, 0, METAL, "M")
     for k, nombre in enumerate(("COL_TOP", "COL", "COL_PIE")):
@@ -677,7 +681,7 @@ def main(ruta_json, ruta_inc):
     # ---- el cielo: el color de fondo, en las líneas donde cambia
     cambios, antes = [], None
     for y in list(range(24, 232, 4)) + [232]:
-        v = p2.fondo(y) if y < 232 else 0
+        v = (p2.fondo(y) if y < FONDO_SUELO[0] else FONDO_SUELO[1]) if y < 232 else 0
         if v != antes:
             cambios.append((y - 1, v))      # (la IRQ, una línea antes)
             antes = v

@@ -771,9 +771,12 @@ m_py:     .res 1
     lda px
     and #$F0
     ldx mundo
-    cpx #3                  ; (las cadenas del mundo 3 se dibujan en el centro del metatile: ahí
-    beq @c                  ; Yara se agarra centrada; la liana de la selva, 4 px a la izquierda)
-    sec
+    cpx #3
+    bne @m
+    ldx niv_num             ; (las cadenas del 3-4 se dibujan en el centro del metatile: ahí Yara
+    cpx #4                  ; se agarra centrada; las del 3-2 y la liana de la selva, en los 8 px
+    beq @c                  ; de la izquierda, 4 px a la izquierda)
+@m: sec
     sbc #4
 @c: sta y_wx
     lda px+1

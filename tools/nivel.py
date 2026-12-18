@@ -567,7 +567,7 @@ def construye_forja(ruta, idx):
             while c > par and g[r][c - par - 1] == ch:
                 par += 1
             if ch == "#":
-                n = "PISO" if r == 11 else "ZOCALO"
+                n = ("PISO_B" if c % 2 else "PISO") if r == 11 else "ZOCALO"   # chapas de 2 metatiles
             elif ch == "~":
                 assert r in (11, 12), "%s: metal fuera de las filas 11-12 (col %d)" % (ruta, c)
                 n = ("CANAL_B" if c % 2 else "CANAL_A") if r == 11 else "CANAL_F"

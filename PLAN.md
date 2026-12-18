@@ -2527,7 +2527,7 @@ de tierra clara (`CAMINO0-2`), río que ondula, puente, nodos con losa y anillo 
 1-4 (15,30) y el campamento (7,30); los caminos son rutas rectas por esquinas (`RUTAS`, 46 celdas).
 La paleta 2 (tierra) pasa a 0x631, 0xB95, 0xEDB. El título no cambia (sigue con `SELVA0-3`).
 **Memoria:** las tablas de los tramos ocupan más RODATA: el código llega hasta $5A8F y NIVEL sube
-a $5A90 (181 columnas de metatiles caben hasta $63CD; los niveles miden 180 como mucho). Queda
-margen para $30 más como mucho antes de chocar con MTT_TL ($6400).
+a $5AA0 (181 columnas de metatiles caben hasta $63DD; los niveles miden 180 como mucho). Queda
+margen para $20 más como mucho antes de chocar con MTT_TL ($6400).
 Además: el mapa 2 pasa al 3 con la derecha desde el 2-5 superado (niv_num = $FF en main).
 

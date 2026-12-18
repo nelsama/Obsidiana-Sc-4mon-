@@ -23,7 +23,7 @@ def dice(n, c, d=""):
 
 def mt(c, f=9):
     """El metatile del mapa (NIVEL, 13 bytes por columna)."""
-    return emu.ram(0x5A90 + c * 13 + f, 1)[0]
+    return emu.ram(0x5AA0 + c * 13 + f, 1)[0]
 
 
 def vidas():
