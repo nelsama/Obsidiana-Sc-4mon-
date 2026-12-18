@@ -132,7 +132,7 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
 
 ; Mapa del mundo 1: Yara elige entre los niveles abiertos (los superados y el
 ; siguiente). Devuelve el elegido en niv_num; 0 = quiere el mapa del otro mundo
-; (izquierda desde el primer nivel del 2, derecha desde el último del 1).
+; (izquierda desde el primer nivel del 2 o del 3, derecha desde el último del 1).
 .proc mapa
     ldx #0                  ; el mapa del mundo en curso (los mundos 2 y 3, con sus
     stx m_w2                ; tiles, pantalla y nodos: MENUm.CHR, MAPAm.PAN, MAPm.TAB)
@@ -267,9 +267,6 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     bne @dec
     bit m_w2                ; antes del primero del 2: de vuelta al mapa del 1
     bpl @fire
-    lda mundo               ; (el 3 no vuelve al 2)
-    cmp #3
-    beq @fire
 @cambia:
     bit m_w2
     bmi @fx

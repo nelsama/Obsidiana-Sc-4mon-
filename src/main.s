@@ -230,7 +230,14 @@ con_ram:
 @p4:sta p_visto             ; (su camino, ya dibujado)
 @mapa3:
     jsr mapa                ; niv_num = el 3-n elegido
-    jsr jugar
+    lda niv_num
+    bne @j3
+    lda #2                  ; 0: de vuelta al mapa del mundo 2 (todo su camino a la vista)
+    sta mundo
+    lda #5
+    sta p_visto
+    jmp @mapa2
+@j3:jsr jugar
     bcc @al_titulo
     lda niv_num
     clc
