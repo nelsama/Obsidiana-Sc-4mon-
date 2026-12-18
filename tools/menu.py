@@ -25,7 +25,7 @@ import gfx  # noqa: E402
 FONDO = 0x011
 PAL = [[0x031, 0x163, 0x4A4],      # 0 selva
        [0x214, 0x63B, 0xDBF],      # 1 obsidiana (el título)
-       [0x211, 0xA86, 0xEDB],      # 2 tierra, camino y texto (el 3 es el texto)
+       [0x631, 0xB95, 0xEDB],      # 2 tierra, camino y texto (el 3 es el texto)
        [0x247, 0x5AD, FONDO]]      # 3 agua (2 colores)
 P_SELVA, P_OBS, P_TIERRA, P_AGUA = 0, 1, 2, 3
 
@@ -63,8 +63,50 @@ for v in range(2):
 tile("AGUA0", ["11111111", "11222111", "12111211", "11111111", "11111222", "11112111", "11111111", "22111111"])
 tile("AGUA1", ["11111111", "21111122", "12211211", "11111111", "11122111", "11211211", "11111111", "11111111"])
 tile("BRILLO", ["11111111", "11111111", "11122111", "11111111", "11111111", "11111221", "11111111", "11111111"])
-# camino de tierra y puente
-tile("CAMINO", ["11111111", "11111111", "11222111", "11222111", "11111111", "11111111", "11111111", "11111111"])
+# camino de tierra (3 variantes: calzada clara, borde pisado abajo) y puente
+for v in range(3):
+    g = [["2"] * 8 for _ in range(8)]
+    for x in range(8):
+        if (x + v) % 3:
+            g[0][x] = "3"
+        g[7][x] = "1"
+        if (x + v) % 2 == 0:
+            g[6][x] = "1" if (x * 3 + v) % 5 == 0 else "2"
+    for k in range(2):                                  # guijarros
+        gx, gy = (v * 3 + k * 4 + 1) % 8, (2 + v + k * 2) % 5 + 1
+        g[gy][gx] = "3" if k == 0 else "1"
+    tile("CAMINO%d" % v, ["".join(f) for f in g])
+# la selva del mapa: copas de árbol (12 variantes que se repiten sin costuras) y claros de hierba
+rnd2 = random.Random(11)
+for v in range(12):
+    g = [["0"] * 8 for _ in range(8)]
+    copas = []
+    for _ in range(3 + v % 2):
+        copas.append((rnd2.uniform(0, 8), rnd2.uniform(0, 8), rnd2.uniform(2.6, 3.5)))
+    for cx, cy, r in copas:
+        for y in range(8):
+            for x in range(8):
+                for dx in (-8, 0, 8):
+                    for dy in (-8, 0, 8):
+                        d = math.hypot(x - cx + dx, (y - cy + dy) * 1.1) / r
+                        if d < 1:
+                            luz = (cx - x - dx) * .5 + (cy - y - dy) * .7
+                            g[y][x] = "1" if d > .8 else ("3" if luz > 1.2 and d < .65 else "2")
+    for k in range(3):                                  # hojas sueltas
+        x, y = rnd2.randrange(8), rnd2.randrange(8)
+        if g[y][x] == "2":
+            g[y][x] = "1"
+    tile("JUNGLA%d" % v, ["".join(f) for f in g])
+for v in range(5):
+    g = [["3"] * 8 for _ in range(8)]
+    for k in range(7):
+        x, y = rnd2.randrange(8), rnd2.randrange(8)
+        g[y][x] = "2"
+        if k % 3 == 0 and y > 0:
+            g[y - 1][x] = "2"
+    if v % 2:
+        g[rnd2.randrange(8)][rnd2.randrange(8)] = "1"
+    tile("HIERBA%d" % v, ["".join(f) for f in g])
 tile("PUENTE", ["32222223", "21111112", "32222223", "21111112", "32222223", "21111112", "32222223", "21111112"])
 
 
@@ -77,52 +119,59 @@ def bloque(nombre, filas):
     return w, h
 
 
-def anillo(centro, borde):
-    g = [["0"] * 16 for _ in range(16)]
+def nodo_g(anillo, glifo, marca=False):
+    """Un nodo: losa oscura con un anillo y, dentro, la hoja de la selva (o, el superado, una marca)."""
+    g = [["1"] * 16 for _ in range(16)]
     for y in range(16):
         for x in range(16):
             d = math.hypot(x - 7.5, y - 7.5)
-            if 4.5 <= d <= 7.2:
-                g[y][x] = borde if d > 6.2 or (x + y) < 13 else "2"
-            elif d < 4.5:
-                g[y][x] = centro
+            if 5.4 <= d <= 7.3:
+                g[y][x] = anillo if (d > 6.2 or (x + y) < 13) else "2"
+    if marca:                                            # superado: una marca de lanza
+        for k in range(-3, 4):
+            g[8 + k][8 + k] = glifo
+            g[8 + k][7 - k] = glifo
+        return ["".join(f) for f in g]
+    for k in range(-5, 5):
+        ancho = 3.4 * math.sin((k + 5.5) / 11 * math.pi)
+        for dx in range(-4, 4):
+            if abs(dx + .5) <= ancho * .62:
+                g[8 + k][8 + dx] = glifo
+        g[8 + k][7 if k % 2 else 8] = "1"                # nervio central
     return ["".join(f) for f in g]
 
 
-bloque("NODO_ABIERTO", anillo("1", "3"))
-cerrado = anillo("1", "1")
-bloque("NODO_CERRADO", cerrado)
-hecho = [list(f) for f in anillo("1", "3")]
-for k in range(-3, 4):                                  # la marca de la lanza: un aspa
-    hecho[7 + k][7 + k] = "3"
-    hecho[7 + k][8 - k] = "3"
-bloque("NODO_HECHO", ["".join(f) for f in hecho])
-# campamento del Cazador: dos tiendas, una hoguera y un cráneo en una estaca
-CAMPO = ["..........3.............",
-         ".........323............",
-         "........32223...........",
-         ".......3222223......3...",
-         "......322212223....323..",
-         ".....3222111222...32223.",
-         "....322211111222.3222223",
-         "...3222111111122.2221222",
-         "...2221111111122.2111122",
-         "........................",
-         ".........333............",
-         "........31113...........",
-         "........31313...........",
-         ".........313...3...3....",
-         ".........111..3.3.3.3...",
-         ".........2.2...3.3.3....",
-         ".........2.2..32323232..",
-         ".........2.2...232232...",
-         ".........2.2..2222222...",
-         ".........2.2...22.22....",
-         "........................",
-         "........................",
-         "........................",
-         "........................"]
-bloque("CAMPO", CAMPO)
+bloque("NODO_ABIERTO", nodo_g("3", "3"))
+bloque("NODO_CERRADO", nodo_g("2", "2"))
+bloque("NODO_HECHO", nodo_g("3", "3", True))
+# campamento del Cazador: suelo pisado, una tienda de piel, la hoguera y un cráneo en una estaca
+g = [["1"] * 24 for _ in range(24)]
+for y in range(24):
+    for x in range(24):
+        if math.hypot(x - 11.5, (y - 11.5) * 1.04) < 11.6:
+            g[y][x] = "1" if (x * 7 + y * 3) % 11 == 0 else "2"
+for i in range(11):                                      # la tienda
+    y = 3 + i
+    ancho = 1 + int(i * .8)
+    for x in range(-ancho, ancho + 1):
+        borde = i == 10 or abs(x) == ancho
+        g[y][7 + x] = "1" if borde else ("3" if x <= 0 else "2")
+for y in range(10, 14):                                  # su puerta
+    for x in range(-1, 2):
+        if abs(x) <= (y - 9) // 2:
+            g[y][7 + x] = "1"
+for y in range(8, 16):                                   # la estaca y el cráneo
+    g[y][19] = "1"
+for y in range(5, 8):
+    for x in range(18, 21):
+        g[y][x] = "3"
+g[6][18] = g[6][20] = "1"
+for x in range(11, 17):                                  # la hoguera: piedras y llama
+    g[19][x] = "1"
+for i, (w, c) in enumerate(((0, "3"), (1, "3"), (1, "2"), (2, "2"), (2, "1"))):
+    for x in range(-w, w + 1):
+        g[18 - i][14 + x] = c
+bloque("CAMPO", ["".join(f) for f in g])
 
 # --- letras del título (8x12 ampliadas al doble: 16x24, 2x3 tiles)
 LETRAS = {
@@ -165,7 +214,7 @@ for ch, b in LETRAS.items():
 # ---------------------------------------------------------------- pantallas
 FUENTE = {}                                             # la fuente de la placa (vista)
 FILA_MENU = 15
-NODOS = [(21, 3), (14, 9), (19, 16), (12, 30), (7, 30)]  # 1-1 .. 1-4 y el campamento (fila, col;
+NODOS = [(22, 3), (15, 10), (21, 17), (15, 30), (7, 30)]  # 1-1 .. 1-4 y el campamento (fila, col;
 #                                                   col <= 30: Yara en el mapa usa X de 8 bits)
 TRAMOS = []                                             # celdas del camino (mapa())
 BASE = []                                               # el mapa sin camino
@@ -214,37 +263,64 @@ def titulo():
     return p, [(64, 120)]                               # Yara (sprite) junto al menú
 
 
+NODOS_RIO = 25                                         # centro del río (ondula un poco)
+
+
+def rio_col(f):
+    return NODOS_RIO + round(1.6 * math.sin(f / 2.6))
+
+
+def linea(a, b):
+    """Celdas (fila, col) de un tramo recto de a a b (los dos extremos incluidos)."""
+    (f0, c0), (f1, c1) = a, b
+    assert f0 == f1 or c0 == c1, (a, b)
+    return [(f, c) for f in range(min(f0, f1), max(f0, f1) + 1) for c in range(min(c0, c1), max(c0, c1) + 1)]
+
+
+# El camino de cada tramo (del nodo k al k+1), por esquinas: sale del lado del nodo, gira en
+# ángulo recto y llega por otro lado. Ocupan celdas de una; el que cruza el río es un puente.
+RUTAS = [[(23, 5), (23, 10), (17, 10)],
+         [(16, 12), (16, 18), (20, 18)],
+         [(22, 19), (22, 30), (17, 30)],
+         [(14, 30), (9, 30)]]
+
+
 def mapa():
     p = pantalla()
     texto(p, 1, 2, "MUNDO 1")
     texto(p, 1, 25, "LA SELVA")
-    selva(p, 3, 26)
-    # río: baja casi recto por el centro, algo inclinado
-    for f in range(3, 26):
-        c = 24 - (f - 3) // 6
-        for k in range(3):
-            pon(p, f, c + k, "AGUA%d" % ((f + k) % 2) if (f * 3 + k) % 11 else "BRILLO", P_AGUA)
+    for f in range(3, 26):                              # la selva: copas de árbol
+        for c in range(40):
+            pon(p, f, c, "JUNGLA%d" % ((c * 7 + f * 5 + (c * f) % 7) % 12), 0)
+    rio = {(f, c) for f in range(3, 26) for c in range(rio_col(f) - 1, rio_col(f) + 2)}
+    sitios = [(f + 1, c + 1, 4.2, 3.2) for f, c in NODOS] + [(5.5, 32.5, 4.4, 3.8)]
+    for f in range(3, 26):                              # los claros de hierba, junto a cada nodo
+        for c in range(40):
+            for cf, cc, rf, rc in sitios:
+                d = ((f - cf) / rf) ** 2 + ((c - cc) / rc) ** 2
+                if d + (((c * 73856093) ^ (f * 19349663)) & 0xFFFF) % 100 / 100 * .5 < 1:
+                    pon(p, f, c, "HIERBA%d" % ((c * 3 + f) % 5), 0)
+                    break
+    for f, c in sorted(rio):                            # el río: baja desde arriba y ondula
+        pon(p, f, c, "AGUA%d" % ((f + c) % 2) if (f * 3 + c) % 11 else "BRILLO", P_AGUA)
     nodos = [(f, c, "NODO_CERRADO") for f, c in NODOS]
     base = [fila[:] for fila in p]                      # sin camino (MAPA.PAN)
-    # camino entre los nodos (y al campamento), por tramos: el tramo k va del
-    # nodo k al k+1 y se ve cuando el nivel k+1 está superado (menu.s)
+    # el tramo k va del nodo k al k+1 y se ve cuando el nivel k+1 está superado (menu.s)
     ocupado = {(f + y, c + x) for f, c, _ in nodos for y in (0, 1) for x in (0, 1)}
     ocupado |= {(4 + y, 31 + x) for y in range(3) for x in range(3)}
-    puntos = [(n[0] + 1, n[1] + 1) for n in nodos]     # (el último: el campamento)
     del TRAMOS[:]
     vistas = set()
-    for (f0, c0), (f1, c1) in zip(puntos, puntos[1:]):
+    for ruta in RUTAS:
         tramo = []
-        pasos = max(abs(f1 - f0), abs(c1 - c0))
-        for k in range(pasos + 1):
-            f = round(f0 + (f1 - f0) * k / pasos)
-            c = round(c0 + (c1 - c0) * k / pasos)
-            agua = base[f][c] and base[f][c][0].startswith(("AGUA", "BRILLO"))
-            n = "PUENTE" if agua else "CAMINO"
-            pon(p, f, c, n, 2)
-            if (f, c) not in ocupado and (f, c) not in vistas:
-                tramo.append((f, c, n))
+        for a, b in zip(ruta, ruta[1:]):
+            for f, c in linea(a, b):
+                if (f, c) in vistas:
+                    continue
                 vistas.add((f, c))
+                n = "PUENTE" if (f, c) in rio else "CAMINO%d" % ((f * 5 + c * 3) % 3)
+                pon(p, f, c, n, 2)
+                if (f, c) not in ocupado:
+                    tramo.append((f, c, n))
         TRAMOS.append(tramo)
     for f, c, n in nodos:
         pon_bloque(p, f, c, n, 2, 2, 2)
@@ -254,7 +330,7 @@ def mapa():
     texto(p, 28, 2, "FIRE: ENTRAR")                     # el nombre (fila 27), menu.s
     texto(base, 28, 2, "FIRE: ENTRAR")
     BASE[:] = base
-    return p, [(16 * 8, 20 * 8 - 16)]                   # Yara de pie sobre el nodo 1-3
+    return p, [(10 * 8, 15 * 8 - 16)]                   # Yara de pie sobre el nodo 1-2
 
 
 def agua(nombres=("AGUA0", "AGUA1", "BRILLO"), horizontal=False):

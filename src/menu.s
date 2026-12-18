@@ -132,7 +132,8 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
 
 ; Mapa del mundo 1: Yara elige entre los niveles abiertos (los superados y el
 ; siguiente). Devuelve el elegido en niv_num; 0 = quiere el mapa del otro mundo
-; (izquierda desde el primer nivel del 2 o del 3, derecha desde el último del 1).
+; (izquierda desde el primer nivel del 2 o del 3, derecha desde el último del 1);
+; $FF = el mapa del volcán (derecha desde el último del 2).
 .proc mapa
     ldx #0                  ; el mapa del mundo en curso (los mundos 2 y 3, con sus
     stx m_w2                ; tiles, pantalla y nodos: MENUm.CHR, MAPAm.PAN, MAPm.TAB)
@@ -251,11 +252,16 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     cmp #N_NIV_W1 - 1
     bcc @inc
     lda m_prog              ; pasado el último nivel del 1: al mapa del 2, si ya
-    cmp #N_NIV_W1 + 1       ; se llegó a él (el 2-1 superado)
+    bit m_w2                ; se llegó a él (el 2-1 superado); pasado el del 2,
+    bmi @der2               ; al del 3, si ya se superó el 2-5
+    cmp #N_NIV_W1 + 1
     bcc @fire
-    bit m_w2
-    bmi @fire
-    bpl @cambia
+    bcs @cambia
+@der2:
+    cmp #N_NIV_W1
+    bcc @fire
+    ldx #$FF                ; niv_num = $FF: al mapa del volcán (main)
+    bne @fx
 @inc:
     inc m_sel
     bne @mueve
@@ -268,15 +274,15 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     bit m_w2                ; antes del primero del 2: de vuelta al mapa del 1
     bpl @fire
 @cambia:
+    ldx #0
     bit m_w2
     bmi @fx
     lda #$80                ; del mapa del 1 al del 2: Yara llegará al primer nivel
     sta m_cam
-@fx:lda #FX_SALTO
+@fx:stx niv_num             ; 0: cambio de mapa (main)
+    lda #FX_SALTO
     jsr snd_play
     jsr vid_negro
-    lda #0                  ; niv_num = 0: cambio de mapa (main)
-    sta niv_num
     rts
 @dec:
     dec m_sel

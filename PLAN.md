@@ -2518,3 +2518,16 @@ el tiburón acelera hasta el golpe y entra el tema heroico con redobles de timba
 - `main.s` elige la pista por nivel. Probado en el emulador: en el mapa del 3 `MUS` tiene
   `MUSICA.SND` y al entrar al 3-2 `MUSICA3.SND`. Sin oír en la placa; sin probar el 3-3 a 3-5 ni la
   vuelta a `MUSICA.SND` tras la fanfarria.
+
+## Mapa del mundo 1 rehecho (2026-12-18)
+Propuesta aprobada (`tools/propuesta_mapa1.py`, `graficos/propuestas/mundo1`) pasada a tiles en
+`tools/menu.py`: selva de 12 variantes de copa (`JUNGLA0-11`), claros de hierba (`HIERBA0-4`), calzada
+de tierra clara (`CAMINO0-2`), río que ondula, puente, nodos con losa y anillo (nuevos
+`NODO_*`) y el campamento con suelo pisado. Nodos nuevos: 1-1 (22,3), 1-2 (15,10), 1-3 (21,17),
+1-4 (15,30) y el campamento (7,30); los caminos son rutas rectas por esquinas (`RUTAS`, 46 celdas).
+La paleta 2 (tierra) pasa a 0x631, 0xB95, 0xEDB. El título no cambia (sigue con `SELVA0-3`).
+**Memoria:** las tablas de los tramos ocupan más RODATA: el código llega hasta $5A8F y NIVEL sube
+a $5A90 (181 columnas de metatiles caben hasta $63CD; los niveles miden 180 como mucho). Queda
+margen para $30 más como mucho antes de chocar con MTT_TL ($6400).
+Además: el mapa 2 pasa al 3 con la derecha desde el 2-5 superado (niv_num = $FF en main).
+

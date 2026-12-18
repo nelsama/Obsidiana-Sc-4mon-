@@ -197,12 +197,14 @@ con_ram:
 @mapa2:
     jsr mapa                ; niv_num = el 2-n elegido
     lda niv_num
-    bne @j2
+    bne @a2
     lda #1                  ; 0: de vuelta al mapa del mundo 1 (todo su camino a la vista)
     sta mundo
     lda #N_NIV_W1
     sta p_visto
     jmp @mapa
+@a2:bpl @j2                 ; $FF: al mapa del volcán (el 2-5 ya superado)
+    jmp @volcan
 @j2:
     jsr jugar
     bcs @gano2

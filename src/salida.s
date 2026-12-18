@@ -112,11 +112,14 @@ t_cnt:  .res 1
     lsr
     lsr
     ldx mundo
+    cpx #2
+    bcc @cl                 ; (mundo 1: la fila va con el juego)
+    ldy #5                  ; mundo 2: el cielo va a cam / 4
     cpx #3
-    bne @cl
+    bne @m
     ldx niv_num             ; (en el volcán esa fila va más lenta que el juego:
     ldy sh_cam-1,x          ; cam / 2, / 4 u / 8 según el nivel)
-    lda cam_x+1
+@m: lda cam_x+1
     sta s_k
     lda cam_x
 @sh:lsr s_k

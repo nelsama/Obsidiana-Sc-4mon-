@@ -23,7 +23,7 @@ for l in open("build/menu.inc"):
     m = re.match(r"TM_NODO_(\w+) = (\d+)", l)
     if m:
         TM[m[1]] = int(m[2])
-NODOS = [(21, 3), (14, 9), (19, 16), (12, 30), (7, 30)]   # (tools/menu.py; el 5.º, el campamento)
+NODOS = [(22, 3), (15, 10), (21, 17), (15, 30), (7, 30)]   # (tools/menu.py; el 5.º, el campamento)
 _a = open("build/menu_anim.inc").read()
 _ini = [int(x) // 3 for x in re.search(r"tramo_ini: \.byte ([\d,]+)", _a)[1].split(",")]
 _celdas = [tuple(map(int, m)) for m in

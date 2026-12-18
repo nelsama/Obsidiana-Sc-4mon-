@@ -165,7 +165,7 @@ PAL_HUD   = 6               ; copia de la 2 (f6 de paletas.txt) para el HUD del 
 ; ACT_LISTA sube $A00 y el código llega hasta $4EBF.
 ; 2026-12-07 (fase PSRAM P4): ya no hay búfer CARGA (gráficos, pantallas, nivel
 ; y tiles animados se leen de la PSRAM): el código llega hasta $59BF (desde 2026-12-12).
-NIVEL    = $5A40            ; columnas de metatiles, 13 bytes cada una (182: hasta $637F)
+NIVEL    = $5A90            ; columnas de metatiles, 13 bytes cada una (182: hasta $63CD; 2026-12-18: +$50 de código)
 MTT_TL   = $6400            ; tablas de metatiles, 256 entradas cada una
 MTT_TR   = $6500
 MTT_BL   = $6600
