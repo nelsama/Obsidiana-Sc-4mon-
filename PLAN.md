@@ -630,7 +630,7 @@ hundidos, hasta la fortaleza del volcán.
       puente que cede: ninguno nuevo. **La soga de arriba también tiene comba**
       (baja la mitad que el piso, 0-2 px): variantes k de `ROPE_PAIRS` del
       poste (192 + k), de la soga (208 + k), ennegrecidas (+ 8, al arder) y de
-      la cornisa con soga sobre un puente (huecos de 128-159, `CS_HUECO`);
+      la cornisa con soga sobre un puente (huecos de los caídos, 165-175, `CS_HUECO`; corregido 2026-12-19: en 128-159 el motor la tomaba por puente al pisarla);
       `ROPE_VAR` da la variante por casilla del piso. **El peso del Escudero**: el puente tiene dos fuentes
       de peso (`sg_*` de 2 bytes: 0 = Yara, 1 = el primer Escudero de pie en un
       puente, `enemigo_pesa`); cada columna baja lo de la que más la hunde, y
@@ -2531,3 +2531,7 @@ a $5AB0 (181 columnas de metatiles caben hasta $63ED; los niveles miden 180 como
 margen para $10 más como mucho antes de chocar con MTT_TL ($6400).
 Además: el mapa 2 pasa al 3 con la derecha desde el 2-5 superado (niv_num = $FF en main).
 
+
+## Pantalla de título nueva (2026-12-19)
+
+Yara de espaldas con la Lanza mirando al volcán, logo de obsidiana y NELSOFT. La dibuja `tools/titulo.py` (Pillow; no entra en el build) y deja `gfx/titulo/TITULO.CHR` y `.PAN` en el repositorio; `tools/menu.py` los copia a la SD como `HT.CHR` y `TITULO.PAN`. 228 tiles en los patrones que el título no usa (128-255, 1-31 y letras de la fuente sin uso). La lava late con la tabla del fuego de la historia (entrada 7).

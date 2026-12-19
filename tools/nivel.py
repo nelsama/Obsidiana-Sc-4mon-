@@ -374,7 +374,10 @@ VOLCAN = "build/volcan.json"                # el mundo 3 (tools/volcan.py)
 BASE_W3 = 72
 MT_PRIO0, MT_PRIO_N = 240, 12              # (= hardware.s)
 ROPE_PAIRS = ((0, 0), (0, 1), (1, 1), (1, 2), (2, 2), (2, 1), (1, 0))   # (= murallas.py)
-CS_HUECO = {4: 133, 2: 134, 1: 135, 3: 141, 0: 142, 5: 143}   # huecos del puente con comba para la cornisa con soga
+# La cornisa con soga va en los huecos de los puentes CAÍDOS (160-191), no en los de los
+# puentes (128-159): el motor reconoce un puente por esa familia (puente.s, es_puente) y la
+# tomaba por uno al pisarla (la redibujaba con tablones y baranda)
+CS_HUECO = {4: 165, 2: 166, 1: 167, 3: 173, 0: 174, 5: 175}
 MT_PUENTE = 128                            # los puentes del 3-3 (comba): 128-159; caídos, 160-191
 FORJAS = "build/forjas.json"              # el 3-2 (tools/forjas.py)
 MURALLAS = "build/murallas.json"          # el 3-3 (tools/murallas.py)
@@ -420,7 +423,7 @@ def tabla_w3(mts, ruta=VOLCAN):
             tabla[MT_PUENTE + k] = de_volcan(n)
             idx[n] = MT_PUENTE + k
         # la soga de arriba, con la variante k de ROPE_PAIRS: poste 192 + k (ennegrecido, + 8),
-        # soga 208 + k (+ 8); con cornisa, en los huecos libres de 128-159
+        # soga 208 + k (+ 8); con cornisa, en los huecos libres de 160-191 (CS_HUECO)
         for n in t:
             k = int(n[3:]) if n[2:3] == "_" and n[:2] in ("PO", "SO", "PN", "SN", "CS") else None
             if k is None:

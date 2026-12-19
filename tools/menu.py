@@ -2,7 +2,7 @@
 8x8 y sus propias paletas: el juego cargará MENU.CHR (estos tiles) en lugar
 de W1.CHR mientras se ven.
 
-Uso: python tools/menu.py build/menu.inc [vista_titulo.png vista_mapa.png]
+Uso: python tools/menu.py build/menu.inc [- vista_mapa.png]
 
 Escribe en output/sd:
   MENU.CHR    tiles (desde el 128) y paletas, en el formato de W1.CHR
@@ -213,7 +213,7 @@ for ch, b in LETRAS.items():
 
 # ---------------------------------------------------------------- pantallas
 FUENTE = {}                                             # la fuente de la placa (vista)
-FILA_MENU = 15
+FILA_MENU = 25                                          # opciones del título (tools/titulo.py)
 NODOS = [(22, 3), (15, 10), (21, 17), (15, 30), (7, 30)]  # 1-1 .. 1-4 y el campamento (fila, col;
 #                                                   col <= 30: Yara en el mapa usa X de 8 bits)
 TRAMOS = []                                             # celdas del camino (mapa())
@@ -245,22 +245,6 @@ def selva(p, f0, f1, c0=0, c1=40):
     for f in range(f0, f1):
         for c in range(c0, c1):
             pon(p, f, c, "SELVA%d" % ((c * 7 + f * 3 + (c * f) % 5) % 4), 0)
-
-
-def titulo():
-    p = pantalla()
-    selva(p, 0, 3)
-    x = 7
-    for ch in "OBSIDIANA":
-        pon_bloque(p, 6, x, "L" + ch, 2, 3, P_OBS)
-        x += 3
-    texto(p, 10, 10, "LA LANZA DE OBSIDIANA")
-    texto(p, FILA_MENU, 14, "NUEVA PARTIDA")      # CONTINUAR y el cursor, menu.s
-    texto(p, FILA_MENU + 4, 14, "SALIR")              # reinicia con autoarranque
-    for c in range(40):
-        pon(p, 24, c, "BORDE%d" % (c % 2), 0)
-    selva(p, 25, 30)
-    return p, [(64, 120)]                               # Yara (sprite) junto al menú
 
 
 NODOS_RIO = 25                                         # centro del río (ondula un poco)
@@ -443,10 +427,10 @@ def escribe(inc):
     assert len(T) <= 128, len(T)
     idx = indices()
     os.makedirs("output/sd", exist_ok=True)
-    t = titulo()[0]
     mapa()
     open("output/sd/MENU.CHR", "wb").write(chr_(idx))
-    open("output/sd/TITULO.PAN", "wb").write(pan(t, idx))
+    for n, sd in (("TITULO.CHR", "HT.CHR"), ("TITULO.PAN", "TITULO.PAN")):   # el título, ya hecho
+        open("output/sd/" + sd, "wb").write(open("gfx/titulo/" + n, "rb").read())   # (HT: menu.s, página 29)
     import tiles_anim
     assert [idx[n] for n in ("AGUA0", "AGUA1", "BRILLO")] == [idx["AGUA0"] + k for k in range(3)]
     # el camino lo pone menu.s; el agua animada, en MAPA.AN1
@@ -481,9 +465,7 @@ def escribe(inc):
 
 if __name__ == "__main__":
     escribe(sys.argv[1])
-    if len(sys.argv) > 3:
-        p, y = titulo()
-        dibuja(p, y, sys.argv[2])
+    if len(sys.argv) > 3:                                # (el título: tools/titulo.py vista.png)
         p, y = mapa()
         dibuja(p, y, sys.argv[3])
     print(len(T), "tiles")

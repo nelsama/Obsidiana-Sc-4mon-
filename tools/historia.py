@@ -571,6 +571,8 @@ def escribe(inc):
             tablas.append(i * 2)
         else:
             tablas.append(0)
+    fuego = next(i for i in range(len(colores)) if colores[i:i + 4] == [0xEA6, 0xFC7, 0xEA6, 0xD95])
+    out.append("TIT_TAB = %d" % (fuego * 2))              # la lava del título (entrada 7): el fuego
     assert len(colores) * 2 <= 256
     for nombre, v in (("hist_anim", anims), ("hist_yara_x", [x for x, y in ys]),
                       ("hist_yara_y", [y for x, y in ys]), ("hist_col_i", entradas),

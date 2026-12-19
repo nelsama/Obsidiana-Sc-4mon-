@@ -204,7 +204,7 @@ output/sd/RAMPAS.CHR: tools/rampas.py tools/chr_nivel.py $(G)/gfx.inc
 output/sd/LIANA.ANM: gfx/fondo/tiles.txt tools/liana.py tools/tiles_anim.py
 	python tools/liana.py gfx/fondo/tiles.txt $@
 
-$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
+$(G)/menu.inc $(G)/menu_anim.inc: tools/menu.py gfx/titulo/TITULO.CHR gfx/titulo/TITULO.PAN src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt
 	python tools/menu.py $@
 
 $(G)/menu2.inc: tools/menu2.py tools/mapa_tab.py tools/menu.py src/hardware.s tools/gfx.py tools/tiles_anim.py gfx/paletas.txt $(G)/yara.txt

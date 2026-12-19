@@ -63,11 +63,12 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
 .proc titulo
     lda #<n_titulo
     ldx #>n_titulo
-    ldy #0
+    ldy #29                 ; (sus tiles: HT.CHR, el título de tools/titulo.py)
     jsr pantalla
-    ldx #64                 ; Yara junto al menú
-    ldy #120
-    jsr yara_en
+    lda #7                  ; la lava late (color de la paleta 1)
+    sta m_col
+    lda #TIT_TAB
+    sta m_tab
     lda #0
     sta m_sel
     sta m_cam
