@@ -4,6 +4,7 @@ LD65 = $(CC65_HOME)/bin/ld65.exe
 
 # Variantes de prueba:
 #   FANTASMA=1      Yara atraviesa paredes, no cae y no baja de 1 corazón
+#   INMORTAL=1      el juego normal, pero Yara no baja de 1 corazón (pruebas de jefes)
 #   SIN_ENEMIGOS=1  el nivel sin enemigos (pruebas de movimiento de Yara)
 #   PRUEBA=1        el juego normal, pero con el nivel de prueba
 #   REAL=1          con otra variante: el juego de verdad, con título y mapa
@@ -72,9 +73,17 @@ ifeq ($(SALTA2),1)
 V := $(V)salta2
 DEF += -D ESPEJO=1 -D SALTA2=1
 endif
+ifeq ($(SALTA3),1)
+V := $(V)salta3
+DEF += -D SALTA3=1
+endif
 ifeq ($(FANTASMA),1)
 V := $(V)fantasma
 DEF += -D FANTASMA=1
+endif
+ifeq ($(INMORTAL),1)
+V := $(V)inmortal
+DEF += -D INMORTAL=1
 endif
 ifeq ($(SIN_ENEMIGOS),1)
 V := $(V)sinenemigos
@@ -83,7 +92,7 @@ endif
 B = build$(if $(V),/$(V))
 O = output$(if $(V),/$(V))
 G = build
-MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1 puente colada sala fin
+MODS = main video input hud carga level camera anim player actors objetos sound salida menu mundo2 trampas mundo3 forja murallas jefe1 puente colada sala fin serpfin generalfin
 OBJS = $(addprefix $(B)/,$(addsuffix .o,$(MODS)))
 BIN  = $(O)/obsidian.bin
 
@@ -94,7 +103,7 @@ BIN  = $(O)/obsidian.bin
 # sólo se escribe si cambia).
 all: $(BIN)
 	@$(if $(V),true,cp $(BIN) output/sd/OBSIDIAN.BIN)
-	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7 $(BIN).ovl8 $(BIN).ovl9 $(BIN).ovl10
+	@python tools/almacen.py output/sd $(if $(V),$(O)/OBSIDIAN.DAT,output/sd/OBSIDIAN.DAT) $(BIN).ovl $(BIN).ovl3 $(BIN).ovl4 $(BIN).ovl5 $(BIN).ovl6 $(BIN).ovl7 $(BIN).ovl8 $(BIN).ovl9 $(BIN).ovl10 $(BIN).ovl11 $(BIN).ovl12
 	@ls -l $(BIN)
 
 # Yara y enemigos: las piezas (gfx/yara, gfx/enemigos) son fuentes editables a mano. Antes
@@ -137,9 +146,22 @@ output/sd/W1L4.CHR: $(G)/rio.json $(G)/gfx.inc tools/chr_nivel.py
 
 # El campamento del Cazador (1-5): sus tiles y metatiles, y los patrones y
 # frames del jefe (W1L5.CHR, build/cazador.inc).
-$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/aldea.py $(G)/enemigos.inc $(wildcard gfx/jefe/*.txt) gfx/fondo/tiles.txt gfx/fondo/metatiles.txt
+$(G)/campamento.json $(G)/cazador.inc: tools/campamento.py tools/cazador.py tools/muerte_jefe1.py tools/aldea.py $(G)/enemigos.inc $(wildcard gfx/jefe/*.txt) gfx/fondo/tiles.txt gfx/fondo/metatiles.txt
 	python tools/campamento.py $(G)/campamento.json $(G)/cazador.inc
-output/sd/W2L5.CHR: tools/barra2.py tools/chr_nivel.py output/sd/W2.CHR
+$(G)/serpfin.inc: tools/muerte_jefe2.py
+	@mkdir -p $(G)
+	python tools/muerte_jefe2.py $@
+
+$(B)/serpfin.o: $(G)/serpfin.inc
+
+$(G)/genfin.inc: tools/muerte_jefe3.py
+	@mkdir -p $(G)
+	python tools/muerte_jefe3.py $@
+
+$(B)/generalfin.o: $(G)/genfin.inc $(G)/sala.inc $(G)/general.inc src/sala_vars.inc src/sala_com.inc
+$(B)/sala.o: src/sala_vars.inc src/sala_com.inc
+
+output/sd/W2L5.CHR: tools/barra2.py tools/muerte_jefe2.py tools/chr_nivel.py output/sd/W2.CHR
 	python tools/barra2.py output/sd/W2.CHR $@
 
 output/sd/W1L5.CHR: $(G)/campamento.json $(G)/gfx.inc tools/chr_nivel.py
@@ -181,7 +203,7 @@ $(G)/colada.json $(G)/colada.inc output/sd/W3L4.CHR output/sd/W3L4S.CHR output/s
 $(B)/colada.o: $(G)/colada.inc $(G)/volcan.inc
 
 # El 3-5 (La sala de la máscara): W3L5.CHR y W3L5.SKY encima de los del volcán.
-$(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.py tools/propuesta_lanza3.py tools/propuesta_w3_5.py tools/propuesta_w3.py tools/volcan.py
+$(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.py tools/muerte_jefe3.py tools/propuesta_lanza3.py tools/propuesta_w3_5.py tools/propuesta_w3.py tools/volcan.py
 	python tools/sala.py $(G)/sala.json $(G)/sala.inc
 # El General del 3-5: W3L5E.DAT (sus poses), W3L5S.CHR (paletas de sprite) y general.inc.
 $(G)/general.inc output/sd/W3L5E.DAT output/sd/W3L5S.CHR: tools/general.py tools/general_rig.py tools/propuesta_general.py

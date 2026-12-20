@@ -28,7 +28,7 @@ FRASES = (
     "LA FORJA ARDE. CASI EN LA CIMA",
     "EL PUENTE ARDE A SUS ESPALDAS",
     "LA COLADA QUEDA ATRAS. LA CIMA ESPERA",
-    "",
+    "EL IMPERIO HA CAIDO",              # 3-5: tras su final (generalfin.s)
 )
 REG = 64
 

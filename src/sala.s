@@ -21,40 +21,15 @@
 .include "sala.inc"
 .include "nivel.inc"
 .include "general.inc"
+.include "sala_vars.inc"
 .import vid_celda, pon_celda, v_w3, abre, vq_put, cambia, snd_play, vid_spat_ps, vid_gfx
 .import vc_lo, vc_hi, vc_x, x5
 .export g_f              ; (player.s: la Lanza de Obsidiana se ve desde la fase 3)
 .importzp l_est, l_x, l_y
 .import sal_inicia, jug_dano, y_agacha, lanza_ia
+.import g_fin
 .importzp y_izq, px, py
 .importzp y_est, y_vida, y_wx, y_wy, y_suelo, c_fila, c_col, c_pal, v_lo, v_hi, o_col, o_fil
-
-IRQ_VEC   = $077E           ; el monitor salta aquí (v3.6.0)
-IRQ_CTRL  = $D81E
-IRQ_LINEA = $D81F
-IRQ_STAT  = $D820
-IRQ_DE_LINEA = $02
-N_SALA    = 22 * 64         ; celdas de la sala (filas 3-24)
-X_SALIDA  = 296             ; (provisional) a partir de aquí, fin del nivel
-N_LOSAS   = 20              ; las losas de la fila 11 (una por columna)
-T_GRIETA  = 2               ; frames (desde que empieza) hasta la grieta,
-T_ROTA    = 42              ; hasta que los trozos ceden
-T_HUECO   = 54              ; y hasta que ya no hay losa
-LL_GRUPO  = 16              ; celdas de cada brasero
-SLOT_G    = 13              ; el General: los sprites 13-47
-G_TROZO   = 8               ; patrones que sube por frame
-G_LAY     = 122             ; bytes de la colocación de un búfer (2 + 4 x 30): los dos caben en un índice de 8 bits
-G_PAT_A   = 18              ; sus dos búferes de 30 patrones (fuera de Yara, la lanza...)
-G_PAT_B   = 63
-HOME      = 270             ; la X de sus pies al descansar
-E_RUEDA   = 4               ; (player.s) y muriendo
-E_MUERE   = 5
-E_GOLPE   = 2
-AG_ABAJO  = 4
-N_BARRA   = 8               ; la barra de vida del General en el HUD (columnas 22-29)
-T_BARRA   = 254             ; (segmento lleno y vacío: tiles de W3L5.CHR; como hud.s)
-T_BARRA_V = 255
-PAL_BARRA = 6               ; la del fuego (como los corazones): roja
 
 .segment "OVL9J"
     jmp w3_entra            ; W3_ENTRA, W3_FRAME, W3_JUEGO, W3_HUD, W3_ARQ
@@ -66,6 +41,7 @@ PAL_BARRA = 6               ; la del fuego (como los corazones): roja
     jmp sin_escudo          ; W3_ESCUDO
 
 .segment "OVL9"
+.include "sala_com.inc"
 nada:
     rts
 sin_escudo:
@@ -104,6 +80,11 @@ sin_escudo:
     lda #200
     sta g_y
     jsr ia_ini
+.ifdef SALTA3                   ; (pruebas: ya en la fase 3 y a un golpe de vencer)
+    jsr fase3_ini
+    lda #1
+    sta g_vida
+.endif
     lda #<n_sky
     ldx #>n_sky
     jsr abre
@@ -192,44 +173,6 @@ sin_escudo:
 @r: rts
 .endproc
 
-; El color de fondo (el cielo), en la línea que toca.
-.proc irq_cielo
-    pha
-    txa
-    pha
-    lda #15
-    sta VID_PAL_PTR
-    ldx f_i
-    lda fl_on               ; el destello del choque: el cielo, blanco (y luego casi)
-    beq @n0
-    cmp #2
-    bcs @bl
-    lda #$BB
-    sta VID_PAL_LO
-    lda #$0B
-    bne @h
-@bl:lda #$FF
-    sta VID_PAL_LO
-    lda #$0F
-    bne @h
-@n0:lda cielo5_lo,x
-    sta VID_PAL_LO
-    lda cielo5_hi,x
-@h: sta VID_PAL_HI
-    inx
-    cpx #N_CIELO5
-    bcc @n
-    ldx #0
-@n: stx f_i
-    lda cielo5_l,x
-    sta IRQ_LINEA
-    lda #IRQ_DE_LINEA
-    sta IRQ_STAT
-    pla
-    tax
-    pla
-    rti
-.endproc
 
 ; En VBLANK. Desde que Yara recoge la Lanza de Obsidiana (fase 3), la paleta de sprite 3 (la
 ; de su lanza) pasa a los colores de la propuesta: hoja de obsidiana, asta de madera y el
@@ -499,61 +442,6 @@ fa_x: .byte 20, <252
     rts
 .endproc
 
-; Las llamas: cada 8 frames un cuadro nuevo en las 16 celdas (tiles y atributos) de
-; un brasero: el izquierdo cuando fl_t & 7 = 0, el derecho cuando es 4. Cuadros
-; 0, 1, 2, 1 de llama_t / llama_a (cada uno, 32 celdas: 16 por brasero).
-.proc llamas
-    inc fl_t
-    lda fl_t
-    tax
-    and #3
-    bne @r
-    txa
-    and #4
-    asl                     ; el grupo (4 -> 8 -> 16)
-    asl
-    sta fl_b
-    txa
-    lsr
-    lsr
-    lsr
-    and #3
-    tay
-    lda fl_seq,y
-    sta fl_o
-    ldx #LL_GRUPO-1
-@c: txa
-    clc
-    adc fl_b
-    sta fl_y
-    tax                     ; X = celda; la dirección y el cuadro
-    lda llama_lo,x
-    sta v_lo
-    lda llama_hi,x
-    sta v_hi
-    lda fl_y
-    clc
-    adc fl_o
-    tay
-    lda llama_t,y
-    jsr vq_put              ; (destruye Y)
-    lda v_hi
-    ora #AREA_ATTR
-    sta v_hi
-    lda fl_y
-    clc
-    adc fl_o
-    tay
-    lda llama_a,y
-    jsr vq_put
-    lda fl_y
-    sec
-    sbc fl_b
-    tax
-    dex
-    bpl @c
-@r: rts
-.endproc
 
 ; La losa de la columna A empieza a romperse (si estaba entera): grieta, trozos
 ; que ceden (ya no sostienen) y hueco; Yara cae a la lava.
@@ -605,185 +493,8 @@ fa_x: .byte 20, <252
 ; g_c la que se ve. Cuando está entera, se cambia de búfer. Se dibuja con los sprites
 ; 13-47 (sin actores en este nivel); el resto de los 35 se apaga.
 
-; El puerto de la PSRAM en el trozo A (pose), patrón X (el 40 es la colocación).
-.proc g_ptr
-    sta gt0
-    txa
-    lsr
-    lsr
-    lsr
-    lsr
-    sta gt1
-    lda gt0
-    asl
-    asl
-    clc
-    adc gt1
-    sta gt1
-    txa
-    asl
-    asl
-    asl
-    asl
-    clc
-    adc g_base
-    sta PS_PTR0
-    lda gt1
-    adc g_base+1
-    sta PS_PTR1
-    lda #0
-    adc g_base+2
-    sta PS_PTR2
-    rts
-.endproc
 
-.proc gen_carga
-    lda g_l
-    cmp #$FF
-    bne @sigue
-    lda g_p
-    cmp g_c
-    beq @r
-    sta g_l                 ; empieza: primero la colocación, en el búfer que no se ve
-    lda g_b
-    eor #1
-    sta g_ob
-    lda g_l
-    ldx #40
-    jsr g_ptr
-    ldx g_ob
-    lda lay_off,x
-    tax
-    lda PS_DATA
-    sta g_np
-    sta lay,x
-    inx
-    lda PS_DATA
-    sta lay,x
-    asl
-    asl
-    sta gt0
-    beq @z
-@l: inx
-    lda PS_DATA
-    sta lay,x
-    dec gt0
-    bne @l
-@z: lda #0
-    sta g_k
-@r: rts
-@sigue:
-    ldx g_k
-    jsr g_ptr
-    lda #G_TROZO
-    sta gt2
-@p: lda g_k
-    cmp g_np
-    bcs @listo
-    ldx g_ob
-    clc
-    adc buf_base,x
-    jsr vid_spat_ps         ; (destruye X e Y)
-    inc g_k
-    dec gt2
-    bne @p
-    rts
-@listo:
-    lda g_ob                ; entera: ya se ve
-    sta g_b
-    lda g_l
-    sta g_c
-    lda #$FF
-    sta g_l
-    rts
-.endproc
 
-; Pone los sprites del General en la OAM sombra (X = g_x, línea del suelo = g_y).
-.proc gen_dibuja
-    lda g_c
-    cmp #$FF
-    bne @hay
-    rts
-@hay:
-    ldx g_b
-    lda buf_base,x
-    sta gt4
-    lda lay_off,x
-    tax
-    lda lay+1,x
-    sta gt0                 ; sprites
-    inx
-    inx
-    stx gt3                 ; la colocación del primero
-    ldy #SLOT_G*5
-@s: ldx gt3
-    lda lay,x               ; dx, con signo
-    sty gt5
-    ldy g_mi
-    beq @nm
-    eor #$FF                ; (de espaldas: -dx - 8)
-    sec
-    sbc #7
-@nm:ldy #0
-    cmp #$80
-    bcc @e
-    dey
-@e: clc
-    adc g_x
-    sta gt6
-    tya
-    adc g_x+1
-    ldy gt5
-    cmp #2                  ; fuera de la pantalla (hay 320 de ancho)
-    bcs @off
-    cmp #1
-    beq @x8
-    lda #0
-    beq @pon
-@x8:lda #SPR_X8
-@pon:
-    ora lay+2,x
-    eor g_mf
-    sta OAM_SHADOW+3,y
-    lda gt6
-    sta OAM_SHADOW,y
-    lda lay+1,x
-    clc
-    adc g_y
-    sta OAM_SHADOW+1,y
-    lda lay+3,x
-    clc
-    adc gt4
-    sta OAM_SHADOW+2,y
-    lda #0
-    sta OAM_SHADOW+4,y
-    beq @sig
-@off:
-    lda #SPR_OFF
-    sta OAM_SHADOW+1,y
-@sig:
-    lda gt3
-    clc
-    adc #4
-    sta gt3
-    tya
-    clc
-    adc #5
-    tay
-    dec gt0
-    bne @s
-@h: cpy #NSPR*5             ; los demás, apagados
-    bcs @fuera
-    lda #SPR_OFF
-    sta OAM_SHADOW+1,y
-    tya
-    clc
-    adc #5
-    tay
-    bne @h
-@fuera:
-    rts
-.endproc
 
 ; ------------------------------------------------------------ la fase 1
 ; Estados (g_e): 0 descansa (guardia y respira), 1 estocada, 2 patada, 3 barrido, 4 vuelve a
@@ -1430,18 +1141,10 @@ ldx #4
     sta g_e
     rts
 
-@vence:
-    inc g_t
-    lda #G_ATURDIDO
-    sta g_p
-    lda g_t
-    cmp #120
-    bcc @v9
-    lda sal_ya
-    bne @v9
-    inc sal_ya
-    jmp sal_inicia
-@v9:rts
+@vence:                     ; su final lo lleva generalfin.s (main.s pone su módulo)
+    lda #1
+    sta g_fin
+    rts
 
 @elige:                     ; (el siguiente ataque, por turnos: estocada, patada, barrido)
     lda g_n
@@ -1820,11 +1523,8 @@ pares_col: .byte 4, 8, 12
 @r: rts
 .endproc
 
-lay_off:   .byte 0, G_LAY
-buf_base:  .byte G_PAT_A, G_PAT_B
 n_spr:     .byte "W3L5S.CHR", 0
 n_gen:     .byte "W3L5E.DAT", 0
-fl_seq:    .byte 0, 32, 64, 32
 ef_lo:     EF_LO
 ef_hi:     EF_HI
 ef_t:      EF_T
@@ -1835,126 +1535,6 @@ em_x0:     .byte 90, 130, 170, 210, 110
 em_off:    .byte 215, 220, 225, 230, 235     ; (SLOT_E + k) * 5, con SLOT_E = 43
 EMBER_PAT  = 110
 CHISPA_PAT = 111
-llama_lo:  LLAMA_LO
-llama_hi:  LLAMA_HI
-llama_t:   LLAMA_T0
-           LLAMA_T1
-           LLAMA_T2
-llama_a:   LLAMA_A0
-           LLAMA_A1
-           LLAMA_A2
-cielo5_l:  CIELO5_LINEAS
-cielo5_lo: CIELO5_LO
-cielo5_hi: CIELO5_HI
 n_sky:     .byte "W3L5.SKY", 0
 txt_sala:  .byte " VOLCAN 3- ", 0     ; (el último, para la paleta del dígito)
 
-VARS_0 = $5F20
-_v .set VARS_0                ; (y tras ella las variables del módulo: también fuera de él, a ras de la ventana libre)
-f_i = _v             ; (IRQ) el próximo cambio del cielo
-_v .set _v + 1
-fl_t = _v             ; frames (las llamas)
-_v .set _v + 1
-fl_b = _v             ; el brasero que toca (0 o 16)
-_v .set _v + 1
-fl_o = _v             ; el cuadro (0, 32 o 64)
-_v .set _v + 1
-fl_y = _v
-_v .set _v + 1
-ls_t = _v       ; losas: 0 entera, 1.. rompiéndose, $FF rota
-_v .set _v + N_LOSAS
-ls_i = _v
-_v .set _v + 1
-g_base = _v             ; W3L5E.DAT en la PSRAM
-_v .set _v + 3
-g_x = _v             ; el General: X de sus pies y línea del suelo
-_v .set _v + 2
-g_y = _v
-_v .set _v + 1
-g_p = _v             ; la pose que se pide, la que se ve y la que se sube
-_v .set _v + 1
-g_c = _v
-_v .set _v + 1
-g_l = _v
-_v .set _v + 1
-g_b = _v             ; el búfer que se ve y el que se llena
-_v .set _v + 1
-g_ob = _v
-_v .set _v + 1
-g_k = _v             ; patrones subidos y total
-_v .set _v + 1
-g_np = _v
-_v .set _v + 1
-g_e = _v             ; la IA: estado, frames, ataques hechos, par de losas, corazones de Yara
-_v .set _v + 1
-g_t = _v
-_v .set _v + 1
-g_n = _v
-_v .set _v + 1
-g_par = _v
-_v .set _v + 1
-g_yv = _v
-_v .set _v + 1
-g_f = _v             ; la fase del combate (1, 2) y si la Lanza está en el suelo
-_v .set _v + 1
-g_ok = _v
-_v .set _v + 1
-g_h = _v
-_v .set _v + 1
-g_mi = _v             ; mira hacia la derecha (Yara está a su derecha): 0 o 1, y su FLIP_X
-_v .set _v + 1
-g_mf = _v
-_v .set _v + 1
-fl_on = _v             ; destello (frames), y las chispas: cuántos faltan y dónde
-_v .set _v + 1
-ch_t = _v
-_v .set _v + 1
-ch_x = _v
-_v .set _v + 1
-ch_y = _v
-_v .set _v + 1
-fx_s = _v             ; la máscara: variante pedida, celda por la que va
-_v .set _v + 1
-fx_i = _v
-_v .set _v + 1
-em_on = _v             ; las brasas: si ya cayeron, su sitio, y la semilla
-_v .set _v + 1
-em_r = _v
-_v .set _v + 1
-em_y = _v
-_v .set _v + 5
-em_x = _v             ; golpes que ha recibido el General (fase 3)
-_v .set _v + 5
-h_zl = _v             ; la zona de golpe
-_v .set _v + 1
-h_zr = _v
-_v .set _v + 1
-h_y0 = _v
-_v .set _v + 1
-h_y1 = _v
-_v .set _v + 1
-g_vida = _v             ; la vida del General (segmentos de la barra) y la que muestra
-_v .set _v + 1
-g_vm = _v
-_v .set _v + 1
-g_lz = _v             ; 1 = ya le dio un lanzazo (el segundo cuenta como golpe)
-_v .set _v + 1
-gt0 = _v             ; temporales
-_v .set _v + 1
-gt1 = _v
-_v .set _v + 1
-gt2 = _v
-_v .set _v + 1
-gt3 = _v
-_v .set _v + 1
-gt4 = _v
-_v .set _v + 1
-gt5 = _v
-_v .set _v + 1
-gt6 = _v
-_v .set _v + 1
-lay = $5E00                ; (fuera de la ventana: el mapa del nivel mide aquí 20 columnas, y NIVEL llega a $637F)
-; la colocación de cada búfer: patrones, sprites, (dx, dy, flags, patrón)...
-sal_ya = _v
-_v .set _v + 1
-VARS_N = _v - VARS_0

@@ -239,7 +239,7 @@ m_py:     .res 1
     lda #>$0180
     sta y_vx+1
 @resta:
-.ifdef FANTASMA
+.if .defined(FANTASMA) .or .defined(INMORTAL)
     lda y_vida              ; variante de prueba: no baja de 1 corazón
     cmp #1
     beq @fin

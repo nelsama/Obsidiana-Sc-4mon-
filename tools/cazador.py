@@ -373,4 +373,9 @@ def exporta(base_frames):
     out.append(".endmacro")
     for k, f in enumerate(ESTRELLAS):
         sprites[T_ESTRELLA + k] = [r.replace(".", "0") for r in f]
-    return sprites, out
+    import muerte_jefe1                          # su caída y el botín
+    extra, lineas, paletas = muerte_jefe1.exporta(pats, variante("A"), PAL)
+    assert not set(extra) & set(sprites)
+    sprites.update(extra)
+    out += lineas
+    return sprites, out, paletas

@@ -11,6 +11,7 @@
 .import w2e_ps, x5, sl_fin, cine_on, cine_joy, snd_pista
 .importzp y_izq, y_resp_c, o_col, o_fil, y_suelo, y_wx, y_wy, k0, k1, k2, sl, sx, i, j_vida
 .export w2_trampas, tr_init, w2_serp_piensa, w2_serp_dibuja
+.export s_muerta, s_dx, s_dy, s_fl, s_n, s_base
 
 MAX_ACT = 8
 BUF_A = 18                  ; búferes de patrones de la cabeza (los del canal 0)
@@ -988,6 +989,25 @@ HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza
     rts
 .endproc
 
+; El final de la Serpiente, en su banco (serpfin.s): desde las trampas.
+.proc sf_piensa
+    lda #BANCO_FIN
+    sta BK_WIN_LO
+    jsr SF_PIENSA
+    lda #BANCO_TRA
+    sta BK_WIN_LO
+    rts
+.endproc
+
+.proc sf_dibuja
+    lda #BANCO_FIN
+    sta BK_WIN_LO
+    jsr SF_DIBUJA
+    lda #BANCO_TRA
+    sta BK_WIN_LO
+    rts
+.endproc
+
 .segment "OVL3"
 
 .proc serp_piensa
@@ -1017,7 +1037,7 @@ HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza
 @mu2:cmp #S_DORMIDA
     bne @mu3
     jmp @dormida
-@mu3:jmp @muere
+@mu3:jmp sf_piensa           ; vencida: su final
 @acecha:
     jsr sobre_yara
     lda a_anim,x            ; sube y baja: 8 alturas, una cada 8 frames
@@ -1348,15 +1368,6 @@ HUECO_X  = 80               ; X desde la que se acerca al hueco (la poza empieza
     ldx i
     rts
 @e4: rts
-@e5: rts
-@muere:
-    dec a_t,x
-    bne @e5
-    lda #0
-    sta a_tipo,x
-    lda #1
-    sta s_muerta
-    jmp sal_inicia          ; el nivel acaba
 .endproc
 
 bob: .byte 0, 2, 4, 6, 6, 4, 2, 0
@@ -1366,13 +1377,10 @@ serp_reg: W2E_SERP_REG
 
 ; Dibuja la Serpiente (X = i, sx = su X en pantalla).
 .proc serp_dibuja
-    lda a_est,x             ; muriendo: parpadea
+    lda a_est,x
     cmp #S_MUERE
     bne @ok
-    lda a_t,x
-    and #2
-    beq @ok
-    rts
+    jmp sf_dibuja
 @ok:
     jsr polvo
     ldx i

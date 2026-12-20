@@ -25,6 +25,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gfx  # noqa: E402
+import muerte_jefe3  # noqa: E402
 import propuesta_w3 as w3  # noqa: E402
 import propuesta_w3_5 as p5  # noqa: E402
 import propuesta_lanza3 as lanza3  # noqa: E402
@@ -234,6 +235,8 @@ def main(ruta_json, ruta_inc):
     CHISPA = ("00000000", "00030000", "00030000", "03323300", "00030000", "00030000", "00000000", "00000000")
     out += bytes([1, 111] + gfx.planos(list(CHISPA)))      # el patrón de sprite 111: la chispa del choque
     out += bytes([1, 110] + gfx.planos(list(EMBER)))      # el patrón de sprite 110: la brasa
+    for n, filas in muerte_jefe3.datos()[0].items():      # y los del final del General
+        out += bytes([1, n] + gfx.planos(filas))
     # la Lanza de Obsidiana de Yara (fase 3; player.s pon_lanza): horizontal (asta, empalme, punta) y
     # vertical con la punta arriba (punta, empalme, asta), patrones de sprite 112-117
     for n, t in zip(range(112, 118), (hor[0], hor[3], hor[4], vert[0], vert[1], vert[2])):

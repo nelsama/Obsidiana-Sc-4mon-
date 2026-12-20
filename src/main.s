@@ -17,8 +17,9 @@
 .importzp sc_x, tarde, v_lo, v_hi, joy, joy_new, c_fila, c_col, c_pal
 .importzp y_wx, cam_cols, y_reaparece, n_fin, niv_num, progreso, p_visto, y_vidas, o_jade, N_NIV_W1, y_resp_c
 .exportzp us_cpu_max, us_vbl_max, frames, no_cuenta
-.export cine_on, cine_joy
+.export cine_on, cine_joy, g_fin
 .bss
+g_fin:    .res 1            ; 1 = vencido el General: poner su final
 cine_on:  .res 1            ; 1 = lo que se pulsa lo manda el juego (presentación del 2-5)
 cine_joy: .res 1            ; y esto es lo que «pulsa»
 .zeropage
@@ -272,7 +273,8 @@ con_ram:
     lda mundo
     cmp #3                  ; (el volcán: sus losas)
     bne @w2
-    jmp W3_JUEGO
+    jsr W3_JUEGO
+    jmp fin_general
 @w2:
     cmp #2
     bne @sol
@@ -282,6 +284,22 @@ con_ram:
     rts
 @sol:
     jmp vid_sol
+.endproc
+
+; Vencido el General (sala.s): su final toma la ventana. La IRQ del cielo vive
+; en ella, así que se cambia con las interrupciones cortadas.
+.proc fin_general
+    lda g_fin
+    cmp #1
+    bne @r
+    inc g_fin
+    php
+    sei
+    lda #BANCO_FIN
+    sta BK_WIN_LO
+    jsr W3_ENTRA
+    plp
+@r: rts
 .endproc
 
 ; Partida nueva: sin jade ni sellos, vidas a tope.
@@ -396,6 +414,7 @@ con_ram:
     stx llegando
     lda #0
     sta cine_on
+    sta g_fin
     jsr spr_prepara
     lda #0                  ; el nivel sale del negro
     ldx #2

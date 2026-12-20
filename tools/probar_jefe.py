@@ -80,7 +80,7 @@ def jefe():
 
 
 sav = bytearray(32)
-sav[0:6] = b"OB" + bytes([1, 4, 9, 0])
+sav[0:6] = b"OB" + bytes([1, 4, 6, 0])
 sav[31] = sum(sav[:31]) & 255
 emu.sd_escribe("OBSIDIAN.SAV", bytes(sav))
 Y.carga(DIR)
@@ -228,30 +228,33 @@ dice("con un perro en pantalla, al Cazador se le ve entero",
 dice("el bot lo vence: se acaba el nivel", vencido, "vidas %d, %d s" % (Y.v("y_vidas"), time.time() - t0))
 dice("la barra baja con cada herida", barra_ok > 0 and len(barra_mal) <= 2, (barra_ok, barra_mal[:5]))
 
-# --- la tablilla: cae, se queda en el suelo y Yara la recoge
-fin = time.time() + 6
-while time.time() < fin and Y.v("t_on") == 1:
-    time.sleep(0.05)
+# --- su final (lo detallado, en probar_finales.py): sale la tablilla y Yara la recoge
+vidas_antes = Y.v("y_vidas")
 inc = open(os.path.join(os.path.dirname(__file__), "..", "build", "cazador.inc")).read()
-trozo = inc.split(".macro TAB_FRAMES")[1].split(".endmacro")[0]
-pats_tab = {int(v) for v in trozo.split(".byte")[1].split(",")}
-v = [sp for sp in emu.vram()["sprites"] if 28 <= sp["n"] < 32 and sp["y"] < 240]
-dice("suelta la tablilla, que se queda en el suelo", Y.v("t_on") >= 2 and len(v) == 4
-     and all(sp["tile"] in pats_tab for sp in v), (Y.v("t_on"), [sp["tile"] for sp in v]))
+pats_tab = {int(v) for v in inc.split(".macro TAB_FRAMES")[1].split(".byte")[1].split(".endmacro")[0].split(",")}
+
+
+def tablilla():                                 # su estado va en el módulo (no se lee por /ram.bin)
+    return [sp for sp in emu.vram()["sprites"] if 16 <= sp["n"] < 20 and sp["y"] < 240]
+
+
 dice("vencido: la barra vacía", barra() == (0, 8), barra())
-fin = time.time() + 12
+fin = time.time() + 20
+while time.time() < fin and not tablilla():
+    time.sleep(0.2)
+t = tablilla()
+dice("suelta la tablilla", len(t) == 4 and all(sp["tile"] in pats_tab for sp in t), [sp["tile"] for sp in t])
+fin = time.time() + 30
 while time.time() < fin and not Y.v("n_fin"):
-    d = Y.v("t_x", 2) - Y.v("y_wx", 2)
-    if abs(d) > 4:
+    t = tablilla()
+    if t:
+        d = min(sp["x"] for sp in t) - Y.v("y_wx", 2)
         emu.joy(["right" if d > 0 else "left"], 100 if abs(d) > 40 else 40)
     time.sleep(0.05)
 emu.joy_release()
-dice("al recogerla se acaba el nivel", Y.v("n_fin") > 0 and Y.v("t_on") == 0, (Y.v("n_fin"), Y.v("t_on")))
-
-time.sleep(1.5)                                 # la frase se escribe letra a letra
+dice("al recogerla se acaba el nivel", Y.v("n_fin") > 0, Y.v("n_fin"))
+dice("y gana una vida", Y.v("y_vidas") == min(9, vidas_antes + 1), (vidas_antes, Y.v("y_vidas")))
 emu.pantalla(os.path.join("build", "frase_1-5.png"))
-dice("la frase del 1-5 es la de la tablilla", "LA TABLILLA TIENE EL SELLO DEL IMPERIO" in
-     " ".join(fila(9).replace(".", " ").split()), fila(9).replace(".", " ").strip())
 
 # --- el interludio (3 páginas) y el 2-1
 for n, palabra in enumerate(("TABLILLA", "ERA LA", "AZAGAYA"), 1):

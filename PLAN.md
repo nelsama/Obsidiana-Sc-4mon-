@@ -2535,3 +2535,37 @@ Además: el mapa 2 pasa al 3 con la derecha desde el 2-5 superado (niv_num = $FF
 ## Pantalla de título nueva (2026-12-19)
 
 Yara de espaldas con la Lanza mirando al volcán, logo de obsidiana y NELSOFT. La dibuja `tools/titulo.py` (Pillow; no entra en el build) y deja `gfx/titulo/TITULO.CHR` y `.PAN` en el repositorio; `tools/menu.py` los copia a la SD como `HT.CHR` y `TITULO.PAN`. 228 tiles en los patrones que el título no usa (128-255, 1-31 y letras de la fuente sin uso). La lava late con la tabla del fuego de la historia (entrada 7).
+
+## Final de los jefes (2026-12-19)
+
+Aprobados los tres GIF de `tools/propuesta_muerte_jefes.py` (`graficos/propuestas/jefes_muerte/`).
+Cada jefe vencido da algo que ver y algo que ganar:
+
+- **Cazador (hecho, probado en el emulador):** destello, sale despedido (vuelan la capucha y la
+  ballesta), cae de rodillas y de bruces; su bolsa salta, tiembla y revienta en 5 gemas de jade
+  (cada una, +1 jade) y suelta la tablilla. Al recogerla: **+1 vida** y «1 VIDA MAS». Código en
+  `jefe1.s` (OVL7, 2,5 KB de 4; la tablilla salió de `salida.s`, que libera ~375 B del código
+  residente); arte en `tools/muerte_jefe1.py` (patrones 89-107 de `W1L5.CHR`, paleta s7).
+  La tablilla usa los sprites 16-19 y el resto del final, del 20 al 47.
+  Pendiente: medir ciclos y probar en la placa.
+- **Serpiente (hecho, probado en el emulador):** destello, la cabeza se yergue sacudiéndose, el
+  cuerpo revienta anillo a anillo en cascotes, la cabeza se enciende de oro y cae a la poza
+  (columnas de agua y temblor); salen la copa (**+1 vida**), corona y collar (5 jades cada uno) y gema
+  (1 jade). Se recogen al tocarlos o solos a los 4 s; entonces acaba el nivel, con la frase del 2-5
+  y «1 VIDA MAS». Módulo nuevo OVL11 (`src/serpfin.s`, `W2F.OVL`, banco 10 de la ventana,
+  1,8 KB); arte en `tools/muerte_jefe2.py` (patrones 126-143 de `W2L5.CHR`, paletas s6 y s7; la s2
+  pasa a jade cuando salen). Sprites 11-47. Pendiente: medir ciclos y probar en la placa.
+- **General (hecho, probado en el emulador):** destello; de rodillas con la Lanza en el pecho; se
+  levanta y ruge; la máscara de su cara salta en dos mitades; se deshace en ceniza de arriba abajo
+  (se borran sus patrones fila a fila); la Lanza cae y queda clavada; géiseres de lava; Yara va sola
+  a recogerla y sale «EL IMPERIO HA CAIDO» (frase del 3-5 en `FRASES.TXT`), las páginas del final y
+  la animación. La sala vuelve a tener todas sus losas bajo el destello. Módulo OVL12
+  (`src/generalfin.s`, `W3G.OVL`, 2,3 KB, banco 10): al vencerlo `main.s` lo pone en el lugar de
+  `sala.s` (la IRQ del cielo va en los dos: `sala_com.inc` y `sala_vars.inc` son lo compartido).
+  Arte en `tools/muerte_jefe3.py` (patrones 200-211 de `W3L5.CHR`). No da vidas: el juego termina.
+  Pendiente: medir ciclos y probar en la placa.
+
+**Pruebas:** `make INMORTAL=1` (juego normal, Yara no baja de 1 corazón) y
+`python tools/probar_finales.py` (Cazador) o `python tools/probar_finales.py output/inmortal 2`
+(Serpiente). El General: `make INMORTAL=1 SALTA3=1` (entra en su fase 3 y a un golpe) y
+`python tools/probar_finales.py output/salta3inmortal 3`.

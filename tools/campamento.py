@@ -254,10 +254,10 @@ def exporta(ruta_json, ruta_inc):
                        "frames": FRAMES_ANIM,
                        "fases": [sum((list(sig[f]) for sig, _ in trozo), []) for f in range(FASES_ANIM)]})
     # el Cazador: sus frames van tras los de los enemigos
-    sprites, inc = cazador.exporta(0)          # (su tabla: en_frames2, en actors.s)
+    sprites, inc, paletas = cazador.exporta(0)          # (su tabla: en_frames2, en actors.s)
     open(ruta_inc, "w", encoding="utf-8").write("\n".join(inc) + "\n")
     json.dump({"tiles": tiles, "metatiles": mts, "rejilla": rejilla, "anim": grupos,
-               "sprites": sprites}, open(ruta_json, "w"), indent=0)
+               "sprites": sprites, "paletas": paletas}, open(ruta_json, "w"), indent=0)
     return len(tiles), len(mts), len(sprites)
 
 

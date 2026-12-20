@@ -15,7 +15,7 @@
 .include "cazador.inc"      ; el jefe del mundo 1 (tools/cazador.py)
 .include "efectos.inc"      ; destellos de golpe y chispas (tools/efectos.py)
 .include "nivel.inc"        ; (MT_RAMPA)
-.import prop, punta, jug_dano, snd_play, tab_inicia, vid_fade, y_mpack, es_obs
+.import prop, punta, jug_dano, snd_play, vid_fade, y_mpack, es_obs
 .import x5, spr_so, spr_x8
 .importzp px, py, cam_x, y_wx, y_wy, y_est, y_frame, y_izq, l_est, l_x, l_y, l_izq, y_oculta
 .import w2_init, w2_piensa, w2_dibuja, w2_trampas, mundo, y_agacha, pq_put
@@ -1577,13 +1577,7 @@ VIDA_JEFE = 8
     lda a_tipo,x            ; el Cazador vencido suelta la tablilla (salida.s):
     cmp #T_JEFE             ; el nivel acaba cuando Yara la recoge
     bne @m
-    ldy a_y,x
-    lda a_xl,x
-    pha
-    lda a_xh,x
-    tax
-    pla
-    jsr tab_inicia
+    jsr W1_FIN              ; su caída y el botín (jefe1.s)
     lda #$1F                ; destello blanco: sube a todo blanco y vuelve
     ldx #1
     ldy #1
