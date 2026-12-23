@@ -12,7 +12,7 @@
 ; tiles que cambian (el sol, la cascada, las llamas), los sprites, FIN y la música.
 .include "hardware.s"
 .include "fin.inc"
-.import abre, vid_gfx, vid_celda, vid_init, vid_frame, vid_flush, spr_prepara
+.import snd_play, abre, vid_gfx, vid_celda, vid_init, vid_frame, vid_flush, spr_prepara
 .import vid_negro, vid_fundido, vid_fade, franja, v_w3, snd_frame, snd_pista, input_read
 .importzp v_lo, v_hi, joy_new
 
@@ -297,6 +297,21 @@ F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
 
 ; Lee el cuadro s_cu: anclas (pos = ancla << 6, velocidad) y los sprites.
 .proc lee_cuadro
+    lda s_cu                ; cada guacamayo entra en un cuadro 90 + 30 n: grita al entrar y otra vez a mitad
+    sec
+    sbc #90
+    bcc @sg
+@r: cmp #30
+    bcc @t
+    sbc #30
+    bcs @r
+@t: cmp #0
+    beq @gr
+    cmp #14
+    bne @sg
+@gr:lda #FX_GRITO
+    jsr snd_play
+@sg:
     lda s_cu                ; (de aquí se vuelve al acabar la película)
     cmp #BUCLE_CU
     bne @np

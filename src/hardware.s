@@ -91,7 +91,8 @@ FX_PUERTA     = 18
 FX_SILBIDO    = 20              ; el Cazador llama a los perros: un silbido agudo que sube
 FX_GOLPE      = 21              ; un golpe seco y pesado: el jefe recibe un impacto
 FX_IMPACTO    = 19              ; la Serpiente de piedra al caer: un golpe grave y largo
-N_FX          = 19
+FX_GRITO      = 22              ; el guacamayo de la escena final
+N_FX          = 23
 ; Canciones (MUSICA.SND, tools/musica.py), en este orden:
 PISTA_HISTORIA = 0          ; título, historia y mapa
 PISTA_ALDEA   = 1           ; 1-1, la aldea en llamas

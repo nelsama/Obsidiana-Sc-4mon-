@@ -207,7 +207,7 @@ def sprites_de_la_pelicula():
     pf.jefe.lanza = lambda img, x, y, ang, brillo=False: (
         r.suelto(G_LANZA, lanza, x, True, y, ang, brillo=False))   # (sin el destello: no caben los sprites)
     pf.jefe.chispas = lambda *a, **k: None       # (los 48 sprites no dan para chispas)
-    pf.guacamayo = lambda img, x, y, ala, col: r.suelto(G_GUAC, lambda l, xx: guac(l, xx, y, ala, col), x, False)
+    pf.guacamayo = lambda img, x, y, ala, k, izq=False: r.suelto(G_GUAC, lambda l, xx: guac(l, xx, y, ala, k, izq), x, False)
     vacio = {}
 
     class Vacia:

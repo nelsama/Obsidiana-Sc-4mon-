@@ -264,20 +264,6 @@ def aldea(fase, gente):
     for x0, x1 in ((-22, -4), (4, 22), (-12, 12)):
         c.rect(fx + x0, base + 3, fx + x1, base + 7, mo)
         c.rect(fx + x0, base + 3, fx + x1, base + 4, mm)
-    # las dos que esperan: faldas de paja y de hojas, con los colores de las paletas del suelo
-    # (en las celdas que cambian al saltar, otros colores teñían la hierba de los pies)
-    espera = ((am.AMAZONAS[4][:3] + ((0x853, 0xDA5),) + am.AMAZONAS[4][4:], 466, 0),
-              (am.AMAZONAS[5][:3] + ((0x274, 0x6B4),) + am.AMAZONAS[5][4:], 490, 0))
-    for datos, x0, dy in espera:
-        salta = (fase + (x0 > 480)) % 2
-        g = am.amazona(cfg_de(bool(salta)), datos)
-        sube = 3 if gente and salta else 0
-        espejo = True
-        for y in range(am.H):
-            for x in range(am.W):
-                v = g[y][am.W - 1 - x if espejo else x]
-                if v is not None:
-                    c.px(x0 + x, base - 30 + dy + y - sube, v)
     return c
 
 
@@ -347,6 +333,7 @@ def cuerpo_amazona(k, paso, brazo, reb, aire=False):
         g = am.amazona(CFG, datos)
     piel, ropa = datos[1], datos[3]
     if paso is not None:                                              # piernas que andan
+        tanga = [(y, x, c) for y in (16, 17) for x, c in enumerate(g[y]) if c in ropa]   # (la tanga, que las piernas tapaban a ratos)
         for y in range(18, am.H):
             g[y] = [None] * am.W
         am.pon(g, 4, 16 + (paso % 4 == 1), CFG["partes"]["G_CAMINAR_%d" % (paso % 8)],
@@ -355,6 +342,9 @@ def cuerpo_amazona(k, paso, brazo, reb, aire=False):
         for tipo, art in datos[5]:
             if tipo in ("falda", "pareo"):
                 am.pon(g, 8, 16, am.filas(art), tela)
+        if not any(t in ("falda", "pareo") for t, _ in datos[5]):
+            for y, x, c in tanga:
+                g[y][x] = c
     if aire and pareo:                                                # el pareo, más largo que las faldas, ondea:
         art = am.filas(pareo[0])                                      # al subir la cola se estira hacia abajo; al caer el borde se
         tela = {"C": ropa[1], "c": ropa[0], "o": am.ORO}              # encoge hacia arriba y la tela se abre por detrás (campana)
@@ -388,23 +378,53 @@ def cuerpo_amazona(k, paso, brazo, reb, aire=False):
 def yara_rejilla(anim, k, reb):
     cfg = cfg_de(reb)
     cuadros = next(fr for n, _, fr in cfg["anims"] if n == anim)
-    f = animar.compone(cfg, [c for c in cuadros[k % len(cuadros)] if not c[0].startswith("LANZA")])
+    cu = [c for c in cuadros[k % len(cuadros)] if not c[0].startswith("LANZA")]
+    if anim == "TRENZA_CAMINAR":                                      # lleva la Lanza de pie (como quieta): el torso con el
+        cu = [(("TORSO_LANZA",) + c[1:]) if c[0].startswith("TORSO") else c for c in cu]   # brazo recogido, no el que la lleva tendida
+    f = animar.compone(cfg, cu)
     return [[t2.COLOR[c] if c != "." else None for c in fila] for fila in f]
 
 
-def guacamayo(img, x, y, ala, col):
-    cuerpo, medio, luz = col
-    for i in range(8):
-        punto(img, x + 4 + i, y + 4, medio)
-        punto(img, x + 4 + i, y + 5, cuerpo)
-    for i in range(5):
-        punto(img, x + i, y + 5 + i // 3, medio if i > 1 else cuerpo)
-    for i in range(7):
-        alto_ = (i + 1) * (1 if ala == 0 else -1 if ala == 2 else 0)
-        for j in range(3):
-            punto(img, x + 6 + j + i // 2, y + 4 - alto_, luz if j == 0 else medio)
-    punto(img, x + 12, y + 3, 0xFE8)
-    punto(img, x + 13, y + 4, 0x310)
+# Guacamayos de perfil, mirando a la derecha, en una rejilla de 16 x 14: cabeza con la cara clara y el
+# pico ganchudo, cuerpo redondo, cola larga que cae hacia atrás y el ala en tres poses (arriba, a media
+# altura y abajo), con la pluma amarilla y la punta azul.
+GUAC_COLORES = (   # R cuerpo, r vientre/sombra, T cola, b punta del ala y de la cola, Y ala, W cara, K pico y ojo
+    {"R": 0xC42, "r": 0x821, "T": 0x821, "b": 0x68B, "Y": 0xE86, "W": 0xFE8, "K": 0x310},   # roja
+    {"R": 0x2A9, "r": 0xFC3, "T": 0x2A9, "b": 0x2A9, "Y": 0xFC3, "W": 0xFE8, "K": 0x310},   # azul y amarilla
+)
+
+
+def guacamayo(img, x, y, ala, k, izq=False):
+    """Un guacamayo (k = 0 roja, 1 azul y amarilla) con el ala en la pose ala (0-2); izq: vuela hacia la izquierda."""
+    col = GUAC_COLORES[k]
+    px = {}
+
+    def pon(i, j, ch):
+        px[int(i), int(j)] = ch
+    for j in range(14):
+        for i in range(16):
+            if ((i - 8) / 4.2) ** 2 + ((j - 8) / 2.9) ** 2 <= 1:           # el cuerpo
+                pon(i, j, "r" if j >= 9 else "R")
+            if ((i - 12.5) / 2.6) ** 2 + ((j - 5.5) / 2.6) ** 2 <= 1:      # la cabeza
+                pon(i, j, "R")
+    for i, j in ((13, 5), (14, 5), (14, 6), (13, 6)):                      # la cara clara
+        pon(i, j, "W")
+    for i, j in ((14, 4), (15, 5), (15, 6), (14, 7)):                      # el pico, ganchudo, y el ojo
+        pon(i, j, "K")
+    pon(13, 4, "K")
+    for n in range(8):                                                     # la cola, larga, hacia atrás y abajo
+        for g in (0, 1):
+            pon(5 - n * .55, 9 + n * .45 + g, "T" if n < 5 else "b")
+    ox, oy = 8, 7                                                          # el ala: de la raíz a la punta
+    dx, dy = ((-.55, -.95), (-.95, -.05), (-.55, .95))[ala]
+    for n in range(9):
+        cx, cy = ox + dx * n, oy + dy * n
+        for g in range(-1, 2):
+            pon(cx, cy + g if ala == 1 else cy + g * .3, "R" if n < 2 else "Y" if n < 6 else "b")
+            pon(cx + (g if ala != 1 else 0), cy + (0 if ala == 1 else 0), "R" if n < 2 else "Y" if n < 6 else "b")
+    for (i, j), ch in px.items():
+        if 0 <= i < 16 and 0 <= j < 14:
+            punto(img, x + (15 - i if izq else i), y + j, col[ch])
 
 
 # ------------------------------------------------------------ la animación
@@ -436,7 +456,7 @@ def escena(capas, t, cuenta=None):
         for k, dx, _ in reversed(FILA):
             n += figura(img, cuerpo_amazona(k, t + k * 3, 0, (t + k * 3) % 4 >= 2), yx + dx - cam, SUELO)
         n += figura(img, yara_rejilla("TRENZA_CAMINAR", t, t % 4 >= 2), yx - cam, SUELO)
-        jefe.lanza(img, yx - cam + 9, SUELO - 24, 72)
+        jefe.lanza(img, yx - cam + 17, SUELO - 22, 72)
         n += 4
     else:
         a = min(1.0, (t - llega) / 12)
@@ -470,14 +490,14 @@ def escena(capas, t, cuenta=None):
         else:
             jefe.lanza(img, 312 - cam + 17, SUELO - 22, 90)
         n += 4
-    for k, (col, t0) in enumerate((((0x821, 0xC42, 0xE86), 90), ((0x224, 0x68B, 0xCDF), 120))):
+    for k, t0 in enumerate((90, 120)):
         if t >= t0:                                                   # los guacamayos cruzan sin parar, de uno en uno
-            u = (t - t0) % PERIODO                                    # (el rojo de izquierda a derecha, el azul al revés:
+            u = (t - t0) % PERIODO                                    # (el primero de izquierda a derecha, el segundo al revés:
             if u < PERIODO // 2:                                      #  cada uno tarda 30 cuadros, y no coinciden: no caben más sprites)
-                x = int(-16 + u * 11.5) if k == 0 else int(W - u * 11.5)
-                y = int(112 - u * 1.2 + 10 * math.sin(u * .3 + k)) + k * 18
-                guacamayo(img, x, y, (0, 1, 2, 1)[u % 4], col)
-                n += 2
+                x = int(-16 + u * 11) if k == 0 else int(W - u * 11)
+                y = int(100 - u * .6 + 3 * math.sin(u * .5)) + k * 22
+                guacamayo(img, x, y, (0, 1, 2, 1)[u % 4], k, izq=bool(k))
+                n += 4
     if cuenta is not None:
         cuenta.append(n)
     flash = DESTELLO.get(t, 0)

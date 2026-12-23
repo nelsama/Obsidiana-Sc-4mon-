@@ -444,7 +444,7 @@ def graves(ac, desde, patron="N - . . . . . . N - . . S . . ."):
 def volcan_fin():
     """La fiesta de las amazonas al amanecer (2026-12-17): Re mayor, alegre y bailable. Melodía
     saltarina en corcheas con síncopas, acordes a contratiempo y un bajo de galope con timbales y
-    charles (I IV V I, dos veces, y a casa). 12 compases a 5 frames por paso (~16 s); suena una vez."""
+    charles (I IV V I, dos veces, y a casa). 12 compases a 5 frames por paso (~16 s); en bucle (la escena final no acaba hasta que se pulsa el botón)."""
     ac = ["D", "G", "A", "D", "D", "G", "A", "D", "D", "G", "A", "D"]
     mel = larga(("F#5", 2), ("A5", 2), ("F#5", 2), ("D5", 2), ("E5", 2), ("F#5", 2), ("A5", 4),
                 ("B5", 2), ("A5", 2), ("G5", 2), ("B5", 2), ("A5", 4), ("G5", 4),
@@ -468,7 +468,7 @@ def volcan_fin():
     mel_i = Inst("pulso", 0, 6, 9, 5, pw=0.5, vib=0.08, vib_v=6, vol=0.85)
     stab_i = Inst("pulso", 0, 3, 0, 3, pw=0.25, vol=0.45)
     bajo_d = percusion(Inst("tri", 0, 6, 8, 6, vol=1.0), 1.0)
-    return Cancion("volcan_fin", 5, [(mel_i, mel), (stab_i, stab), (bajo_d, bajo)], repite=False)
+    return Cancion("volcan_fin", 5, [(mel_i, mel), (stab_i, stab), (bajo_d, bajo)], repite=True)
 
 
 # ------------------------------------------------------------ 3-1 y 3-2
@@ -592,6 +592,7 @@ def efectos(aco):
         "IMPACTO": C(1, 7, 0x81, 0x09, 0x00, 0x0C00, -0x0028, 48),
         "SILBIDO": E(1, 5, "tri", 2, 0, 15, 6, m("C7"), 44, desliza=0.18),
         "GOLPE": C(1, 6, 0x81, 0x08, 0x00, 0x2400, -0x0190, 16),
+        "GRITO": E(1, 4, "sierra", 0, 7, 0, 7, m("D6"), 14, desliza=-1.1),
     }
     fx = constantes("FX_")
     n = fx.pop("N_FX" if "N_FX" in fx else "", None)
