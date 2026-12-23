@@ -87,10 +87,15 @@ def silueta_mujer(esc, x0, pie, paso, alto=30, brazo=None, v="1", trenza=1):
         for x in range(int(x0 - 10 * s), int(x0 + 10 * s)):
             X, Y = x + .5, y + .5
             if (math.hypot(X - p(.5, 3.6)[0], Y - p(.5, 3.6)[1]) < 3.0 * s or
-                    cap(X, Y, p(0, 7), p(0, 16), 2.4 * s) or
-                    cap(X, Y, p(0, 16), p(a, 30), 1.3 * s) or
-                    cap(X, Y, p(0, 16), p(-a, 30), 1.3 * s) or
-                    cap(X, Y, p(0, 8), brazo and p(*brazo) or p(-a * .7, 17), 1.0 * s) or
+                    cap(X, Y, p(0, 6.5), p(0, 8), 1.3 * s) or                          # el cuello
+                    cap(X, Y, p(-.2, 9), p(-.2, 12), 2.7 * s) or                         # hombros y torso
+                    ((X - p(2.3, 0)[0]) / (2.1 * s)) ** 2 + ((Y - p(0, 10.8)[1]) / (1.9 * s)) ** 2 < 1 or   # el pecho
+                    cap(X, Y, p(-.2, 12.5), p(-.2, 15.5), 1.6 * s) or                    # la cintura
+                    cap(X, Y, p(-.2, 17), p(-.2, 19), 3.5 * s) or                        # las caderas
+                    cap(X, Y, p(-.2, 15.5), p(-.2, 20.5), 2.2 * s) or
+                    cap(X, Y, p(-.5, 20), p(a * .9 - .5, 30), 1.2 * s) or               # las piernas
+                    cap(X, Y, p(.5, 20), p(-a * .9 + .5, 30), 1.2 * s) or
+                    cap(X, Y, p(-1, 9), brazo and p(*brazo) or p(-a * .7 - 1, 18), 1.0 * s) or
                     (trenza and cap(X, Y, p(-2.4, 3), p(-3.6 - .6 * paso, 15), 1.0 * s))):
                 esc.px(x, y, v)
 
@@ -348,27 +353,27 @@ def pagina4(filo, fase):
         for x in range(W):
             esc.px(x, y, "1")
     # la aldea: chozas redondas con techo cónico y la empalizada a medio hacer
-    for cx, r in ((40, 16), (88, 20), (232, 22), (284, 15)):
+    for k, (cx, r) in enumerate(((40, 16), (88, 20), (232, 22), (284, 15))):
         for y in range(HZ - int(r * 1.8), HZ):
             for x in range(cx - r - 4, cx + r + 5):
                 techo = y < HZ - r * .7 and abs(x - cx) <= (y - HZ + r * 1.8) * .9
                 pared = y >= HZ - r * .7 and abs(x - cx) <= r * .8
                 if techo or pared:
                     esc.px(x, y, "1")
-        for y in range(HZ - 8, HZ):              # la puerta, con luz dentro
+        ph = (fase + 3 * k) % 4                  # la puerta, con luz de hogar dentro y alguien que se mueve
+        for y in range(HZ - 8, HZ):
             for x in range(cx - 3, cx + 3):
-                esc.px(x, y, "3" if (x + y) % 2 else "2")
+                esc.px(x, y, "3" if (x + y + (ph == 2 and k % 2 == 0)) % 2 else "2")
+        if k != 2 or ph < 3:                     # (la tercera choza a veces queda vacía)
+            px = cx - 3 + (0, 1, 3, 2)[ph]       # una figura que va y viene por la puerta: cabeza, cuerpo y falda
+            for y, ancho in ((HZ - 7, 2), (HZ - 6, 2), (HZ - 5, 2), (HZ - 4, 2), (HZ - 3, 3), (HZ - 2, 3), (HZ - 1, 3)):
+                for x in range(px, px + ancho):
+                    if cx - 3 <= x < cx + 3:
+                        esc.px(x, y, "1")
     for x in range(110, 210, 5):                 # empalizada
         for y in range(HZ - 12 - (x % 3), HZ):
             esc.px(x, y, "1")
             esc.px(x + 1, y, "1")
-    # el humo (tiles por fases): punteado claro del alba
-    for cx in (88, 232):
-        for y in range(20, HZ - 36):
-            ox = cx + 4 * math.sin((y + fase * 4) * .14) - (HZ - y) * .12
-            for x in range(int(ox - 2), int(ox + 3)):
-                if (x + y) % 2 == 0:
-                    esc.px(x, y, "2")
     # la Lanza, clavada en el centro, en silueta; el filo destella (color 3)
     LX, LY = 160, 34
     for y in range(LY + 30, 114):
@@ -399,7 +404,7 @@ def main(carpeta):
         ([pagina1(lava[k % 8]) for k in range(16)], 120, "lava de las grietas: un color"),
         ([pagina2(sol[min(k, 7)], k % 2) for k in range(16)], 160, "el sol sube: un color; el paso: fases"),
         ([pagina3(k % 8) for k in range(16)], 120, "agua y remos: tiles por fases"),
-        ([pagina4(filo[k % 8], k % 4) for k in range(16)], 120, "destello del filo: un color; humo: fases"),
+        ([pagina4(filo[k % 8], k % 4) for k in range(16)], 120, "destello del filo: un color; puertas con vida: fases"),
     ]
     for n, (fases, ms, nota) in enumerate(paginas, 1):
         imgs = []

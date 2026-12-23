@@ -314,10 +314,13 @@ def yara_busto():
         return cap(x, y, (34, 30), (36, 46), 5.2)
 
     def torso(x, y):
-        return cap(x, y, (37, 56), (40, 92), 15) and y >= 44
+        return (cap(x, y, (37, 56), (40, 92), 15) and y >= 44) or busto(x, y)
 
-    def brazo(x, y):
-        return cap(x, y, (30, 52), (25, 70), 4.4) or cap(x, y, (25, 70), (13, 62), 3.4)
+    def busto(x, y):                             # el pecho, de perfil, saliendo hacia el fuego
+        return ((x - 26) / 9.8) ** 2 + ((y - 58) / 7.6) ** 2 <= 1
+
+    def brazo(x, y):                             # (el hombro más atrás: el brazo no tapa el pecho)
+        return cap(x, y, (40, 50), (35, 70), 4.2) or cap(x, y, (35, 70), (14, 63), 3.3)
 
     g = [["."] * Wb for _ in range(Hb)]
     cuerpo = [[cara(x + .5, y + .5) or cuello(x + .5, y + .5) or torso(x + .5, y + .5)
@@ -348,10 +351,15 @@ def yara_busto():
     g[19][26] = g[19][27] = "1"                  # ojo
     g[18][26] = "1"
     g[20][28] = "1"
-    for y in range(60, 67):                      # el top de cuero
+    for y in range(58, 67):                      # el top de cuero (cubre la mitad de abajo del pecho)
         for x in range(Wb):
-            if g[y][x] in "23" and x > 26:
+            if g[y][x] in "23" and x > 18:
                 g[y][x] = "1"
+    for x in range(17, 34):                      # el borde de arriba del top, con un hilo de luz
+        for y in range(52, 60):
+            if g[y][x] != "." and g[y + 1][x] == "1" and g[y][x] in "23" and y >= 55:
+                g[y][x] = "3"
+                break
     # el brazo, delante: su propia luz y un surco oscuro detrás
     bm = [[brazo(x + .5, y + .5) for x in range(Wb)] for y in range(Hb)]
     for y in range(Hb):
@@ -542,9 +550,20 @@ def pagina3(fase):
         for y in range(pie - 18, pie + 1):
             for x in range(x0 - 4, x0 + 5):
                 X, Y = x + .5, y + .5 - (pie - 18)
-                if (math.hypot(X - x0 - .5, Y - 2.5) < 2.3 or cap(X, Y, (x0 + .5, 5), (x0 + .5, 11), 1.6)
-                        or cap(X, Y, (x0 + .5, 11), (x0 + .5 + a, 19), .9)
-                        or cap(X, Y, (x0 + .5, 11), (x0 + .5 - a, 19), .9)):
+                cx = x0 + .5
+                if t == "C":                     # silueta de mujer: hombros, pecho, cintura fina, caderas y falda
+                    cuerpo = (math.hypot(X - cx, Y - 2.5) < 2.3 or cap(X, Y, (cx, 4), (cx, 5.5), 1.0)
+                              or (5 <= Y < 7 and abs(X - cx) < 2.9)                      # hombros
+                              or ((X - cx - 1.9) / 1.9) ** 2 + ((Y - 7.3) / 1.5) ** 2 < 1   # el pecho (mira a la derecha)
+                              or (6.5 <= Y < 10 and abs(X - cx) < 1.5 + (Y < 8))        # torso y cintura
+                              or (10 <= Y < 15 and abs(X - cx) < 1.5 + (Y - 10) * .75 * (Y < 12.5) + 1.9 * (Y >= 12.5) - (Y >= 14) * .4)   # caderas y falda
+                              or cap(X, Y, (cx - .6, 15), (cx - .6 - a * .6, 19), .8)
+                              or cap(X, Y, (cx + .6, 15), (cx + .6 + a * .6, 19), .8))
+                else:
+                    cuerpo = (math.hypot(X - cx, Y - 2.5) < 2.3 or cap(X, Y, (cx, 5), (cx, 11), 1.6)
+                              or cap(X, Y, (cx, 11), (cx + a, 19), .9)
+                              or cap(X, Y, (cx, 11), (cx - a, 19), .9))
+                if cuerpo:
                     esc.px(x, y, "1")
         if t == "C":                             # trenza, manos atadas y la cuerda
             for y in range(pie - 16, pie - 9):
