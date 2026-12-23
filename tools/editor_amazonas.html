@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Amazonas · editor</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; background: #1d1f24; color: #e8e8e8; }
+  header { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #2a2d34; align-items: center; position: sticky; top: 0; z-index: 2; }
+  button { background: #3a3e48; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+  button.activo { background: #c96; color: #111; border-color: #fec; }
+  button:disabled { opacity: .4; cursor: default; }
+  .sep { width: 1px; height: 24px; background: #555; margin: 0 4px; }
+  main { display: flex; gap: 18px; padding: 12px; align-items: flex-start; flex-wrap: wrap; }
+  #lienzo { cursor: crosshair; image-rendering: pixelated; touch-action: none; flex: none; border: 1px solid #555; }
+  .col { display: flex; flex-direction: column; gap: 10px; min-width: 230px; }
+  .letras { display: flex; flex-wrap: wrap; gap: 4px; }
+  .letra { min-width: 56px; height: 32px; border: 2px solid #555; border-radius: 4px; cursor: pointer; font-size: 12px; color: #000; }
+  .letra.activo { border-color: #fff; box-shadow: 0 0 0 2px #c96; }
+  .tono { display: grid; grid-template-columns: 1fr 44px; gap: 4px 8px; align-items: center; }
+  .tono input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid #555; background: none; }
+  #poses { display: grid; grid-template-columns: repeat(5, auto); gap: 8px 10px; align-items: end; }
+  #poses figure { margin: 0; text-align: center; font-size: 11px; color: #aaa; }
+  #poses canvas { image-rendering: pixelated; background: #cfc8b8; border: 1px solid #555; display: block; }
+  #poses .mal canvas { border-color: #f66; }
+  small { color: #aaa; line-height: 1.5; }
+  #estado { margin-left: 8px; }
+  h3 { margin: 0; font-size: 13px; color: #c96; }
+  select { background: #3a3e48; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 5px; }
+</style>
+</head>
+<body>
+<header>
+  <span id="amazonas"></span>
+  <span class="sep"></span>
+  <span id="piezas"></span>
+  <select id="anade"><option value="">+ añadir pieza…</option></select>
+  <button id="quita">Quitar esta pieza</button>
+  <span class="sep"></span>
+  <button data-h="lapiz" class="activo" title="B">Lápiz</button>
+  <button data-h="borrar" title="E">Borrar</button>
+  <button data-h="bote" title="F">Rellenar</button>
+  <button data-h="cuenta" title="I">Cuentagotas</button>
+  <span class="sep"></span>
+  <button id="atras" title="Ctrl+Z">Deshacer</button>
+  <button id="adelante" title="Ctrl+Y">Rehacer</button>
+  <span class="sep"></span>
+  <button id="zmenos">−</button><button id="zmas">+</button>
+  <button id="rejilla" class="activo">Rejilla</button>
+  <span class="sep"></span>
+  <button id="original" title="Vuelve esta pieza al dibujo con el que empezó el proyecto">Pieza original</button>
+  <button id="guardar" title="Ctrl+S"><b>Guardar</b></button>
+  <span id="estado"></span>
+</header>
+<main>
+  <canvas id="lienzo"></canvas>
+  <div class="col">
+    <h3>Colores de la pieza</h3>
+    <div class="letras" id="letras"></div>
+    <h3>Colores de la amazona</h3>
+    <div class="tono" id="tonos"></div>
+    <div id="aviso"></div>
+    <small>Clic izquierdo: pinta. Clic derecho: borra. Alt + clic: toma el color.<br>
+    El cuerpo (cara, torso y piernas) es el de Yara y no se edita: se ve atenuado.
+    La zona oscura de la rejilla queda fuera de la pieza (su esquina de arriba a la izquierda es fija).<br>
+    Guardar escribe graficos/amazonas/&lt;nombre&gt;.txt; para verlo en el juego hay que compilar (make).</small>
+  </div>
+  <div class="col">
+    <h3>Sus movimientos</h3>
+    <label><input type="checkbox" id="vplaca"> Como en la placa (3 colores por bloque de 8×8)</label>
+    <div id="poses"></div>
+    <small id="notaposes"></small>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const lienzo = $('lienzo'), ctx = lienzo.getContext('2d');
+let DATOS, W, H, ORO, DONDE, PEI, DEFECTO;
+let k = 0, A = [], limpio = [], pieza = 'peinado', herr = 'lapiz', letra = 'H', zoom = 16, verRejilla = true;
+let cuerpo = null, poses = [], pilas = [], pilasR = [], arrastre = null, temp = null;
+
+const hex = v => '#' + [v >> 8 & 15, v >> 4 & 15, v & 15].map(c => (c * 17).toString(16).padStart(2, '0')).join('');
+const de_hex = s => { const n = parseInt(s.slice(1), 16); return (Math.round((n >> 16 & 255) / 17) << 8) | (Math.round((n >> 8 & 255) / 17) << 4) | Math.round((n & 255) / 17); };
+const copia = o => JSON.parse(JSON.stringify(o));
+const luz = v => ((v >> 8 & 15) * 3 + (v >> 4 & 15) * 6 + (v & 15)) / 10;
+
+// una amazona: sus piezas son matrices de caracteres
+function aMatrices(a) { const b = copia(a); b.peinado = b.peinado.map(f => f.split('')); b.extras.forEach(e => e.filas = e.filas.map(f => f.split(''))); return b; }
+function deMatrices(a) { const b = copia(a); b.peinado = a.peinado.map(f => f.join('')); b.extras.forEach((e, i) => e.filas = a.extras[i].filas.map(f => f.join(''))); return b; }
+const origen = t => t === 'peinado' ? PEI : DONDE[t];
+const matriz = (a, t) => t === 'peinado' ? a.peinado : (a.extras.find(e => e.tipo === t) || {}).filas;
+const ABC = t => t === 'peinado' ? 'HDLo' : 'Ccoo'.slice(0, 3);
+function colorLetra(a, c) {
+  if (c === 'o') return ORO;
+  if (c === 'H') return a.pelo[1]; if (c === 'D') return a.pelo[0]; if (c === 'L') return a.pelo[2];
+  const r = a.ropa_fin || a.ropa; if (c === 'C') return r[1]; if (c === 'c') return r[0];
+  return null;
+}
+function recorta(m) {
+  while (m.length > 1 && m[m.length - 1].every(c => c === '.')) m.pop();
+  let w = Math.max(1, ...m.map(f => { let n = f.length; while (n > 1 && f[n - 1] === '.') n--; return n; }));
+  m.forEach(f => { f.length = w; for (let i = 0; i < w; i++) if (!f[i]) f[i] = '.'; });
+}
+function pon(a, t, x, y, c) {
+  const [ox, oy] = origen(t); if (x < ox || y < oy || x >= W || y >= H) return;
+  const m = matriz(a, t), i = x - ox, j = y - oy;
+  while (m.length <= j) m.push(Array(m[0].length).fill('.'));
+  m.forEach(f => { while (f.length <= i) f.push('.'); });
+  m[j][i] = c;
+}
+function toma(a, t, x, y) { const [ox, oy] = origen(t), m = matriz(a, t); return (m[y - oy] && m[y - oy][x - ox]) || '.'; }
+
+// dibujo
+function pinta() {
+  const a = A[k];
+  lienzo.width = W * zoom; lienzo.height = H * zoom;
+  ctx.fillStyle = '#0b1a1a'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+  const cel = (x, y, v, al) => { ctx.globalAlpha = al; ctx.fillStyle = hex(v); ctx.fillRect(x * zoom, y * zoom, zoom, zoom); ctx.globalAlpha = 1; };
+  const capa = (m, ox, oy, al) => m.forEach((f, j) => f.forEach((c, i) => { const v = colorLetra(a, c); if (v !== null) cel(ox + i, oy + j, v, al); }));
+  const piezaT = pieza;
+  if (!a.trenza) capa(a.peinado, PEI[0], PEI[1], piezaT === 'peinado' ? 1 : .55);
+  if (cuerpo) cuerpo.forEach((f, y) => f.forEach((v, x) => { if (v >= 0) cel(x, y, v, .55); }));
+  a.extras.forEach(e => capa(e.filas, DONDE[e.tipo][0], DONDE[e.tipo][1], e.tipo === piezaT ? 1 : .55));
+  if (!(piezaT === 'peinado' && a.trenza)) {
+    const [ox, oy] = origen(piezaT);
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fillRect(0, 0, W * zoom, oy * zoom); ctx.fillRect(0, oy * zoom, ox * zoom, (H - oy) * zoom);
+  }
+  if (verRejilla) for (let i = 0; i <= W; i++) { ctx.fillStyle = i % 8 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'; ctx.fillRect(i * zoom, 0, 1, H * zoom); }
+  if (verRejilla) for (let i = 0; i <= H; i++) { ctx.fillStyle = i % 8 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'; ctx.fillRect(0, i * zoom, W * zoom, 1); }
+  pintaPoses();
+  $('estado').textContent = A.some((b, i) => JSON.stringify(deMatrices(b)) !== limpio[i]) ? 'sin guardar' : '';
+}
+function dibujaRejilla(c, g, z) {
+  c.width = g[0].length * z; c.height = g.length * z; const x = c.getContext('2d');
+  g.forEach((f, y) => f.forEach((v, i) => { if (v >= 0) { x.fillStyle = hex(v); x.fillRect(i * z, y * z, z, z); } }));
+}
+function pintaPoses() {
+  const cont = $('poses'); cont.innerHTML = '';
+  const placa = $('vplaca').checked; let malos = 0;
+  poses.forEach(p => {
+    const f = document.createElement('figure'); const c = document.createElement('canvas');
+    dibujaRejilla(c, placa ? p.placa : p.ideal, 3);
+    if (p.malos) { malos += p.malos; if (placa) f.className = 'mal'; }
+    f.appendChild(c); f.appendChild(document.createTextNode(p.nombre)); cont.appendChild(f);
+  });
+  $('notaposes').textContent = placa ? (malos ? 'En rojo, las poses donde algún bloque pierde un color con la paleta de la placa.' : 'Todos los bloques conservan sus colores.') : 'Tal como se dibuja, sin limitar los colores.';
+}
+
+// la vista (la calcula el servidor con el mismo código de la película)
+let esperaV = null, versionV = 0;
+function pideVista() { clearTimeout(esperaV); esperaV = setTimeout(async () => {
+  const v = ++versionV; const a = deMatrices(A[k]);
+  const r = await fetch('/vista', { method: 'POST', body: JSON.stringify(a) });
+  if (!r.ok || v !== versionV) return;
+  const j = await r.json(); cuerpo = j.cuerpo; poses = j.poses; pinta();
+}, 120); }
+function cambia(rehacer) { pinta(); pideVista(); }
+function marca() { pilas.push(JSON.stringify(A[k])); if (pilas.length > 200) pilas.shift(); pilasR = []; }
+function deshacer(de, a) { if (!de.length) return; a.push(JSON.stringify(A[k])); A[k] = JSON.parse(de.pop()); arreglaPieza(); montaPiezas(); montaLetras(); montaTonos(); cambia(); }
+function arreglaPieza() { if (pieza !== 'peinado' && !A[k].extras.some(e => e.tipo === pieza)) pieza = 'peinado'; }
+
+// interfaz
+function montaAmazonas() {
+  $('amazonas').innerHTML = '';
+  A.forEach((a, i) => { const b = document.createElement('button'); b.textContent = a.nombre; b.className = i === k ? 'activo' : ''; b.onclick = () => elige(i); $('amazonas').appendChild(b); });
+}
+function montaPiezas() {
+  $('piezas').innerHTML = '';
+  const a = A[k], lista = ['peinado', ...a.extras.map(e => e.tipo)];
+  lista.forEach(t => { const b = document.createElement('button'); b.textContent = t; b.className = t === pieza ? 'activo' : ''; b.onclick = () => { pieza = t; montaPiezas(); montaLetras(); pinta(); }; $('piezas').appendChild(b); });
+  const s = $('anade'); s.innerHTML = '<option value="">+ añadir pieza…</option>';
+  Object.keys(DONDE).filter(t => !a.extras.some(e => e.tipo === t)).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; s.appendChild(o); });
+  $('quita').disabled = pieza === 'peinado';
+}
+function montaLetras() {
+  const a = A[k], c = $('letras'); c.innerHTML = '';
+  if (pieza === 'peinado' && a.trenza) {
+    const b = document.createElement('button'); b.textContent = 'Usar un peinado propio (la trenza es la de Yara)';
+    b.onclick = () => { marca(); const d = copia(DEFECTO.find(x => !x.trenza && x.peinado.length)); a.trenza = false; a.peinado = d.peinado.map(f => f.split('')); montaLetras(); cambia(); };
+    c.appendChild(b); return;
+  }
+  const ls = pieza === 'peinado' ? [['H', 'pelo'], ['D', 'sombra'], ['L', 'brillo'], ['o', 'oro']] : [['C', 'tela'], ['c', 'sombra'], ['o', 'oro']];
+  if (!ls.some(l => l[0] === letra)) letra = ls[0][0];
+  ls.forEach(([l, n]) => { const b = document.createElement('button'); b.className = 'letra' + (l === letra ? ' activo' : ''); const v = colorLetra(a, l); b.style.background = hex(v); b.style.color = luz(v) < 6 ? '#fff' : '#000'; b.textContent = n; b.onclick = () => { letra = l; if (herr === 'borrar' || herr === 'cuenta') usa('lapiz'); montaLetras(); }; c.appendChild(b); });
+  if (pieza === 'peinado') { const b = document.createElement('button'); b.textContent = 'Volver a la trenza de Yara'; b.onclick = () => { marca(); a.trenza = true; montaLetras(); cambia(); }; c.appendChild(b); }
+}
+function montaTonos() {
+  const a = A[k], t = $('tonos'); t.innerHTML = '';
+  const fila = (nombre, arr, i, extra) => { const l = document.createElement('label'); l.textContent = nombre; const inp = document.createElement('input'); inp.type = 'color'; inp.value = hex(arr[i]);
+    inp.onchange = () => { marca(); arr[i] = de_hex(inp.value); montaLetras(); cambia(); }; t.appendChild(l); t.appendChild(inp); };
+  fila('piel, sombra', a.piel, 0); fila('piel, luz', a.piel, 1);
+  fila('pelo, sombra', a.pelo, 0); fila('pelo, medio', a.pelo, 1); fila('pelo, brillo', a.pelo, 2);
+  fila('ropa, sombra', a.ropa, 0); fila('ropa, tela', a.ropa, 1);
+  const l = document.createElement('label'); l.style.gridColumn = '1 / 3';
+  const ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = !!a.ropa_fin;
+  ck.onchange = () => { marca(); a.ropa_fin = ck.checked ? a.ropa.slice() : null; montaTonos(); cambia(); };
+  l.appendChild(ck); l.appendChild(document.createTextNode(' ropa distinta en la animación final (es la que se ve aquí)')); t.appendChild(l);
+  if (a.ropa_fin) { fila('final: ropa, sombra', a.ropa_fin, 0); fila('final: ropa, tela', a.ropa_fin, 1); }
+}
+function elige(i) { k = i; pieza = 'peinado'; cuerpo = null; poses = []; montaAmazonas(); montaPiezas(); montaLetras(); montaTonos(); pilas = []; pilasR = []; pinta(); pideVista(); }
+function usa(h) { herr = h; document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('activo', b.dataset.h === h)); }
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => usa(b.dataset.h));
+
+$('anade').onchange = e => { const t = e.target.value; if (!t) return; marca(); const d = DEFECTO.flatMap(x => x.extras).find(x => x.tipo === t);
+  A[k].extras.push({ tipo: t, filas: d.filas.map(f => f.split('')) }); pieza = t; montaPiezas(); montaLetras(); cambia(); };
+$('quita').onclick = () => { if (pieza === 'peinado') return; marca(); A[k].extras = A[k].extras.filter(e => e.tipo !== pieza); pieza = 'peinado'; montaPiezas(); montaLetras(); cambia(); };
+$('original').onclick = () => { const d = DEFECTO[k], a = A[k]; marca();
+  if (pieza === 'peinado') { a.trenza = d.trenza; a.peinado = d.peinado.map(f => f.split('')); }
+  else { const o = d.extras.find(e => e.tipo === pieza); if (o) matriz(a, pieza).splice(0, 99, ...o.filas.map(f => f.split(''))); else $('estado').textContent = 'esa pieza no estaba en el original'; }
+  montaLetras(); cambia(); };
+
+// ratón
+const pos = e => { const r = lienzo.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / zoom), Math.floor((e.clientY - r.top) / zoom)]; };
+const editable = () => !(pieza === 'peinado' && A[k].trenza);
+function trazo(x, y, c) { const a = A[k]; if (x < 0 || y < 0 || x >= W || y >= H) return; pon(a, pieza, x, y, c); recorta(matriz(a, pieza)); }
+function linea(x0, y0, x1, y1, c) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) trazo(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c); }
+function rellena(x, y, c) { const a = A[k], de = toma(a, pieza, x, y); if (de === c) return; const [ox, oy] = origen(pieza); const q = [[x, y]];
+  while (q.length) { const [p, r] = q.pop(); if (p < ox || r < oy || p >= W || r >= H || toma(a, pieza, p, r) !== de) continue; pon(a, pieza, p, r, c); q.push([p + 1, r], [p - 1, r], [p, r + 1], [p, r - 1]); }
+  recorta(matriz(a, pieza)); }
+lienzo.addEventListener('contextmenu', e => e.preventDefault());
+lienzo.addEventListener('pointerdown', e => {
+  if (!editable()) return; const [x, y] = pos(e); lienzo.setPointerCapture(e.pointerId);
+  const h = e.button === 2 ? 'borrar' : e.altKey ? 'cuenta' : herr;
+  if (h === 'cuenta') { const c = toma(A[k], pieza, x, y); if (c !== '.') { letra = c; montaLetras(); } return; }
+  marca();
+  if (h === 'bote') rellena(x, y, letra);
+  else { const c = h === 'borrar' ? '.' : letra; trazo(x, y, c); arrastre = { x, y, c }; }
+  cambia();
+});
+lienzo.addEventListener('pointermove', e => { if (!arrastre) return; const [x, y] = pos(e); linea(arrastre.x, arrastre.y, x, y, arrastre.c); arrastre.x = x; arrastre.y = y; pinta(); });
+addEventListener('pointerup', () => { if (arrastre) { arrastre = null; pideVista(); } });
+
+function acerca(d) { zoom = Math.max(6, Math.min(32, zoom + d)); pinta(); }
+$('zmas').onclick = () => acerca(2); $('zmenos').onclick = () => acerca(-2);
+$('rejilla').onclick = e => { verRejilla = !verRejilla; e.target.classList.toggle('activo', verRejilla); pinta(); };
+$('vplaca').onchange = pinta;
+$('atras').onclick = () => deshacer(pilas, pilasR);
+$('adelante').onclick = () => deshacer(pilasR, pilas);
+async function guarda() {
+  const a = deMatrices(A[k]); const j = Object.assign({}, a, { k });
+  const r = await fetch('/guardar', { method: 'PUT', body: JSON.stringify(j) });
+  if (r.ok) limpio[k] = JSON.stringify(a);
+  pinta(); $('estado').textContent = r.ok ? 'guardado (falta compilar con make)' : 'NO se pudo guardar: ' + await r.text();
+}
+$('guardar').onclick = guarda;
+addEventListener('keydown', e => {
+  const t = e.key.toLowerCase();
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey && t === 's') { e.preventDefault(); return guarda(); }
+  if (e.ctrlKey && t === 'z') { e.preventDefault(); return deshacer(pilas, pilasR); }
+  if (e.ctrlKey && t === 'y') { e.preventDefault(); return deshacer(pilasR, pilas); }
+  if (e.ctrlKey) return;
+  const h = { b: 'lapiz', e: 'borrar', f: 'bote', i: 'cuenta' }[t]; if (h) usa(h);
+  if (t === '+' || t === '=') acerca(2); if (t === '-') acerca(-2);
+});
+addEventListener('beforeunload', e => { if (A.some((b, i) => JSON.stringify(deMatrices(b)) !== limpio[i])) e.preventDefault(); });
+
+(async () => {
+  DATOS = await (await fetch('/datos')).json();
+  W = DATOS.W; H = DATOS.H; ORO = DATOS.oro; DONDE = DATOS.donde; PEI = DATOS.peinado; DEFECTO = DATOS.defecto;
+  A = DATOS.amazonas.map(aMatrices); limpio = DATOS.amazonas.map(a => JSON.stringify(a));
+  elige(0);
+})();
+</script>
+</body>
+</html>

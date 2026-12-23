@@ -1,6 +1,23 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "editor-titulo", "runtimeExecutable": "python", "runtimeArgs": ["tools/editor_titulo.py", "8766"], "port": 8766 }
+    {
+      "name": "editor-titulo",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tools/editor_titulo.py",
+        "8766"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "editor-amazonas",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tools/editor_amazonas.py",
+        "8767"
+      ],
+      "port": 8767
+    }
   ]
 }

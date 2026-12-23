@@ -12,3 +12,6 @@ __pycache__/
 # Copias que deja el editor de sprites al guardar
 gfx/*.bak
 gfx/**/*.bak
+
+# Copias de seguridad del editor de amazonas
+graficos/amazonas/*.bak

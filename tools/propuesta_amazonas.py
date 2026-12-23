@@ -122,16 +122,80 @@ MORENA = (0x842, 0xC74)
 OSCURA = (0x531, 0x953)
 
 # nombre, piel, pelo (sombra, medio, brillo), ropa (sombra, medio), peinado, extras
-AMAZONAS = (
+DEFECTO = (
     ("NAIA", CLARA, (0x410, 0x831, 0xB63), (0x155, 0x2A9), MELENA, (("falda", FALDA), ("diadema", DIADEMA))),
     ("IRUPE", MORENA, (0x001, 0x223, 0x558), (0x720, 0xC91), COLETA, (("collar", COLLAR),)),
     ("AMANCAY", CLARA, (0xA60, 0xEB2, 0xFE8), (0x506, 0x83A), MONO, (("pareo", PAREO), ("collar", COLLAR))),
     ("TAINA", OSCURA, (0x000, 0x211, 0x533), (0xA80, 0xEDB), RIZOS, (("falda", FALDA), ("collar", COLLAR))),
-    ("SUYAI", MORENA, (0x200, 0x610, 0x940), (0x141, 0x383), CORTA, (("pareo", PAREO), ("plumas", PLUMAS))),
-    ("KARAI", CLARA, (0x500, 0xB20, 0xF64), (0x124, 0x35A), "TRENZA", (("falda", FALDA), ("plumas", PLUMAS))),
 )
 W, H = 24, 32
 ORO = 0xFC3
+
+# ------------------------------------------------------------ los datos propios de cada amazona
+# graficos/amazonas/<nombre>.txt (los escribe y lee tools/editor_amazonas.py); si falta el archivo, vale DEFECTO.
+CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "graficos", "amazonas")
+DONDE = {"falda": (8, 16), "pareo": (8, 16), "diadema": (9, 1), "plumas": (6, 0), "collar": (12, 9)}
+PEINADO_XY = (4, 1)
+ROPA_FIN = {}                       # k -> (sombra, medio): la ropa que lleva en la animación final (si difiere de la normal)
+
+
+def lee_datos(ruta):
+    """(datos, ropa_fin) de un archivo de amazona; datos = (nombre, piel, pelo, ropa, peinado, extras)."""
+    nombre, col, piezas, actual = None, {}, [], None
+    for linea in open(ruta, encoding="utf-8").read().split("\n"):
+        t = linea.strip()
+        if not t:
+            actual = None
+        elif t.startswith("#"):
+            continue
+        elif actual is not None:
+            actual[1].append(t)
+        else:
+            d = t.split()
+            if d[0] == "nombre":
+                nombre = d[1]
+            elif d[0] in ("piel", "pelo", "ropa", "ropa_fin"):
+                col[d[0]] = tuple(int(c, 16) for c in d[1:])
+            elif d[0] == "pieza":
+                actual = [d[1] + (" " + d[2] if len(d) > 2 else ""), []]
+                piezas.append(actual)
+    peinado, extras = "", []
+    for cab, filas in piezas:
+        art = "\n" + "\n".join(filas) + "\n"
+        if cab == "peinado TRENZA":
+            peinado = "TRENZA"
+        elif cab == "peinado":
+            peinado = art
+        else:
+            extras.append((cab, art))
+    return (nombre, col["piel"], col["pelo"], col["ropa"], peinado, tuple(extras)), col.get("ropa_fin")
+
+
+def escribe_datos(ruta, datos, ropa_fin=None):
+    nombre, piel, pelo, ropa, peinado, extras = datos
+    h = lambda c: " ".join("%03X" % v for v in c)
+    t = ["nombre " + nombre, "piel " + h(piel), "pelo " + h(pelo), "ropa " + h(ropa)]
+    if ropa_fin:
+        t.append("ropa_fin " + h(ropa_fin))
+    t.append("")
+    for cab, art in (("peinado TRENZA" if peinado == "TRENZA" else "peinado", None if peinado == "TRENZA" else peinado),) + tuple(extras):
+        t.append("pieza " + cab)
+        if art is not None:
+            t += filas(art)
+        t.append("")
+    open(ruta, "w", encoding="utf-8", newline="\n").write("\n".join(t))
+
+
+def carga_todas():
+    out = []
+    for k, d in enumerate(DEFECTO):
+        ruta = os.path.join(CARPETA, d[0].lower() + ".txt")
+        if os.path.exists(ruta):
+            d, rf = lee_datos(ruta)
+            if rf:
+                ROPA_FIN[k] = rf
+        out.append(d)
+    return tuple(out)
 
 
 def filas(t):
@@ -158,11 +222,13 @@ def amazona(cfg, datos):
     pon(g, 4, 8, cfg["partes"]["TORSO"], dict(carne, **{"1": ropa[1]}))
     pon(g, 4, 18, cfg["partes"]["PIERNAS"], dict(carne, **{"1": ropa[0]}))
     tela = {"C": ropa[1], "c": ropa[0], "o": ORO}
-    donde = {"falda": (8, 16), "pareo": (8, 16), "diadema": (9, 1), "plumas": (6, 0), "collar": (12, 9)}
     for tipo, art in extras:
-        x, y = donde[tipo]
+        x, y = DONDE[tipo]
         pon(g, x, y, filas(art), tela)
     return g
+
+
+AMAZONAS = carga_todas()
 
 
 def pinta(img, g, x0, y0, z):

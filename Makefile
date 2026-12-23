@@ -187,8 +187,11 @@ $(G)/volcan.json $(G)/volcan.inc output/sd/W3.CHR: tools/volcan.py tools/propues
 	python tools/volcan.py $(G)/volcan.json $(G)/volcan.inc
 $(B)/mundo3.o: $(G)/volcan.inc
 
+# Las amazonas (editor_amazonas.py): lo que cambian lo heredan la película final, el 3-2 y los enemigos del 3-4.
+AMAZ := $(wildcard graficos/amazonas/*.txt)
+
 # El 3-2 (las forjas): W3L2.CHR y W3B.SKY encima de los del volcán.
-$(G)/forjas.json $(G)/forjas.inc output/sd/W3L2.CHR: tools/forjas.py tools/propuesta_w3_2.py tools/volcan.py $(G)/gfx.inc
+$(G)/forjas.json $(G)/forjas.inc output/sd/W3L2.CHR: tools/forjas.py tools/propuesta_w3_2.py tools/volcan.py $(G)/gfx.inc $(AMAZ)
 	python tools/forjas.py $(G)/forjas.json $(G)/forjas.inc
 $(B)/forja.o: $(G)/forjas.inc
 
@@ -198,7 +201,7 @@ $(G)/murallas.json $(G)/murallas.inc output/sd/W3L3.CHR output/sd/W3L3E.DAT: too
 $(B)/murallas.o: $(G)/murallas.inc $(G)/volcan.inc
 
 # El 3-4 (La colada): W3L4.CHR y W3D.SKY encima de los del volcán.
-$(G)/colada.json $(G)/colada.inc output/sd/W3L4.CHR output/sd/W3L4S.CHR output/sd/W3D.SKY output/sd/W3L4E.DAT: tools/colada.py tools/mapa_w3l4.py tools/propuesta_w3_4.py tools/propuesta_w3.py tools/volcan.py tools/forjas.py tools/murallas.py tools/propuesta_enemigos3.py
+$(G)/colada.json $(G)/colada.inc output/sd/W3L4.CHR output/sd/W3L4S.CHR output/sd/W3D.SKY output/sd/W3L4E.DAT: tools/colada.py tools/mapa_w3l4.py tools/propuesta_w3_4.py tools/propuesta_w3.py tools/volcan.py tools/forjas.py tools/murallas.py tools/propuesta_enemigos3.py $(AMAZ)
 	python tools/colada.py $(G)/colada.json $(G)/colada.inc
 $(B)/colada.o: $(G)/colada.inc $(G)/volcan.inc
 
@@ -209,7 +212,7 @@ $(G)/sala.json $(G)/sala.inc output/sd/W3L5.CHR output/sd/W3L5.SKY: tools/sala.p
 $(G)/general.inc output/sd/W3L5E.DAT output/sd/W3L5S.CHR: tools/general.py tools/general_rig.py tools/propuesta_general.py
 	python tools/general.py $(G)/general.inc
 # La animación final: FIN.CHR y FIN.SKY (el fondo) y el degradado del cielo.
-$(G)/fin.inc output/sd/FIN.CHR output/sd/FIN.SKY output/sd/FIN.PAT output/sd/FIN.ANI output/sd/FIN.SPR: tools/fin.py tools/propuesta_fin.py tools/propuesta_w3.py
+$(G)/fin.inc output/sd/FIN.CHR output/sd/FIN.SKY output/sd/FIN.PAT output/sd/FIN.ANI output/sd/FIN.SPR: tools/fin.py tools/propuesta_fin.py tools/propuesta_w3.py $(AMAZ)
 	python tools/fin.py $(G)/fin.inc
 $(B)/fin.o: $(G)/fin.inc
 $(B)/sala.o: $(G)/sala.inc $(G)/nivel.inc $(G)/general.inc

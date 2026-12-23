@@ -48,7 +48,7 @@ SPR = (
     (0x821, 0xC42, 0xE86),      # pelo rojo
     (0x421, 0xC74, 0xEDB),      # piel morena y tela clara (el top de Irupe: con la tercera piel se volvía color piel)
     (0x531, 0x953, 0xEDB),      # piel oscura y tela clara (con la falda de Taina, el bloque entero cabe en una paleta)
-    (0x2A9, 0xA53, 0xFC3),      # turquesa y oro
+    (0x2A9, 0xE86, 0xFC3),      # turquesa, piel clara y oro (con la piel oscura, la piel clara del torso se volvía amarilla)
     (0x83A, 0xEB2, 0xFE8),      # malva y pelo claro
     (0x720, 0xC91, 0xEDB),      # ocre y hueso
     (0x224, 0x68B, 0xCDF),      # obsidiana y guacamayo azul
@@ -324,8 +324,8 @@ def cuerpo_amazona(k, paso, brazo, reb, aire=False):
     """Amazona k; paso: cuadro de caminar o None (quieta); brazo: en alto."""
     CFG = cfg_de(reb)
     datos = am.AMAZONAS[k]
-    if k in (1, 3):                                                   # Irupe y Taina: telas claras (si no, el bloque
-        datos = datos[:3] + (((0x421, 0xEDB) if k == 1 else (0x531, 0xEDB)),) + datos[4:]   # entero se pinta con la paleta de la piel)
+    if k in am.ROPA_FIN:                                              # telas claras (si no, el bloque entero se pinta con la
+        datos = datos[:3] + (am.ROPA_FIN[k],) + datos[4:]             # paleta de la piel): ropa_fin de graficos/amazonas
     pareo = [a for t, a in datos[5] if t == "pareo"]
     if aire and pareo:                                                # (el pareo se dibuja aparte, con el borde subido)
         g = am.amazona(CFG, datos[:5] + (tuple(e for e in datos[5] if e[0] != "pareo"),))
