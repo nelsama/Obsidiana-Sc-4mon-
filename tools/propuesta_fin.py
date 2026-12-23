@@ -340,7 +340,11 @@ def cuerpo_amazona(k, paso, brazo, reb, aire=False):
     datos = am.AMAZONAS[k]
     if k in (1, 3):                                                   # Irupe y Taina: telas claras (si no, el bloque
         datos = datos[:3] + (((0x421, 0xEDB) if k == 1 else (0x531, 0xEDB)),) + datos[4:]   # entero se pinta con la paleta de la piel)
-    g = am.amazona(CFG, datos)
+    pareo = [a for t, a in datos[5] if t == "pareo"]
+    if aire and pareo:                                                # (el pareo se dibuja aparte, con el borde subido)
+        g = am.amazona(CFG, datos[:5] + (tuple(e for e in datos[5] if e[0] != "pareo"),))
+    else:
+        g = am.amazona(CFG, datos)
     piel, ropa = datos[1], datos[3]
     if paso is not None:                                              # piernas que andan
         for y in range(18, am.H):
@@ -351,7 +355,20 @@ def cuerpo_amazona(k, paso, brazo, reb, aire=False):
         for tipo, art in datos[5]:
             if tipo in ("falda", "pareo"):
                 am.pon(g, 8, 16, am.filas(art), tela)
-    if aire and any(t in ("falda", "pareo") for t, _ in datos[5]):               # al saltar se les levanta la falda por detrás:
+    if aire and pareo:                                                # el pareo, más largo que las faldas, ondea:
+        art = am.filas(pareo[0])                                      # al subir la cola se estira hacia abajo; al caer el borde se
+        tela = {"C": ropa[1], "c": ropa[0], "o": am.ORO}              # encoge hacia arriba y la tela se abre por detrás (campana)
+        if aire < 0:
+            nuevo = art + [art[-2]]
+        else:
+            corte = 4 if aire >= 6 else 3
+            nuevo = art[:len(art) - corte] + ["." * len(art[0])] * corte
+        am.pon(g, 8, 16, nuevo, tela)
+        if aire > 0:
+            for y, cols in ((19, (7, 8)), (20, (6, 7, 8)), (21, (6, 7, 8)), (22, (7, 8))):
+                for x in cols:
+                    g[y][x] = ropa[0] if x == cols[0] else ropa[1]
+    elif aire > 0 and any(t == "falda" for t, _ in datos[5]):             # al saltar se les levanta la falda por detrás:
         alto = aire >= 6                                              # más cuanto más arriba están
         filas = ((18, (9, 10), ropa[0]), (19, (9, 10, 11, 12, 13), piel[1]), (20, (9, 10, 11, 12, 13, 14), piel[0])) if alto else \
                 ((19, (9, 10, 11), piel[1]), (20, (9, 10, 11, 12), piel[0]))
@@ -441,7 +458,7 @@ def escena(capas, t, cuenta=None):
                 reb = (t + k * 3) % 4 >= 2
             else:
                 reb = brazo == 2 if brazo else (t // 3 + k) % 2 == 1
-            n += figura(img, cuerpo_amazona(k, t + k * 3 if andando else None, brazo, reb, salto if 5 <= (t + k * 2) % 10 <= 8 else 0),   # (la falda sólo se levanta al caer)
+            n += figura(img, cuerpo_amazona(k, t + k * 3 if andando else None, brazo, reb, salto if 5 <= (t + k * 2) % 10 <= 8 else -salto),   # (+ al caer, - al subir)
                         x - cam, SUELO - salto, mira)
         n += figura(img, yara_rejilla("TRENZA_QUIETA", t // 3, t // 3 % 2), 312 - cam, SUELO)
         if alza:                                                      # la Lanza, en alto
