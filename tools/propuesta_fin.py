@@ -334,12 +334,12 @@ def cfg_de(reb):
     return CFGS[reb]
 
 
-def cuerpo_amazona(k, paso, brazo, reb):
+def cuerpo_amazona(k, paso, brazo, reb, aire=False):
     """Amazona k; paso: cuadro de caminar o None (quieta); brazo: en alto."""
     CFG = cfg_de(reb)
     datos = am.AMAZONAS[k]
     if k in (1, 3):                                                   # Irupe y Taina: telas claras (si no, el bloque
-        datos = datos[:3] + (((0x421, 0xEDB) if k == 1 else (0xEDB, 0xEDB)),) + datos[4:]   # entero se pinta con la paleta de la piel)
+        datos = datos[:3] + (((0x421, 0xEDB) if k == 1 else (0x531, 0xEDB)),) + datos[4:]   # entero se pinta con la paleta de la piel)
     g = am.amazona(CFG, datos)
     piel, ropa = datos[1], datos[3]
     if paso is not None:                                              # piernas que andan
@@ -351,6 +351,15 @@ def cuerpo_amazona(k, paso, brazo, reb):
         for tipo, art in datos[5]:
             if tipo in ("falda", "pareo"):
                 am.pon(g, 8, 16, am.filas(art), tela)
+    if aire and any(t in ("falda", "pareo") for t, _ in datos[5]):               # al saltar se les levanta la falda por detrás:
+        alto = aire >= 6                                              # más cuanto más arriba están
+        filas = ((18, (9, 10), ropa[0]), (19, (9, 10, 11, 12, 13), piel[1]), (20, (9, 10, 11, 12, 13, 14), piel[0])) if alto else \
+                ((19, (9, 10, 11), piel[1]), (20, (9, 10, 11, 12), piel[0]))
+        for y, cols, col in filas:
+            for x in cols:
+                g[y][x] = col
+        g[19][9] = piel[0]
+        g[20][11] = piel[1]
     if brazo:                                                         # saluda
         vaiven = 1 if brazo == 2 else 0
         for i in range(9):
@@ -421,7 +430,7 @@ def escena(capas, t, cuenta=None):
             salto = 0
             brazo = 0
             if alza:
-                salto = (0, 5, 8, 5)[(t + k * 2) % 4]
+                salto = (0, 2, 4, 6, 8, 8, 6, 4, 2, 0)[(t + k * 2) % 10]          # (10 cuadros por salto: sube y baja de 2 en 2 px)
                 brazo = 1 + (t // 2 + k) % 2
             elif not andando:
                 brazo = 1 + (t // 3 + k) % 2 if (t + k * 4) % 14 < 8 else 0
@@ -432,7 +441,7 @@ def escena(capas, t, cuenta=None):
                 reb = (t + k * 3) % 4 >= 2
             else:
                 reb = brazo == 2 if brazo else (t // 3 + k) % 2 == 1
-            n += figura(img, cuerpo_amazona(k, t + k * 3 if andando else None, brazo, reb),
+            n += figura(img, cuerpo_amazona(k, t + k * 3 if andando else None, brazo, reb, salto if 5 <= (t + k * 2) % 10 <= 8 else 0),   # (la falda sólo se levanta al caer)
                         x - cam, SUELO - salto, mira)
         n += figura(img, yara_rejilla("TRENZA_QUIETA", t // 3, t // 3 % 2), 312 - cam, SUELO)
         if alza:                                                      # la Lanza, en alto
