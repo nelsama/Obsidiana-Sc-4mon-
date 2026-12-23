@@ -17,7 +17,7 @@ TIERRA       T_TIERRA      T_TIERRA+1      T_TIERRA        T_TIERRA+1       0000
 TRONCO       T_TRONCO      T_TRONCO+1      T_TRONCO        T_TRONCO+1       0000 -
 RAIZ_I       0             0               0               T_RAIZ_I         0000 -
 RAIZ_D       0             0               T_RAIZ_D        0                0000 -
-MATA         T_MATA        T_MATA+1        T_MATA+2        T_MATA+3         1111 -
+MATA         T_MATA        T_MATA+1        T_FRUTA+2        T_FRUTA+3         1111 -
 LIANA        T_LIANA       0               T_LIANA         0                1111 L
 LIANA_FIN    T_LIANA       0               T_LIANA_FIN     0                1111 L
 RUINA_I      T_RUINA       T_RUINA+1       T_RUINA         T_RUINA+1        2222 S

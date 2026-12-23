@@ -674,8 +674,13 @@ sav:   .res SAV_TAM         ; OBSIDIAN.SAV: 'O','B', versión, progreso, vidas,
     rts
 .endproc
 
-; Los del nivel (WmLn.AN1, .AN2 y .AN3: las llamas, el río; huecos 1, 2 y 0).
+; Los del nivel (WmLn.AN1, .AN2 y .AN3: las llamas, el río; huecos 1, 2 y 0) y,
+; en todos, el jade que flota (JADE.ANM, hueco 3).
 .proc carga_anim_nivel
+    lda #<n_jade
+    ldx #>n_jade
+    ldy #3
+    jsr carga_anim
     jsr nombre_nivel
     ldx #0
 @p: inx                     ; tras el punto, "AN1" y "AN2"
@@ -1179,6 +1184,7 @@ pal_asta: .byte 1, 4, 7
 pal_hoja: .byte 5, 6, 7
 n_cchr: .byte "CARGA.CHR", 0
 n_liana: .byte "LIANA.ANM", 0
+n_jade:  .byte "JADE.ANM", 0
 n_man:  .byte "MAPA.AN1", 0
 n_man2: .byte "MAPA2.AN1", 0
 n_sky:  .byte "W2.SKY", 0

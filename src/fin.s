@@ -25,11 +25,9 @@ N_CELDAS  = 64 * 30
 GRUPOS    = 8               ; (tools/fin.py)
 G_GUAC    = 6
 SESGO     = 64
-N_CUADROS = 130
 CAP       = 10              ; patrones por frame como mucho (tools/fin.py)
 CAM_MAX   = 192             ; hasta dónde se mueve la cámara
 F_ARRANCA = 48              ; frames quieta (8 cuadros de 6) antes de moverse
-F_FIN     = 900             ; y cuándo acaba (15 s)
 F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
 
 .segment "OVL10J"
@@ -157,15 +155,9 @@ F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
     ldy #1
     jsr vid_fade
 @sd:
-    lda joy_new
-    and #J_FIRE
-    bne @fin
-    lda f_f+1
-    cmp #>F_FIN
-    bcc @bucle
-    lda f_f
-    cmp #<F_FIN
-    bcc @bucle
+    lda joy_new             ; la celebración se queda (la cámara y los sprites ya
+    and #J_FIRE             ; han parado) hasta que se pulsa el botón
+    beq @bucle
 @fin:
     lda #$FF                ; (silencio)
     jsr snd_pista
@@ -203,8 +195,25 @@ F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
 ; 6) desde F_ARRANCA hasta CAM_MAX. x2 = cam, x1 = cam / 3 y x0 = cam / 8.
 .proc avanza
     inc f_f
-    bne @n
+    bne @n0
     inc f_f+1
+@n0:
+    lda f_f+1               ; acabada la película (F_TOTAL frames): otra vez desde F_BUCLE, que
+    cmp #>F_TOTAL           ; es una escena periódica (guion y sprites siguen donde estaban
+    bne @n                  ; entonces: la celebración no para hasta que se pulsa el botón)
+    lda f_f
+    cmp #<F_TOTAL
+    bne @n
+    lda #<F_BUCLE
+    sta f_f
+    lda #>F_BUCLE
+    sta f_f+1
+    lda f_lp
+    sta f_ap
+    lda f_lp+1
+    sta f_ap+1
+    lda f_lp+2
+    sta f_ap+2
 @n: lda f_f+1
     bne @mueve
     lda f_f
@@ -238,9 +247,6 @@ F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
 ; anclas se mueven y se reescribe la OAM. Un ancla en 1/64 de píxel (más 64 px de
 ; sesgo); las del mundo restan la cámara y el guacamayo (grupo 6) no.
 .proc spr_paso
-    lda s_cu
-    cmp #N_CUADROS
-    bcs @mueve              ; (acabada la película: se quedan donde están)
     lda s_k
     bne @mueve
     jsr lee_cuadro
@@ -275,11 +281,32 @@ F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
     lda #0
     sta s_k
     inc s_cu
+    lda s_cu
+    cmp #N_CUADROS          ; el último cuadro: vuelve al de BUCLE_CU (periódico)
+    bne @d
+    lda #BUCLE_CU
+    sta s_cu
+    lda s_lp
+    sta s_ap
+    lda s_lp+1
+    sta s_ap+1
+    lda s_lp+2
+    sta s_ap+2
 @d: jmp dibuja
 .endproc
 
 ; Lee el cuadro s_cu: anclas (pos = ancla << 6, velocidad) y los sprites.
 .proc lee_cuadro
+    lda s_cu                ; (de aquí se vuelve al acabar la película)
+    cmp #BUCLE_CU
+    bne @np
+    lda s_ap
+    sta s_lp
+    lda s_ap+1
+    sta s_lp+1
+    lda s_ap+2
+    sta s_lp+2
+@np:
     lda s_ap
     sta PS_PTR0
     lda s_ap+1
@@ -482,6 +509,19 @@ F_DESTELLO = 92 * 6         ; el destello de la Lanza en alto (cuadro 92)
 ; El guion de este frame (FIN.ANI): cuántos patrones cambian y cuáles (tile, banco y
 ; dónde está el patrón nuevo en FIN.PAT). Se suben ahora, en el VBLANK.
 .proc parches
+    lda f_f                 ; (el guion de F_BUCLE: donde se vuelve al acabar)
+    cmp #<F_BUCLE
+    bne @np
+    lda f_f+1
+    cmp #>F_BUCLE
+    bne @np
+    lda f_ap
+    sta f_lp
+    lda f_ap+1
+    sta f_lp+1
+    lda f_ap+2
+    sta f_lp+2
+@np:
     lda f_ap
     sta PS_PTR0
     lda f_ap+1
@@ -620,6 +660,8 @@ f_on: .res 1                ; 1 = el guion corre (desde que la pantalla está a 
 f_n:  .res 1                ; patrones que quedan de este frame
 f_pb: .res 3                ; FIN.PAT en la PSRAM
 f_ap: .res 3                ; por dónde va el guion
+f_lp: .res 3                ; y dónde estaba al llegar a F_BUCLE
+s_lp: .res 3                ; (y FIN.SPR al llegar a BUCLE_CU)
 t_hi: .res 1
 t_lo: .res 1
 t_g:  .res 1

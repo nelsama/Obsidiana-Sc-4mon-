@@ -55,7 +55,7 @@ L_RIO = 205                                 # la lava en el río: las balsas (a 
 T_BALSA, T_BALSA_B, T_BURBUJA = 245, 249, 53    # patrones de sprite: balsa, balsa al rojo, burbujas y vapor
 JUEGO = 88                                  # la línea en la que empieza el juego
 T_LAVA, T_LLAMA = volcan.T_LAVA, volcan.T_LLAMA
-LIBRES = volcan.HUECOS + list(range(234, 250)) + [254, 255]
+LIBRES = volcan.HUECOS + list(range(234, 250)) + [214, 215, 254, 255]    # (sin braseros)
 F_LEJOS, N_FONDO_F = 3, 8                   # filas 3-10 del tilemap
 
 rejilla = volcan.rejilla

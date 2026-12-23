@@ -32,6 +32,8 @@ tr_mt:    .res 1
 tr_pc:    .res 1            ; la última losa de presión: columna y fila
 tr_pf:    .res 1
 tr_p:     .res 1            ; ¿la pisa Yara?
+tr_p2:    .res 1            ; ¿y la segunda?
+tr_p1o2:  .res 1            ; ¿alguna de las dos?
 tr_b:     .res 1            ; metatile de la boca (esquina de arriba a la izquierda)
 tr_i:     .res 1
 dt_st:    .res 4            ; por boca: estado y tiempo
@@ -119,14 +121,16 @@ emb_x:    .res 1            ; X de la embestida
 ;    con su desfase): ocultos 90, puntas 20 (aviso), fuera 44. Fuera hieren al
 ;    que pisa esas celdas.
 ;  - Losa de presión (T_TRAMPA_PLACA) y su boca (T_TRAMPA_BOCA, que va después
-;    en la lista; cada boca con la última losa): al pisar la losa, la boca avisa
-;    (el ojo en el oro, 30 frames), abre la mandíbula y suelta un dardo (una
+;    en la lista; cada boca con la última losa): al pisar la losa (o su
+;    gemela, a una baldosa a la derecha: la pone tools/nivel.py), la boca avisa
+;    (el ojo en el oro, BOCA_AVISO frames), abre la mandíbula y suelta un dardo (una
 ;    flecha de las del arquero) a la altura del pecho: se esquiva agachada. La
 ;    losa no vuelve a disparar hasta que Yara sale de ella.
 ; Los cambios de metatile cuestan 8 celdas de VRAM cada uno: como mucho CUPO
 ; por frame (los que falten se hacen en los siguientes).
 CICLO = 154
 CUPO = 6
+BOCA_AVISO = 16             ; frames con los ojos rojos antes del dardo
 .proc tr_frame
     inc tr_ck
     lda tr_ck
@@ -368,7 +372,7 @@ CUPO = 6
 .endproc
 
 ; La boca (tr_c, tr_f) de la pareja tr_k: sus tiempos, la losa y los 4 metatiles.
-; Estados: 0 espera, 1 avisa (30), 2 dispara (14), 3 hecho (hasta que Yara baje).
+; Estados: 0 espera, 1 avisa (BOCA_AVISO), 2 dispara (14), 3 hecho (hasta que Yara baje).
 .proc dardos
     ldx tr_k
     cpx #4
@@ -382,14 +386,22 @@ CUPO = 6
     sta tr_xw
     jsr pisa
     sta tr_p
+    lda tr_pc               ; la segunda losa, a una baldosa de la primera
+    clc
+    adc #2
+    sta tr_xc
+    jsr pisa
+    sta tr_p2
+    ora tr_p
+    sta tr_p1o2
     ldx tr_k
     lda dt_st,x
     bne @1
-    lda tr_p
+    lda tr_p1o2
     beq @sync
     lda #1
     sta dt_st,x
-    lda #30
+    lda #BOCA_AVISO
     sta dt_t,x
     bne @sync
 @1: cmp #1
@@ -409,18 +421,23 @@ CUPO = 6
     lda #3
     sta dt_st,x
     bne @sync
-@3: lda tr_p
+@3: lda tr_p1o2
     bne @sync
     lda #0
     sta dt_st,x
 @sync:
-    ldx tr_k                ; la losa: arriba (espera) o pisada
-    lda dt_st,x
-    beq @pu
-    lda #1
-@pu:clc
+    lda tr_p                ; las dos losas: arriba o pisada (cada una la suya)
+    clc
     adc #MT_PLACA
     ldx tr_pc
+    ldy tr_pf
+    jsr tr_pon
+    lda tr_p2
+    clc
+    adc #MT_PLACA
+    ldx tr_pc
+    inx
+    inx
     ldy tr_pf
     jsr tr_pon
     ldx tr_k                ; la boca: reposo, aviso o abierta

@@ -189,160 +189,57 @@ def marco_menu(img, y0=192):
     texto(img, 8 * 32, 8 * 29, "NELSOFT", GO)            # la casa de software
 
 
-# ------------------------------------------------------------ Yara, cuerpo entero
-SS = 5                                       # sobremuestreo: se dibuja grande y se reduce
-LZ = (0.62, -0.30, 0.72)                     # la luz de la lava: de la derecha, algo arriba, de frente
-_n = math.sqrt(sum(v * v for v in LZ))
-LZ = tuple(v / _n for v in LZ)
+# ------------------------------------------------------------ Yara
+# Dibujada a mano (tools/editor_titulo.py) en gfx/titulo/yara.txt: 80x128 desde
+# (48, 64), un carácter por píxel ('.' = se ve el fondo). Donde una celda de 8x8
+# mezcla dos gamas, la mayoritaria va en el fondo y cada otra en un sprite.
+YARA_X, YARA_Y, YARA_W, YARA_H = 48, 64, 80, 128
+SPR_TILE = 32                                # patrones de sprite libres en el título
+CLAVES = {str(1 + p * 3 + k): (p, k) for p in range(3) for k in range(3)}   # '1'-'9'
+YARA_TXT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gfx", "titulo", "yara.txt")
 
 
-def mezcla(paradas, i):
-    """Color (RGB444) interpolado en las paradas [(posición, color)]."""
-    i = max(0.0, min(1.0, i))
-    for (a, ca), (b, cb) in zip(paradas, paradas[1:]):
-        if i <= b:
-            t = (i - a) / (b - a)
-            ra, rb = rgb(ca), rgb(cb)
-            return tuple(round(x + (y - x) * t) for x, y in zip(ra, rb))
-    return rgb(paradas[-1][1])
+def rejilla():
+    with open(YARA_TXT) as f:
+        g = f.read().split()
+    assert len(g) == YARA_H and all(len(r) == YARA_W for r in g), "yara.txt: no es de 80x128"
+    return g
 
 
-PIEL = [(0, SH), (.40, SM), (.85, SL), (1, SL)]
-PELO = [(0, HD), (.5, HM), (1, HL)]
-CUERO = [(0, BGC), (.5, HD), (1, HM)]
-ORO = [(0, HD), (.45, HM), (1, HL)]
+def yara():
+    """Los píxeles de Yara: (x, y, color) en pantalla."""
+    for y, fila in enumerate(rejilla()):
+        for x, ch in enumerate(fila):
+            if ch != ".":
+                p, k = CLAVES[ch]
+                yield YARA_X + x, YARA_Y + y, PAL[p][k]
 
 
-class Cuerpo:
-    def __init__(self, w, h):
-        self.w, self.h = w, h
-        self.im = Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
-        self.px = self.im.load()
-
-    def _caja(self, x0, y0, x1, y1):
-        return (max(0, int(x0 * SS)), max(0, int(y0 * SS)),
-                min(self.w * SS, int(x1 * SS) + 1), min(self.h * SS, int(y1 * SS) + 1))
-
-    def elipse(self, cx, cy, rx, ry, rampa, giro=0.0, estria=None):
-        X0, Y0, X1, Y1 = self._caja(cx - rx, cy - ry, cx + rx, cy + ry)
-        for y in range(Y0, Y1):
-            for x in range(X0, X1):
-                ox, oy = (x / SS - cx) / rx, (y / SS - cy) / ry
-                q = ox * ox + oy * oy
-                if q <= 1:
-                    nz = math.sqrt(1 - q)
-                    i = ox * LZ[0] + oy * LZ[1] + nz * LZ[2]
-                    if estria:
-                        i += estria(x / SS, y / SS)
-                    self.px[x, y] = mezcla(rampa, i) + (255,)
-
-    def capsula(self, p0, r0, p1, r1, rampa, estria=None):
-        (x0, y0), (x1, y1) = p0, p1
-        dx, dy = x1 - x0, y1 - y0
-        L2 = dx * dx + dy * dy or 1
-        m = max(r0, r1)
-        X0, Y0, X1, Y1 = self._caja(min(x0, x1) - m, min(y0, y1) - m, max(x0, x1) + m, max(y0, y1) + m)
-        for y in range(Y0, Y1):
-            for x in range(X0, X1):
-                fx, fy = x / SS, y / SS
-                t = max(0, min(1, ((fx - x0) * dx + (fy - y0) * dy) / L2))
-                cx, cy, r = x0 + dx * t, y0 + dy * t, r0 + (r1 - r0) * t
-                ox, oy = (fx - cx) / r, (fy - cy) / r
-                q = ox * ox + oy * oy
-                if q <= 1:
-                    nz = math.sqrt(1 - q)
-                    i = ox * LZ[0] + oy * LZ[1] + nz * LZ[2]
-                    if estria:
-                        i += estria(fx, fy)
-                    self.px[x, y] = mezcla(rampa, i) + (255,)
-
-    def poli(self, pts, color):
-        ImageDraw.Draw(self.im).polygon([(x * SS, y * SS) for x, y in pts], fill=rgb(color) + (255,))
-
-    def linea(self, pts, color, ancho=1.0):
-        ImageDraw.Draw(self.im).line([(x * SS, y * SS) for x, y in pts], fill=rgb(color) + (255,),
-                                     width=max(1, int(ancho * SS)))
-
-    def reducido(self):
-        r = self.im.convert("RGBa").resize((self.w, self.h), Image.BOX).convert("RGBA")
-        r.putalpha(r.getchannel("A").point(lambda v: 255 if v >= 140 else 0))   # bordes limpios, sin halo rojizo
-        return r
-
-
-def yara(w=64, h=124):
-    """Yara de pie, de espaldas, mirando al volcán: una mano en la cadera, la otra en la Lanza.
-    Las formas son cápsulas y elipses con luz de la lava (sombreado continuo)."""
-    global LZ
-    LZ0 = LZ
-    LZ = LZ                                  # (el volteo final cambia el lado de la luz: queda a la derecha)
-    c = Cuerpo(w, h)                         # Yara mira al volcán (a la derecha) y la lava la ilumina
-    madera = [(0, HD), (.5, HM), (1, HL)]
-    # la Lanza: asta y filo de obsidiana (detrás de la mano)
-    c.capsula((46, 12), .9, (46, 121), .9, madera)
-    c.poli([(46, 0), (48.8, 8), (46, 15), (43.2, 8)], OB)
-    c.linea([(46, 0), (43.2, 8), (46, 15)], WH, .7)
-    # el pelo largo, a la espalda
-    mecha = lambda x, y: .22 * math.sin((x * .9 + y * .5) * 1.6)
-    c.elipse(27, 12, 8.6, 9.4, PELO, estria=mecha)
-    c.poli([(19, 12), (35, 12), (36.5, 27), (33, 36), (27, 40), (21, 36), (17.5, 27)], HM)
-    c.elipse(27, 24, 9.4, 14, PELO, estria=mecha)
-    # piernas (largas) y botas
-    c.capsula((20.4, 62), 6.6, (18.6, 84), 4.0, PIEL)               # la pierna libre: rodilla adelantada
-    c.capsula((18.6, 84), 4.0, (15.2, 104), 2.7, PIEL)
-    c.capsula((31.6, 62), 6.6, (31.4, 84), 4.0, PIEL)               # la de apoyo, recta
-    c.capsula((31.4, 84), 4.0, (31.6, 104), 2.7, PIEL)
-    c.capsula((15.6, 96), 3.5, (14.2, 115), 3.0, CUERO)
-    c.capsula((31.6, 96), 3.5, (31.4, 116), 3.0, CUERO)
-    c.elipse(13.6, 118.8, 4.6, 2.0, CUERO)
-    c.elipse(30.8, 119.5, 4.6, 2.0, CUERO)
-    c.linea([(12, 97), (18, 97)], HL, 1)
-    c.linea([(28.5, 97), (34.5, 97)], HL, 1)
-    # caderas, cintura, pecho
-    c.elipse(26, 57, 14.2, 8.2, PIEL)
-    c.capsula((27.6, 41), 7.8, (27.2, 49), 7.2, PIEL)
-    c.elipse(26.5, 34, 9.2, 7.6, PIEL)
-    c.capsula((26.5, 21), 2.5, (26.5, 27), 3.4, PIEL)                  # el cuello
-    # brazos: la izquierda (de la vista) en la cadera; la derecha, en la Lanza
-    c.capsula((17, 25), 3.1, (9.4, 36.5), 2.5, PIEL)
-    c.capsula((9.4, 36.5), 2.5, (19.2, 46.2), 2.0, PIEL)
-    c.capsula((36, 25), 3.1, (42.6, 37.5), 2.5, PIEL)
-    c.capsula((42.6, 37.5), 2.5, (45.6, 49.4), 2.1, PIEL)
-    c.elipse(21, 46.6, 2.3, 2.2, PIEL)                                # mano en la cintura
-    c.elipse(46, 50.5, 2.3, 2.6, PIEL)                                # mano en el asta
-    # la espalda: omóplatos, columna y las correas de cuero cruzadas con su aro de oro
-    c.elipse(22.4, 30.5, 3.6, 4.6, PIEL)
-    c.elipse(30.6, 30.5, 3.6, 4.6, PIEL)
-    c.linea([(26.5, 22), (26.5, 50)], SH, .5)
-    c.poli([(17.4, 31.5), (35.6, 31.5), (35.2, 35), (17.8, 35)], HD)
-    c.linea([(17.4, 31.5), (35.6, 31.5)], HL, .8)
-    c.linea([(19.5, 26), (33.5, 42)], HD, 1.2)
-    c.linea([(33.5, 26), (19.5, 42)], HD, 1.2)
-    c.elipse(26.5, 34, 1.5, 1.5, ORO)
-    # cinturón, nalgas, braguita y faldón corto por detrás
-    c.elipse(20.6, 60.5, 7, 6.2, PIEL)
-    c.elipse(31.8, 59.5, 7, 6.2, PIEL)
-    c.poli([(12.4, 55.4), (39.6, 52.6), (39.6, 56.2), (12.4, 58.6)], HD)
-    c.linea([(12.4, 55.4), (39.6, 52.6)], HL, .9)
-    c.poli([(14, 58.4), (38.6, 56.2), (35.6, 63.4), (26, 66.4), (17.6, 63.6)], HD)
-    c.poli([(21.4, 59.6), (30.6, 58.6), (31, 74), (26, 78), (21, 74.6)], HM)
-    c.linea([(21, 74.6), (26, 78), (31, 74)], HL, .9)
-    c.linea([(26, 59), (26, 76)], HD, .6)
-    # brazaletes de oro
-    c.capsula((12.6, 40), 2.4, (15.4, 42.8), 2.2, ORO)
-    c.capsula((43.9, 43.6), 2.4, (44.8, 47.4), 2.2, ORO)
-    c.capsula((11, 19), 0.1, (11, 19), 0.1, ORO)
-    # la cabeza, de nuca: el pelo la cubre, y la mejilla asoma hacia el volcán
-    c.elipse(27, 11.6, 5.4, 6.6, PELO, estria=mecha)
-    c.elipse(27, 21, 8.4, 12, PELO, estria=mecha)
-    c.elipse(22.4, 12.6, 1.5, 3.4, PIEL)                                # la mejilla y la oreja
-    c.linea([(21.2, 7.6), (23, 8.8)], HL, .8)                           # la diadema, de lado
-    c.linea([(22, 8.4), (32, 7.6)], HL, .5)
-    for k in range(13):                                                 # la trenza, por la espalda
-        cy = 24 + k * 3.3
-        cx = 24.6 + 1.3 * math.sin(k * .8) + k * .12
-        c.elipse(cx, cy, 2.6 - k * .08, 2.2, PELO if k % 2 else [(0, HD), (.6, HD), (1, HM)])
-    LZ = LZ0
-    return c.reducido().transpose(Image.FLIP_LEFT_RIGHT)
+def reparte(img):
+    """Quita de img las gamas minoritarias de cada celda de Yara y las devuelve
+    como sprites: ({(fila, col): paleta del fondo}, [(x, y, paleta, 64 índices)])."""
+    g, forzadas, sprites = rejilla(), {}, []
+    for cy in range(YARA_H // 8):
+        for cx in range(YARA_W // 8):
+            gamas = {}
+            for j in range(64):
+                ch = g[cy * 8 + j // 8][cx * 8 + j % 8]
+                if ch != ".":
+                    gamas.setdefault(CLAVES[ch][0], {})[j] = CLAVES[ch][1]
+            if not gamas:
+                continue
+            orden = sorted(gamas, key=lambda p: -len(gamas[p]))
+            fondo = orden[0]
+            x0, y0 = YARA_X + cx * 8, YARA_Y + cy * 8
+            forzadas[(y0 // 8, x0 // 8)] = fondo
+            for p in orden[1:]:
+                sprites.append((x0, y0, p, [gamas[p].get(j, -1) + 1 for j in range(64)]))
+                for j in gamas[p]:
+                    px = (x0 + j % 8, y0 + j // 8)
+                    img.putpixel(px, min((rgb(c) for c in PAL[fondo]), key=lambda c: error(img.getpixel(px), c)))
+    assert len(sprites) <= 48, "Yara pide %d sprites (hay 48)" % len(sprites)
+    assert all(sum(s[1] == y for s in sprites) <= 16 for _x, y, _p, _t in sprites), "más de 16 sprites en una línea"
+    return forzadas, sprites
 
 
 # ------------------------------------------------------------ las reglas de la placa
@@ -361,7 +258,7 @@ def libres():
     return list(range(128, 256)) + list(range(1, 32)) + [n for n in range(33, 128) if n not in usados]
 
 
-def a_placa(img, lim):
+def a_placa(img, lim, forzadas={}):
     """Cuantiza a 4 paletas por tile y, si no caben, junta los tiles más parecidos.
     Devuelve ({(fila, col): (paleta, tile de 64 índices)}, píxeles tocados)."""
     pals = [[rgb(BGC)] + [rgb(c) for c in p if c is not None] for p in PAL]
@@ -372,6 +269,8 @@ def a_placa(img, lim):
             pix = [px[tx * 8 + x, ty * 8 + y] for y in range(8) for x in range(8)]
             mejor = None
             for p, cols in enumerate(pals):
+                if forzadas.get((ty, tx), p) != p:
+                    continue
                 tot, sel = 0, []
                 for c in pix:
                     e = [error(c, k) for k in cols]
@@ -385,7 +284,8 @@ def a_placa(img, lim):
             if any(t):
                 celdas[(ty, tx)] = (p, t)
                 usos[t] = usos.get(t, 0) + 1
-    fijos = {t for (ty, tx), (_p, t) in celdas.items() if 1 <= ty <= 6 or ty == 29}   # las letras no se tocan
+    fijos = {t for (ty, tx), (_p, t) in celdas.items() if 1 <= ty <= 6 or ty == 29
+             or (ty, tx) in forzadas}        # las letras y Yara no se tocan
     tocados, cambia = 0, {}
     while len(usos) > lim:
         t = min((k for k in usos if k not in fijos), key=lambda k: usos[k])
@@ -407,7 +307,9 @@ def planos(t):
 def genera():
     """(TITULO.CHR, TITULO.PAN, nº de tiles, píxeles tocados, celdas)."""
     sitios = libres()
-    celdas, tocados = a_placa(composicion(), len(sitios))
+    img = composicion()
+    forzadas, sprites = reparte(img)
+    celdas, tocados = a_placa(img, len(sitios), forzadas)
     idx = {}
     for _k, (_p, t) in sorted(celdas.items()):
         if t not in idx:
@@ -416,12 +318,18 @@ def genera():
     for t, n in idx.items():
         chr_ += bytes([0, n] + planos(t))
     chr_ += bytes([0, ord(">")] + gfx.planos([f.replace(".", "0") for f in CURSOR]))
+    for n, (_x, _y, _p, t) in enumerate(sprites):
+        chr_ += bytes([1, SPR_TILE + n] + planos(t))
     chr_ += bytes([255])
     for p in range(4):
         for c, v in enumerate(PAL[p]):
             if v is not None:
                 chr_ += bytes([p * 4 + c + 1, v & 255, v >> 8])
-    chr_ += bytes([15, BGC & 255, BGC >> 8]) + gfx.paletas_sprite() + bytes([255])
+    chr_ += bytes([15, BGC & 255, BGC >> 8]) + gfx.paletas_sprite()
+    for p in range(3):                       # las de sprite 0-2 = las de fondo 0-2
+        for c, v in enumerate(PAL[p]):
+            chr_ += bytes([16 + p * 4 + c + 1, v & 255, v >> 8])
+    chr_ += bytes([255])
     pan, atr = [0x20] * 1200, [0] * 300
 
     def pon(f, c, tile, pal):
@@ -435,18 +343,21 @@ def genera():
             if ch != " ":
                 assert (fila, 14 + k) not in celdas
                 pon(fila, 14 + k, ord(ch), 2)
-    return chr_, bytes(pan + atr), len(idx), tocados, celdas
+    lista = [len(sprites)]
+    for n, (x, y, p, _t) in enumerate(sprites):
+        lista += [x, y, SPR_TILE + n, p]
+    return chr_, bytes(pan + atr + lista), len(idx), tocados, celdas
 
 
 def vista(ruta, chr_, pan):
     """La pantalla como la vería la placa (a 2x), con el cursor."""
-    tiles, i = {}, 0
+    tiles, sprites, i = {}, {}, 0
     for n in range(33, 127):
         filas = menu.letra(chr(n))
         tiles[n] = [0 if v == "." else 3 for f in filas for v in f]
     while chr_[i] != 255:
         b = chr_[i + 2:i + 18]
-        tiles[chr_[i + 1]] = [((b[y] >> (7 - x)) & 1) | (((b[8 + y] >> (7 - x)) & 1) << 1)
+        (sprites if chr_[i] == 1 else tiles)[chr_[i + 1]] = [((b[y] >> (7 - x)) & 1) | (((b[8 + y] >> (7 - x)) & 1) << 1)
                               for y in range(8) for x in range(8)]
         i += 18
     img = Image.new("RGB", (W, H), rgb(BGC))
@@ -458,6 +369,11 @@ def vista(ruta, chr_, pan):
         for j, v in enumerate(tiles.get(n, [])):
             if v:
                 img.putpixel((c * 8 + j % 8, f * 8 + j // 8), rgb(PAL[p][v - 1]))
+    for k in range(pan[1500]):
+        x, y, n, p = pan[1501 + k * 4:1505 + k * 4]
+        for j, v in enumerate(sprites[n]):
+            if v:
+                img.putpixel((x + j % 8, y + j // 8), rgb(PAL[p][v - 1]))
     img.resize((W * 2, H * 2), Image.NEAREST).save(ruta)
 
 
@@ -468,8 +384,8 @@ def composicion():
     resplandor(img, 120, 80, 192)
     humo(img, 254, 90, 56)
     volcan(img, 246, 96, 192, 1)
-    fig = yara()
-    img.paste(fig, (52, 69), fig)
+    for x, y, c in yara():
+        img.putpixel((x, y), rgb(c))
     logo(img)
     marco_menu(img)
     return img

@@ -45,7 +45,7 @@ ALTO_CIELO = 56                             # líneas 24-79
 N_LEJOS = 14                                # filas 3-16 del tilemap
 
 T_LAVA, T_LLAMA = volcan.T_LAVA, volcan.T_LLAMA
-LIBRES = volcan.HUECOS + list(range(234, 250)) + [254, 255]   # (212-215: llamas)
+LIBRES = volcan.HUECOS + list(range(234, 250)) + [215, 254, 255]   # (200-214: llamas)
 HONDO = 6                                   # el puente cede hasta 6 px
 ROPE_PAIRS = ((0, 0), (0, 1), (1, 1), (1, 2), (2, 2), (2, 1), (1, 0))   # (soga izquierda, derecha)
 MAX_COMBA = 4                               # y en reposo baja hasta 4 (la comba)

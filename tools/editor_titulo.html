@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Yara del título · editor</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; background: #1d1f24; color: #e8e8e8; }
+  header { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #2a2d34; align-items: center; position: sticky; top: 0; z-index: 2; }
+  button { background: #3a3e48; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 5px 9px; cursor: pointer; }
+  button.activo { background: #c96; color: #111; border-color: #fec; }
+  .sep { width: 1px; height: 24px; background: #555; margin: 0 4px; }
+  main { display: flex; gap: 16px; padding: 12px; align-items: flex-start; }
+  #lienzo { cursor: crosshair; image-rendering: pixelated; touch-action: none; flex: none; }
+  aside { position: sticky; top: 60px; display: flex; flex-direction: column; gap: 10px; min-width: 240px; }
+  #colores { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; }
+  .color { width: 44px; height: 32px; border: 2px solid #555; border-radius: 4px; cursor: pointer; font-size: 11px; color: #000; }
+  .color.activo { border-color: #fff; box-shadow: 0 0 0 2px #c96; }
+  canvas.vista { image-rendering: pixelated; background: #011; border: 1px solid #555; }
+  #aviso { line-height: 1.4; }
+  .mal { color: #f66; font-weight: bold; }
+  small { color: #aaa; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <button data-h="lapiz" class="activo" title="B">Lápiz</button>
+  <button data-h="borrar" title="E">Borrar</button>
+  <button data-h="bote" title="F">Rellenar</button>
+  <button data-h="cuenta" title="I">Cuentagotas</button>
+  <button data-h="mover" title="M: marca un rectángulo y arrástralo">Mover trozo</button>
+  <span class="sep"></span>
+  <button id="atras" title="Ctrl+Z">Deshacer</button>
+  <button id="adelante" title="Ctrl+Y">Rehacer</button>
+  <span class="sep"></span>
+  <button id="zmenos">−</button><button id="zmas">+</button>
+  <button id="rejilla" class="activo">Rejilla</button>
+  <button id="limites" class="activo">Límites de la placa</button>
+  <span class="sep"></span>
+  <button data-base="original">Partir de la original</button>
+  <button data-base="braga">Partir de la B con braga</button>
+  <button data-base="brazo">Partir de la mano en la cadera</button>
+  <span class="sep"></span>
+  <button id="guardar" title="Ctrl+S"><b>Guardar</b></button>
+  <span id="estado"></span>
+</header>
+<main>
+  <canvas id="lienzo"></canvas>
+  <aside>
+    <div id="colores"></div>
+    <div>Tamaño real y doble:</div>
+    <div style="display:flex; gap:10px; align-items:flex-start">
+      <canvas id="v1" class="vista" width="80" height="128"></canvas>
+      <canvas id="v2" class="vista" width="80" height="128" style="width:160px;height:256px"></canvas>
+    </div>
+    <div id="aviso"></div>
+    <small>Clic izquierdo: pinta. Clic derecho: borra. Alt + clic: toma el color.<br>
+    Zoom: Ctrl + rueda del ratón, las teclas + y −, o los botones de arriba.<br>
+    Mover trozo: marca un rectángulo y arrástralo (Alt al soltar: copia). Las flechas lo
+    mueven de a un píxel. Con H se voltea el trozo marcado.</small>
+  </aside>
+</main>
+<script>
+const W = 80, H = 128;
+const COL = { '1': '#aa5522', '2': '#ee8866', '3': '#ffccaa', '4': '#662222', '5': '#cc3322', '6': '#ffaa33',
+              '7': '#554477', '8': '#cc9966', '9': '#ffeecc', 'a': '#222244', 'b': '#9999bb' };
+const NOMBRE = { '1': 'piel s.', '2': 'piel', '3': 'piel luz', '4': 'cuero', '5': 'rojo', '6': 'naranja',
+                 '7': 'obsid.', '8': 'oro', '9': 'brillo' };
+const GRUPO = c => '123'.includes(c) ? 0 : '456'.includes(c) ? 1 : 2;
+const $ = id => document.getElementById(id);
+const lienzo = $('lienzo'), ctx = lienzo.getContext('2d');
+let fondo, dib, zoom = 6, herr = 'lapiz', color = '2', verRejilla = true, verLimites = true;
+let pila = [], pilaR = [], sel = null, arrastre = null, sucio = false;
+
+const vacio = () => Array.from({ length: H }, () => Array(W).fill('.'));
+const copia = g => g.map(f => f.slice());
+const lee = t => t.trim().split(/\s+/).map(f => f.split(''));
+const texto = g => g.map(f => f.join('')).join('\n') + '\n';
+async function pide(n) { const r = await fetch('/dibujo?n=' + n); return r.ok ? lee(await r.text()) : null; }
+const visto = (x, y) => dib[y][x] !== '.' ? COL[dib[y][x]] : (COL[fondo[y][x]] || '#001111');
+
+function marca() { pila.push(copia(dib)); if (pila.length > 200) pila.shift(); pilaR = []; sucio = true; }
+function deshacer(de, a) { if (!de.length) return; a.push(copia(dib)); dib = de.pop(); sucio = true; pinta(); }
+
+function analiza() {
+  // por celda de 8x8: la paleta del fondo cubre un grupo de colores; cada grupo de más, un sprite
+  let total = 0; const celdas = [], lineas = Array(H / 8).fill(0);
+  for (let cy = 0; cy < H / 8; cy++) for (let cx = 0; cx < W / 8; cx++) {
+    const g = new Set();
+    for (let y = cy * 8; y < cy * 8 + 8; y++) for (let x = cx * 8; x < cx * 8 + 8; x++)
+      if (dib[y][x] !== '.') g.add(GRUPO(dib[y][x]));
+    const n = Math.max(0, g.size - 1);
+    if (n) celdas.push([cx, cy, n]);
+    total += n; lineas[cy] += n;
+  }
+  return { total, celdas, peor: Math.max(...lineas) };
+}
+
+function pinta() {
+  lienzo.width = W * zoom; lienzo.height = H * zoom;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { ctx.fillStyle = visto(x, y); ctx.fillRect(x * zoom, y * zoom, zoom, zoom); }
+  if (verRejilla && zoom >= 5) {
+    for (let i = 0; i <= W; i++) { ctx.fillStyle = i % 8 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'; ctx.fillRect(i * zoom, 0, 1, H * zoom); }
+    for (let i = 0; i <= H; i++) { ctx.fillStyle = i % 8 ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.22)'; ctx.fillRect(0, i * zoom, W * zoom, 1); }
+  }
+  const a = analiza();
+  if (verLimites) { ctx.strokeStyle = '#3cf'; ctx.lineWidth = 1; for (const [cx, cy, n] of a.celdas) { ctx.strokeStyle = n > 1 ? '#f44' : '#3cf'; ctx.strokeRect(cx * 8 * zoom + 1.5, cy * 8 * zoom + 1.5, 8 * zoom - 3, 8 * zoom - 3); } }
+  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.strokeRect(sel.x * zoom, sel.y * zoom, sel.w * zoom, sel.h * zoom); ctx.setLineDash([]); }
+  for (const id of ['v1', 'v2']) { const c = $(id).getContext('2d'); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { c.fillStyle = visto(x, y); c.fillRect(x, y, 1, 1); } }
+  const mal = a.total > 48 || a.peor > 16;
+  $('aviso').innerHTML = `Sprites que harían falta: <span class="${mal ? 'mal' : ''}">${a.total} de 48</span><br>En la peor franja: ${a.peor} de 16<br><small>Los cuadros azules son celdas de 8×8 que mezclan dos gamas (piel, cuero/pelo, oro): cada una gasta un sprite. En rojo, tres gamas.</small>`;
+  $('estado').textContent = sucio ? 'sin guardar' : '';
+}
+
+function pos(e) { const r = lienzo.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / zoom), Math.floor((e.clientY - r.top) / zoom)]; }
+const dentro = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+function punto(x, y, c) { if (dentro(x, y)) dib[y][x] = c; }
+function linea(x0, y0, x1, y1, c) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) punto(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c); }
+function rellena(x, y, c) { const de = dib[y][x]; if (de === c) return; const q = [[x, y]]; while (q.length) { const [a, b] = q.pop(); if (!dentro(a, b) || dib[b][a] !== de) continue; dib[b][a] = c; q.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); } }
+
+function levanta(copiar) {
+  const t = [];
+  for (let j = 0; j < sel.h; j++) t.push(dib[sel.y + j].slice(sel.x, sel.x + sel.w));
+  const base = copia(dib);
+  if (!copiar) for (let j = 0; j < sel.h; j++) for (let i = 0; i < sel.w; i++) base[sel.y + j][sel.x + i] = '.';
+  return { t, base };
+}
+function suelta(t, base, x, y) { dib = copia(base); t.forEach((f, j) => f.forEach((c, i) => { if (c !== '.') punto(x + i, y + j, c); })); }
+
+lienzo.addEventListener('contextmenu', e => e.preventDefault());
+lienzo.addEventListener('pointerdown', e => {
+  const [x, y] = pos(e); if (!dentro(x, y)) return;
+  lienzo.setPointerCapture(e.pointerId);
+  const h = e.button === 2 ? 'borrar' : e.altKey && herr !== 'mover' ? 'cuenta' : herr;
+  if (h === 'cuenta') { elige(dib[y][x]); return; }
+  if (h === 'mover') {
+    if (sel && x >= sel.x && y >= sel.y && x < sel.x + sel.w && y < sel.y + sel.h) {
+      marca(); arrastre = { modo: 'trozo', x, y, ox: sel.x, oy: sel.y, ...levanta(e.altKey) };
+    } else { arrastre = { modo: 'marco', x, y }; sel = { x, y, w: 1, h: 1 }; }
+    return pinta();
+  }
+  marca();
+  if (h === 'bote') rellena(x, y, color);
+  else { const c = h === 'borrar' ? '.' : color; punto(x, y, c); arrastre = { modo: 'trazo', x, y, c }; }
+  pinta();
+});
+lienzo.addEventListener('pointermove', e => {
+  if (!arrastre) return;
+  let [x, y] = pos(e); const a = arrastre;
+  if (a.modo === 'trazo') { linea(a.x, a.y, x, y, a.c); a.x = x; a.y = y; }
+  else if (a.modo === 'marco') { x = Math.max(0, Math.min(W - 1, x)); y = Math.max(0, Math.min(H - 1, y)); sel = { x: Math.min(a.x, x), y: Math.min(a.y, y), w: Math.abs(x - a.x) + 1, h: Math.abs(y - a.y) + 1 }; }
+  else { const nx = Math.max(0, Math.min(W - sel.w, a.ox + x - a.x)), ny = Math.max(0, Math.min(H - sel.h, a.oy + y - a.y)); sel.x = nx; sel.y = ny; suelta(a.t, a.base, nx, ny); }
+  pinta();
+});
+addEventListener('pointerup', () => arrastre = null);
+
+function elige(c) { color = c; document.querySelectorAll('.color').forEach(b => b.classList.toggle('activo', b.dataset.c === c)); if (herr === 'borrar' || herr === 'cuenta') usa('lapiz'); }
+function usa(h) { herr = h; if (h !== 'mover') sel = null; document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('activo', b.dataset.h === h)); if (dib) pinta(); }
+for (const c of '123456789') { const b = document.createElement('button'); b.className = 'color'; b.dataset.c = c; b.style.background = COL[c]; b.title = c; b.textContent = NOMBRE[c]; if (c === '4' || c === '7') b.style.color = '#fff'; b.onclick = () => elige(c); $('colores').appendChild(b); }
+
+{ const b = document.createElement('button'); b.className = 'color'; b.dataset.c = '.'; b.title = 'Transparente (0)'; b.textContent = 'transp.';
+  b.style.background = 'repeating-conic-gradient(#ccc 0 25%, #888 0 50%) 0 0 / 10px 10px'; b.onclick = () => elige('.'); $('colores').appendChild(b); }
+
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => usa(b.dataset.h));
+document.querySelectorAll('[data-base]').forEach(b => b.onclick = async () => { const g = await pide(b.dataset.base); if (g) { marca(); dib = g; sel = null; pinta(); } });
+$('atras').onclick = () => deshacer(pila, pilaR);
+$('adelante').onclick = () => deshacer(pilaR, pila);
+// zoom: botones, teclas + y -, o Ctrl + rueda (deja quieto el píxel bajo el ratón)
+function acerca(d, e) {
+  const antes = zoom;
+  zoom = Math.max(3, Math.min(24, zoom + d));
+  if (zoom === antes) return;
+  const r = lienzo.getBoundingClientRect();
+  const px = e ? (e.clientX - r.left) / antes : 0, py = e ? (e.clientY - r.top) / antes : 0;
+  pinta();
+  if (e) scrollBy(px * (zoom - antes), py * (zoom - antes));
+}
+$('zmas').onclick = () => acerca(1);
+$('zmenos').onclick = () => acerca(-1);
+lienzo.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); acerca(e.deltaY < 0 ? 1 : -1, e); }, { passive: false });
+addEventListener('keydown', e => { if (!e.ctrlKey && (e.key === '+' || e.key === '-')) acerca(e.key === '+' ? 1 : -1); });
+$('rejilla').onclick = e => { verRejilla = !verRejilla; e.target.classList.toggle('activo', verRejilla); pinta(); };
+$('limites').onclick = e => { verLimites = !verLimites; e.target.classList.toggle('activo', verLimites); pinta(); };
+async function guarda() {
+  const r = await fetch('/guardar', { method: 'PUT', body: texto(dib) });
+  if (r.ok) sucio = false;
+  pinta(); $('estado').textContent = r.ok ? 'guardado' : 'NO se pudo guardar';
+}
+$('guardar').onclick = guarda;
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 's') { e.preventDefault(); return guarda(); }
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); return deshacer(pila, pilaR); }
+  if (e.ctrlKey && k === 'y') { e.preventDefault(); return deshacer(pilaR, pila); }
+  if (e.ctrlKey) return;
+  const d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+  if (d && sel) { e.preventDefault(); marca(); const { t, base } = levanta(false); sel.x = Math.max(0, Math.min(W - sel.w, sel.x + d[0])); sel.y = Math.max(0, Math.min(H - sel.h, sel.y + d[1])); suelta(t, base, sel.x, sel.y); return pinta(); }
+  if (k === 'h' && sel) { marca(); for (let j = 0; j < sel.h; j++) { const f = dib[sel.y + j]; f.splice(sel.x, sel.w, ...f.slice(sel.x, sel.x + sel.w).reverse()); } return pinta(); }
+  const h = { b: 'lapiz', e: 'borrar', f: 'bote', i: 'cuenta', m: 'mover' }[k];
+  if (h) usa(h);
+  else if (k === '0') elige('.');
+  else if (COL[k] && '123456789'.includes(k)) elige(k);
+});
+addEventListener('beforeunload', e => { if (sucio) e.preventDefault(); });
+
+(async () => {
+  fondo = await pide('fondo');
+  dib = await pide('mio') || await pide('braga') || vacio();
+  elige(color); pinta();
+})();
+</script>
+</body>
+</html>

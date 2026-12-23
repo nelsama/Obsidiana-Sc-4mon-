@@ -46,7 +46,8 @@ vq_d:  .res VQ_MAX
 pq_e:  .res PQ_MAX
 pq_l:  .res PQ_MAX
 pq_h:  .res PQ_MAX
-N_ANIM = 3                  ; huecos de tiles animados (0: liana o agua; 1-2: llamas)
+N_ANIM = 4                  ; huecos de tiles animados (0: liana o agua; 1-2: llamas;
+                            ; 3: el jade que flota)
 s_on:   .res N_ANIM         ; 1 = en marcha
 s_t:    .res N_ANIM         ; frames hasta su siguiente fase
 s_fase: .res N_ANIM
@@ -127,6 +128,7 @@ sol_b:  .res 1              ; y su búfer (0 / 2)
     sta s_on
     sta s_on+1
     sta s_on+2
+    sta s_on+3
 @r: lda VID_STATUS
     and #ST_READY
     beq @r
@@ -812,7 +814,7 @@ onda:  .byte 0,0,1,1,1,2,2,2,2,2,2,2,1,1,1,0,0,0,255,255,255,254,254,254,254,254
     rts
 .endproc
 
-; Tiles animados (lianas, el agua del mapa, las llamas): Y = hueco (0-2) y el
+; Tiles animados (lianas, el agua del mapa, las llamas): Y = hueco (0-3) y el
 ; puerto de la PSRAM apuntando a su archivo (tools/tiles_anim.py): tile, filas,
 ; fases (potencia de 2), frames por fase, una palabra por fase (desplazamiento
 ; desde el principio) y las fases. vid_init los apaga (fuera de su pantalla

@@ -65,6 +65,7 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     ldx #>n_titulo
     ldy #29                 ; (sus tiles: HT.CHR, el título de tools/titulo.py)
     jsr pantalla
+    jsr figura              ; (sus sprites: a continuación en el mismo archivo)
     lda #7                  ; la lava late (color de la paleta 1)
     sta m_col
     lda #TIT_TAB
@@ -127,7 +128,39 @@ m_cam:  .res 1              ; $80: se llega al mapa del 2 desde el del 1 (Yara e
     and #J_FIRE
     beq @bucle
     jsr vid_negro
+    ldx #NSPR-1             ; los sprites de Yara, fuera (SALIR no pasa por vid_init)
+@quita:
+    ldy x5,x
+    lda #SPR_OFF
+    sta OAM_Y,y
+    dex
+    bpl @quita
+    jsr spr_prepara
     lda m_sel
+    rts
+.endproc
+
+; Los sprites de Yara en el título (tools/titulo.py): tras la pantalla, en el
+; puerto, el número y x, y, patrón y atributos de cada uno.
+.proc figura
+    lda PS_DATA
+    beq @fin
+    sta m_c
+    ldx #0
+@s: ldy x5,x
+    lda PS_DATA
+    sta OAM_X,y
+    lda PS_DATA
+    sta OAM_Y,y
+    lda PS_DATA
+    sta OAM_T,y
+    lda PS_DATA
+    sta OAM_F,y
+    inx
+    cpx m_c
+    bne @s
+    jsr spr_prepara
+@fin:
     rts
 .endproc
 

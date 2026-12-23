@@ -34,6 +34,7 @@ BUF1A = 108
 BUF1B = 131
 LOTE = 6                    ; patrones por frame (17 de golpe: medio frame de CPU)
 AGUA = 176                  ; línea del agua (Y del mundo)
+PIR_VY = 72                 ; impulso del salto de la piraña (4.4): sube unos 79 px
 
 .bss
 c_tipo:   .res 2            ; de quién es el canal (0 = libre)
@@ -726,7 +727,7 @@ trozo_dy: .byte 0, <-3, <-5, <-7, <-8, <-9, <-9, <-9, <-8, <-7, <-5, <-3, 0, 3
     sta a_est,x
     lda #AGUA-16
     sta a_y,x
-    lda #<-60
+    lda #<-PIR_VY
     sta a_vy,x
     lda #0
     sta a_yf,x
@@ -1162,11 +1163,11 @@ rest_arq:  .byte 80, 66, 52, 40     ; arquero: frames entre tiro y tiro
     beq @cae
     cmp #A_ATACA
     bne @r0
-    lda a_vy,x              ; sube deprisa: -60..-41
-    cmp #216
+    lda a_vy,x              ; sube deprisa: los primeros 10 frames del salto
+    cmp #<(20-PIR_VY)
     bcs @r0
     sec
-    sbc #196
+    sbc #<-PIR_VY
     bcc @r0
     lsr
     lsr
@@ -1564,10 +1565,13 @@ rest_arq:  .byte 80, 66, 52, 40     ; arquero: frames entre tiro y tiro
     lda a_est,x
     cmp #A_ATACA
     bne @agua
-    lda a_vy,x              ; el giro del salto, por la velocidad (-60..60)
-    clc
-    adc #64
-    lsr
+    lda a_vy,x              ; el giro del salto, por la velocidad (vy+64, de 0 a
+    eor #$80                ; 127; más allá, el primer o el último dibujo)
+    sec
+    sbc #64
+    bcs @v
+    lda #0
+@v: lsr
     lsr
     lsr
     lsr

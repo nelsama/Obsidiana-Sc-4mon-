@@ -40,7 +40,7 @@ def entrada(p, k):
 
 AREA_SPAT0 = 0xC8                             # (hardware.s)
 FRAMES_CUADRO = 6                             # frames de juego por cuadro de la propuesta
-F_FIN = 900                                   # y los que dura la película
+F_TOT = pf.N * FRAMES_CUADRO                  # los frames de la película; al acabar vuelve al cuadro pf.BUCLE
 CAP = 10                                      # patrones que se suben como mucho por frame
 
 
@@ -60,6 +60,7 @@ def capas():
         d = {}
         for k in {c[b] for c in ks}:
             d[k] = fn(k)
+            d[k].orig = [list(f) for f in d[k].g]            # (los colores de verdad, antes de ajustarlos a una paleta)
             d[k].ajusta()
         out.append(d)
     return out
@@ -68,9 +69,18 @@ def capas():
 def en_paleta(c, nombre, ty, tx):
     """El patrón de la celda con los colores de la paleta nombre (el más cercano a cada píxel)."""
     cols = pf.PALS[nombre]
-    return tuple("".join("0" if c.g[y][x] is None else
-                         str(cols.index(min(cols, key=lambda q: pf.dist(c.g[y][x], q))) + 1)
+    g = c.orig
+    return tuple("".join("0" if g[y][x] is None else
+                         str(cols.index(min(cols, key=lambda q: pf.dist(g[y][x], q))) + 1)
                          for x in range(tx * 8, tx * 8 + 8)) for y in range(ty * 8, ty * 8 + 8))
+
+
+def error_paleta(c, nombre, ty, tx):
+    """Cuánto cambian los colores de la celda al pasarla a la paleta nombre."""
+    cols = pf.PALS[nombre]
+    g = c.orig
+    return sum(min(pf.dist(g[y][x], q) for q in cols) for y in range(ty * 8, ty * 8 + 8)
+               for x in range(tx * 8, tx * 8 + 8) if g[y][x] is not None)
 
 
 class Patrones:
@@ -209,8 +219,10 @@ def sprites_de_la_pelicula():
         pf.escena(cap, t)
         # (el orden de dibujo: lo último, delante; en la OAM, el primero)
         c = list(reversed(r.cuadro))
+        if len(c) > 48:
+            print('  cuadro %d: %d sprites %s' % (t, len(c), sorted(__import__('collections').Counter(e[0] for e in c).items())))
         while len(c) > 48:                       # (sobra: se quita el trozo de guacamayo con menos píxeles)
-            k = min((i for i, e in enumerate(c) if e[0] == G_GUAC),
+            k = min((i for i, e in enumerate(c) if e[0] in (G_GUAC, 7)),
                     key=lambda i: sum(ch != "0" for f in c[i][3] for ch in f))
             del c[k]
         out.append((dict(r.anclas), c))
@@ -245,6 +257,8 @@ def main(ruta_inc):
                     if p:
                         usos[p] = usos.get(p, 0) + 1
                 p = max(usos, key=lambda n: (usos[n], -ORDEN.index(n)))
+                if tx >= 56 and fila0 + ty >= 17:                   # las dos mujeres que saltan: su paleta (hierba, madera
+                    p = "gente"                                     # oscura y piel/paja), que no tiñe la hierba al irse los pies
                 cont = {k: en_paleta(c, p, ty, tx) for k, c in estados.items()}
                 tiles.append(None)
                 attrs.append(ORDEN.index(p))
@@ -288,7 +302,7 @@ def main(ruta_inc):
     # el guion de los sprites: por cuadro, las anclas y cada sprite
     spr = bytearray()
     for t, (anclas, c) in enumerate(sp):
-        sig = sp[t + 1][0] if t + 1 < pf.N else {}
+        sig = sp[t + 1][0] if t + 1 < pf.N else sp[pf.BUCLE][0]
         for g in range(GRUPOS):
             if g not in anclas:
                 spr += bytes([0, 0, 0])
@@ -319,13 +333,23 @@ def main(ruta_inc):
         for t in range(1, pf.N):
             if seq[t] != seq[t - 1]:
                 por_cuadro[t].append((i, 0x80 + 0x10 * bk, desplaz(seq[t])))
+    urgentes = {(pat.slot[c_][0], 0x80 + 0x10 * pat.slot[c_][1]) for c_, _, _ in dinamicas
+                if c_ % 64 >= 56 and c_ // 64 >= 17}      # (columnas 56-63 de la franja de la aldea)
     cola, cola_s, ani, max_cola = [], [], bytearray(), 0
-    for f in range(F_FIN):
+    # el bucle: del último cuadro se vuelve a pf.BUCLE sin subir nada más (comprobado aquí)
+    assert all(not subidas[t] for t in range(pf.BUCLE, pf.N)), "el bucle sube patrones de sprite"
+    for celda_i, p, seq in dinamicas:
+        assert seq[pf.N - 1] == seq[pf.BUCLE - 1], "el fondo no es periódico"
+    for f in range(F_TOT):
         t = f // FRAMES_CUADRO
+        if f == pf.BUCLE * FRAMES_CUADRO:
+            cola_bucle = (list(cola), list(cola_s))             # (la cola ha de ser la misma al volver)
         if f % FRAMES_CUADRO == 0:
             assert not cola_s, ("los sprites del cuadro %d no llegan a tiempo" % t)
             if t < pf.N:
-                cola += por_cuadro[t]
+                nuevos = por_cuadro[t]                 # (las mujeres de la derecha, que saltan, primero:
+                cola = ([x for x in nuevos if (x[0], x[1]) in urgentes] + cola     # con la cola llena
+                        + [x for x in nuevos if (x[0], x[1]) not in urgentes])     # se veían los pies a medias)
             if t + 1 < pf.N:                       # los patrones de sprite del cuadro siguiente
                 cola_s += [(sl, AREA_SPAT0, desplaz(q)) for sl, q in subidas[t + 1]]
         n_s = min(CAP, len(cola_s))
@@ -336,6 +360,7 @@ def main(ruta_inc):
         for i, base, o in lote:
             ani += bytes([i, base, o & 255, o >> 8])
         max_cola = max(max_cola, len(cola))
+    assert (cola, cola_s) == cola_bucle, "la cola al volver al bucle no coincide (%d, %d)" % (len(cola), len(cola_s))
     print("fin: %d celdas que cambian, %d patrones nuevos, %d bytes de guion, cola máxima %d, sin vaciar: %d"
           % (len(dinamicas), len(unicos), len(ani), max_cola, len(cola)))
     open("output/sd/FIN.PAT", "wb").write(b"".join(bytes(gfx.planos(u)) for u in unicos) or b"\0")
@@ -363,6 +388,8 @@ def main(ruta_inc):
     inicio, cambios = cielo_cambios()
     with open(ruta_inc, "w") as f:
         f.write("; Generado por tools/fin.py\nN_CIELO = %d\nCIELO_0 = $%03X\n" % (len(cambios), inicio))
+        f.write("N_CUADROS = %d\nBUCLE_CU = %d\nF_TOTAL = %d\nF_BUCLE = %d\n"
+                % (pf.N, pf.BUCLE, F_TOT, pf.BUCLE * FRAMES_CUADRO))
         for nombre, v in (("CIELO_LINEAS", [c[0] for c in cambios]),
                           ("CIELO_LO", [c[1] & 255 for c in cambios]),
                           ("CIELO_HI", [c[1] >> 8 for c in cambios])):

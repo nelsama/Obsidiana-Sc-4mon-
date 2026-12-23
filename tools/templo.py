@@ -997,8 +997,10 @@ def datos(salida):
     tiles de cada paso (16 pasos)."""
     import json
     _, mts, _, _ = catalogo()
-    libres = iter(list(range(128, 150)) + list(range(154, 164)) + list(range(178, T_ANIM))
-                  + list(range(T_ANIM + N_TANIM, 234)))
+    libres = iter(list(range(128, 150)) + [154, 155, 156, 157, 160, 161, 162, 163]   # (158-159: la mata)
+                   + list(range(178, T_ANIM))
+                  + list(range(T_ANIM + N_TANIM, 234))
+                  + [234, 235, 236, 237])     # (de los sellos: el templo no tiene)
     de_anim = iter(range(T_ANIM, T_ANIM + N_TANIM))
     indice, tiles = {}, {}
     def tile(t, clave, animado=False):

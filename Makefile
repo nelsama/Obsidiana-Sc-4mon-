@@ -71,7 +71,7 @@ DEF += -D ESPEJO=1
 endif
 ifeq ($(SALTA2),1)
 V := $(V)salta2
-DEF += -D ESPEJO=1 -D SALTA2=1
+DEF += -D SALTA2=1
 endif
 ifeq ($(SALTA3),1)
 V := $(V)salta3
@@ -223,6 +223,9 @@ $(G)/nivel.inc: gfx/fondo/metatiles.txt src/hardware.s $(NIVELES) $(G)/gfx.inc $
 output/sd/RAMPAS.CHR: tools/rampas.py tools/chr_nivel.py $(G)/gfx.inc
 	python tools/rampas.py output/sd/W1.CHR $@
 
+output/sd/JADE.ANM: gfx/fondo/tiles.txt tools/jade.py tools/tiles_anim.py
+	python tools/jade.py gfx/fondo/tiles.txt $@
+
 output/sd/LIANA.ANM: gfx/fondo/tiles.txt tools/liana.py tools/tiles_anim.py
 	python tools/liana.py gfx/fondo/tiles.txt $@
 
@@ -267,7 +270,7 @@ $(B)/%.o: src/%.s src/hardware.s $(G)/gfx.inc $(G)/nivel.inc $(G)/enemigos.inc $
 output/sd/CARGA.CHR: tools/pantalla_carga.py
 	python tools/pantalla_carga.py chr $@
 
-$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/RAMPAS.CHR output/sd/LIANA.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE output/sd/W3.CHR output/sd/W3L2.CHR output/sd/W3L3.CHR output/sd/W3L4.CHR output/sd/FRASES.TXT output/sd/FIN.CHR
+$(BIN): $(OBJS) config/obsidiana.cfg output/sd/CARGA.CHR output/sd/RAMPAS.CHR output/sd/LIANA.ANM output/sd/JADE.ANM output/sd/W1L1.CHR output/sd/W1L2.CHR output/sd/W1L4.CHR output/sd/W1L5.CHR output/sd/W2L5.CHR output/sd/MUSICA.SND output/sd/MUERTE.ANI output/sd/W2.ENE output/sd/W3.CHR output/sd/W3L2.CHR output/sd/W3L3.CHR output/sd/W3L4.CHR output/sd/FRASES.TXT output/sd/FIN.CHR
 	$(LD65) -C config/obsidiana.cfg -m $(O)/obsidian.map --dbgfile $(O)/obsidian.dbg -o $@ $(OBJS)
 
 prueba: $(BIN)

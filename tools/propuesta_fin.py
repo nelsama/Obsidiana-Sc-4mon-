@@ -37,7 +37,7 @@ PALS = {
     "madera": (0x421, 0x853, 0xDA5),
     "sombra": (0x211, 0x531, 0x531),
     "sol":    (0xE73, 0xFB4, 0xFEA),
-    "gente":  (0x421, 0xC74, 0x2A9),
+    "gente":  (0x421, 0x6B4, 0xDA5),      # (los pies de las dos mujeres: hierba, madera oscura y piel/paja)
     "monte":  (0x546, 0x879, 0xC9A),
     "agua":   (0x47A, 0x8CD, 0xFFF),
 }
@@ -46,13 +46,14 @@ CIELO = ((0, 0x347), (32, 0x759), (64, 0xC77), (88, 0xFA7), (112, 0xFD9), (136, 
 SPR = (
     (0x310, 0xA53, 0xE86),      # piel clara
     (0x821, 0xC42, 0xE86),      # pelo rojo
-    (0x421, 0x842, 0xC74),      # piel morena
-    (0x211, 0x531, 0x953),      # piel oscura
+    (0x421, 0xC74, 0xEDB),      # piel morena y tela clara (el top de Irupe: con la tercera piel se volvía color piel)
+    (0x531, 0x953, 0xEDB),      # piel oscura y tela clara (con la falda de Taina, el bloque entero cabe en una paleta)
     (0x2A9, 0xA53, 0xFC3),      # turquesa y oro
     (0x83A, 0xEB2, 0xFE8),      # malva y pelo claro
     (0x720, 0xC91, 0xEDB),      # ocre y hueso
     (0x224, 0x68B, 0xCDF),      # obsidiana y guacamayo azul
 )
+ORILLA = 80                                     # donde acaban las montañas y empieza el lago
 SUELO = 214                                     # los pies, en la franja de la aldea
 
 
@@ -66,6 +67,43 @@ def cielo(y):
 
 
 # ------------------------------------------------------------ fondo
+def olas(c, y0, ya, yb):
+    """El lago bajo las montañas. c = la capa, que empieza en la línea y0 del mundo; el agua va
+    desde la línea ya hasta yb(x) (donde empieza la selva lejana). Con los tres tonos de las
+    montañas: clara junto a la orilla (el reflejo) y cada vez más oscura, con rayas de brillo
+    que crecen y se separan hacia abajo (perspectiva). Se repite cada 32 px (pocos patrones distintos)."""
+    mo, mm, ml = PALS["monte"]
+    for y in range(ya, y0 + c.h):
+        d = y - ya
+        for x in range(512):
+            if y >= yb(x):
+                continue
+            if d < 3:
+                col = ml if (x + d) % (2 << d) == 0 else mm               # la bruma de la orilla
+            elif d < 10:
+                col = mm
+            elif d < 14:
+                col = mm if (x + y) % 2 == 0 else mo                  # se oscurece (tramado)
+            else:
+                col = mo
+            c.px(x, y - y0, col)
+        paso = 2 + d // 4
+        if d >= 3 and d % paso == 0:                                  # rayas de brillo
+            rnd = random.Random(7 + y)
+            largo = 3 + d // 2
+            for k in range(1 + d // 12):
+                x0 = rnd.randrange(32)
+                for x in range(x0, x0 + largo):
+                    for rep in range(0, 512, 32):
+                        if y < yb((x + rep) % 512) - 1:
+                            c.px(x + rep, y - y0, ml if d < 14 else mm)
+
+
+def cima_lejana(x):
+    u = x % 64
+    return 10 + int(5 * abs(math.sin(u * math.pi / 32)) + 3 * math.sin(u * math.tau / 16))
+
+
 def alto(sube, fin):
     """Líneas 0-87 (cam/8). sube 0-8: el sol; fin: las letras."""
     c = Capa(512, 88)
@@ -82,9 +120,10 @@ def alto(sube, fin):
     for x in range(512):                                              # sierra
         u = x % 128
         cima = 70 + int(6 * math.sin(u * math.tau / 128) + 3 * math.sin(u * math.tau / 32))
-        c.rect(x, cima, x + 1, 88, mm)
+        c.rect(x, cima, x + 1, ORILLA, mm)
         c.rect(x, cima, x + 1, cima + 2, ml)
-    for y in range(38, 88):                                           # el volcán, dormido
+    olas(c, 0, ORILLA, lambda x: 88 + cima_lejana(x))
+    for y in range(38, ORILLA):                                       # el volcán, dormido
         medio = 12 + (y - 38) * 1.5
         for x in range(int(268 - medio), int(268 + medio)):
             c.px(x, y, mo if x > 268 + (y % 8) else mm)
@@ -119,9 +158,10 @@ def media(fase):
     so, sm, sl = PALS["selva"]
     ao, am_, al = PALS["agua"]
     rnd = random.Random(11)
+    olas(c, 88, 88, lambda x: 88 + cima_lejana(x))                    # el lago, hasta las copas
     for x in range(512):                                              # copas lejanas
         u = x % 64
-        cima = 10 + int(5 * abs(math.sin(u * math.pi / 32)) + 3 * math.sin(u * math.tau / 16))
+        cima = cima_lejana(x)
         c.rect(x, cima, x + 1, 48, lm)
         c.rect(x, cima, x + 1, cima + 2, ll)
     for x0 in range(0, 512, 64):                                      # copas cercanas (se repiten)
@@ -133,9 +173,9 @@ def media(fase):
                        cy - r // 2 + (_ * 3) % 7 + 1, sl)
         c.rect(x0, 44, x0 + 64, 48, so)
     for x0 in (104, 232):                                             # la cascada entre peñas
-        c.rect(x0 - 8, 0, x0, 48, lo)
-        c.rect(x0 + 24, 0, x0 + 32, 48, lo)
-        for y in range(48):
+        c.rect(x0 - 8, 12, x0, 48, lo)
+        c.rect(x0 + 24, 12, x0 + 32, 48, lo)
+        for y in range(12, 48):
             for x in range(x0, x0 + 24):
                 k = (y - fase * 4 + (x * 7) % 16) % 16
                 c.px(x, y, al if k < 3 else am_ if k < 10 else ao)
@@ -196,7 +236,7 @@ def aldea(fase, gente):
         c.rect(x0, 8, x0 + 3, base, mo)
         onda = int(round(math.sin(fase * math.pi) * 1.5))
         for y in range(12, 34):
-            c.rect(x0 + 3, y, x0 + 15 + (onda if y % 8 < 4 else -onda), y + 1, PALS["gente"][2] if y % 6 else ml)
+            c.rect(x0 + 3, y, x0 + 15 + (onda if y % 8 < 4 else -onda), y + 1, PALS["gente"][1] if y % 6 else ml)
         c.rect(x0 - 2, 5, x0 + 5, 9, ml)
     for x in range(512):                                              # el suelo
         v = x % 32
@@ -224,8 +264,12 @@ def aldea(fase, gente):
     for x0, x1 in ((-22, -4), (4, 22), (-12, 12)):
         c.rect(fx + x0, base + 3, fx + x1, base + 7, mo)
         c.rect(fx + x0, base + 3, fx + x1, base + 4, mm)
-    for datos, x0, dy in ((am.AMAZONAS[4], 420, 0), (am.AMAZONAS[5], 456, 0)):
-        salta = (fase + (x0 > 440)) % 2
+    # las dos que esperan: faldas de paja y de hojas, con los colores de las paletas del suelo
+    # (en las celdas que cambian al saltar, otros colores teñían la hierba de los pies)
+    espera = ((am.AMAZONAS[4][:3] + ((0x853, 0xDA5),) + am.AMAZONAS[4][4:], 466, 0),
+              (am.AMAZONAS[5][:3] + ((0x274, 0x6B4),) + am.AMAZONAS[5][4:], 490, 0))
+    for datos, x0, dy in espera:
+        salta = (fase + (x0 > 480)) % 2
         g = am.amazona(cfg_de(bool(salta)), datos)
         sube = 3 if gente and salta else 0
         espejo = True
@@ -294,6 +338,8 @@ def cuerpo_amazona(k, paso, brazo, reb):
     """Amazona k; paso: cuadro de caminar o None (quieta); brazo: en alto."""
     CFG = cfg_de(reb)
     datos = am.AMAZONAS[k]
+    if k in (1, 3):                                                   # Irupe y Taina: telas claras (si no, el bloque
+        datos = datos[:3] + (((0x421, 0xEDB) if k == 1 else (0xEDB, 0xEDB)),) + datos[4:]   # entero se pinta con la paleta de la piel)
     g = am.amazona(CFG, datos)
     piel, ropa = datos[1], datos[3]
     if paso is not None:                                              # piernas que andan
@@ -301,6 +347,10 @@ def cuerpo_amazona(k, paso, brazo, reb):
             g[y] = [None] * am.W
         am.pon(g, 4, 16 + (paso % 4 == 1), CFG["partes"]["G_CAMINAR_%d" % (paso % 8)],
                {"1": ropa[0], "2": piel[0], "3": piel[1]})
+        tela = {"C": ropa[1], "c": ropa[0], "o": am.ORO}                  # (y el vestido, que las piernas al andar tapaban)
+        for tipo, art in datos[5]:
+            if tipo in ("falda", "pareo"):
+                am.pon(g, 8, 16, am.filas(art), tela)
     if brazo:                                                         # saluda
         vaiven = 1 if brazo == 2 else 0
         for i in range(9):
@@ -332,7 +382,9 @@ def guacamayo(img, x, y, ala, col):
 
 
 # ------------------------------------------------------------ la animación
-N = 130
+BUCLE = 172                                                           # cuadro desde el que la escena se repite (tras un periodo entero, para que ya estén subidos todos los patrones)...
+PERIODO = 60                                                          # ...cada 60 cuadros (múltiplo de 4 y de 6)
+N = BUCLE + PERIODO                                                   # (al llegar al último vuelve a BUCLE)
 DESTELLO = {0: 1.0, 1: .8, 2: .55, 3: .3, 4: .15, 92: .8, 93: .45, 94: .2}
 # (índice de amazona, posición en la columna de llegada, sitio final en el mundo)
 FILA = ((0, -34, 270), (1, -62, 238), (2, -92, 388), (3, -122, 206))
@@ -369,12 +421,12 @@ def escena(capas, t, cuenta=None):
             salto = 0
             brazo = 0
             if alza:
-                salto = (0, 5, 8, 5)[(t + k * 2) % 4] if t < 124 else 0
+                salto = (0, 5, 8, 5)[(t + k * 2) % 4]
                 brazo = 1 + (t // 2 + k) % 2
             elif not andando:
                 brazo = 1 + (t // 3 + k) % 2 if (t + k * 4) % 14 < 8 else 0
             mira = x > 312
-            if salto or (alza and t < 124):
+            if alza:
                 reb = (t + k * 2) % 4 < 2
             elif andando:
                 reb = (t + k * 3) % 4 >= 2
@@ -392,12 +444,12 @@ def escena(capas, t, cuenta=None):
         else:
             jefe.lanza(img, 312 - cam + 17, SUELO - 22, 90)
         n += 4
-    if t >= 90:                                                       # los guacamayos
-        for k, col in enumerate(((0x821, 0xC42, 0xE86),)):          # (uno solo: los 48 sprites)
-            u = (t - 90 - k * 6)
-            if u >= 0 and n + 2 <= 48:
-                x = (-16 + u * 8) if k == 0 else (W - u * 7)
-                y = int(112 - u * 1.6 + 10 * math.sin(u * .3 + k)) + k * 18
+    for k, (col, t0) in enumerate((((0x821, 0xC42, 0xE86), 90), ((0x224, 0x68B, 0xCDF), 120))):
+        if t >= t0:                                                   # los guacamayos cruzan sin parar, de uno en uno
+            u = (t - t0) % PERIODO                                    # (el rojo de izquierda a derecha, el azul al revés:
+            if u < PERIODO // 2:                                      #  cada uno tarda 30 cuadros, y no coinciden: no caben más sprites)
+                x = int(-16 + u * 11.5) if k == 0 else int(W - u * 11.5)
+                y = int(112 - u * 1.2 + 10 * math.sin(u * .3 + k)) + k * 18
                 guacamayo(img, x, y, (0, 1, 2, 1)[u % 4], col)
                 n += 2
     if cuenta is not None:

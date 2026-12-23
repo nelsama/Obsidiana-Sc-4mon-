@@ -1,6 +1,6 @@
 ; Templo 2-4 (las cámaras de la meseta). 150 columnas.
-; Leyenda del mundo 2 en tools/nivel.py. Tramos: 0-32 antecámara con colmillos (col 12) y
-; carcelero (c, col 20); 33-62 meseta una fila más alta (losa de presión Z, col 38,
+; Leyenda del mundo 2 en tools/nivel.py. Tramos: 0-32 antecámara con la losa de presión (Z, col 4) y la boca de dardos (BB, cols 8-9) en un pilar (col 10), colmillos (col 12) y
+; carcelero (c, col 20); 33-62 meseta una fila más alta (
 ; portador t, col 50, colmillos col 56); 63-74 descenso; 75-95 canal de cinco losas que
 ; se hunden y una culebra (v, col 85); 96-149 sala final con colmillos (cols 103, 120),
 ; arquero en la cornisa (a, col 108), murciélago (m, col 135) y la puerta (E, 142-144).
@@ -10,10 +10,10 @@
 ......................................................................................................................................................
 ......................................................................................................................................................
 ......................................................................................................................................................
-.....................SSj......SS.........j................j........................j.......j........................j.............SS..........EEE...C.
-......................m.......m.....M.Z.........x.t.........M...............................................a.....................m...........EEE...C.
-P.....M........f..........M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x.....SSSS..M...............f......m......EEE...C.
-SSSSSSSSSSSSWWSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..HH.SSSSSSSWWSSSSSSSSSSSWWSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSS
+........BBC..........SSj......SS.........j................j........................j.......j........................j.............SS..........EEE...C.
+........BBC...........m.......m.....M...........x.t.........M...............................................a.....................m...........EEE...C.
+P......S..C....f..........M......SSSSSSSSSSSSSSSSSSSSSSSWWSSSSS...f...M.............................x.....SSSS..M...............f......m......EEE...C.
+SSSSZSSSSSSSWWSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..HH.SSSSSSSWWSSSSSSSSSSSWWSSWWSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.....p....v..........SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS~~~~~~~~~~~~~~~~~~~~~SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS

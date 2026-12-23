@@ -80,6 +80,9 @@ sin_escudo:
     lda #200
     sta g_y
     jsr ia_ini
+.ifdef SALTA2                   ; (pruebas: ya en la fase 2)
+    jsr fase2_ini
+.endif
 .ifdef SALTA3                   ; (pruebas: ya en la fase 3 y a un golpe de vencer)
     jsr fase3_ini
     lda #1
@@ -223,8 +226,7 @@ w3_frame:
     jsr brasas
     jsr chispas
     jsr mascara
-    jsr barra
-    rts
+    jmp barra
 .endproc
 
 ; Las llamas de los dos braseros (líneas 29-56 de la pantalla, 5-32 del mundo; x 32-56 y 264-288):
@@ -269,26 +271,11 @@ fa_x: .byte 20, <252
     bne @o
 @g2:lda #4
 @o: sta gt0
-    ldx g_e                 ; los ojos: el aviso en curso de cada ataque
+    ldx g_e                 ; los ojos: el aviso en curso de cada ataque (frames, por estado)
+    cpx #7
+    bcs @of
     lda g_t
-    cpx #1
-    bne @a2
-    cmp #32
-    bcc @on
-    bcs @of
-@a2:cpx #2
-    bne @a3
-    cmp #24
-    bcc @on
-    bcs @of
-@a3:cpx #3
-    bne @a6
-    cmp #28
-    bcc @on
-    bcs @of
-@a6:cpx #6
-    bne @of
-    cmp #56
+    cmp avisos,x
     bcc @on
 @of:lda gt0
     jmp @d
@@ -619,35 +606,6 @@ fa_x: .byte 20, <252
     sta $7FF4
     lda g_vida
     sta $7FF5
-.ifdef SALTA2                   ; (pruebas: empieza ya en la fase 2, con las seis losas rotas)
-    lda g_e
-    bne @n2
-    lda g_t
-    cmp #2
-    bne @n2
-    lda #0
-    sta g_par
-@l2:ldx g_par
-    lda pares_col,x
-    pha
-    jsr losa_rompe
-    pla
-    clc
-    adc #1
-    jsr losa_rompe
-    ldx g_par
-    inx
-    stx g_par
-    cpx #3
-    bcc @l2
-    lda #5
-    sta g_e
-    lda #2
-    sta g_f
-    lda #0
-    sta g_t
-@n2:
-.endif
 .endif
     lda y_est               ; Yara muriendo: todo quieto
     cmp #E_MUERE
@@ -691,56 +649,29 @@ fa_x: .byte 20, <252
 @ya:
     lda y_vida
     sta g_yv
-    ldx g_e
-    bne @a
-    jmp @descansa
-@a: dex
-    bne @b
-    jmp @estocada
-@b: dex
-    bne @c
-    jmp @patada
-@c: dex
-    bne @d
-    jmp @barrido
-@d: dex
-    bne @fase2
-    jmp @vuelve
-@fase2:
-    lda g_e
-    cmp #5
-    bne @f6
-    jmp @espera2
-@f6:cmp #6
-    bne @f7
-    jmp @fuerte
-@f7:cmp #7
-    bne @f8
-    jmp @choque
-@f8:cmp #8
-    bne @f9
-    jmp @persigue
-@f9:cmp #10
-    bne @fa
-    jmp @aturdido
-@fa:cmp #11
-    bne @fb
-    jmp @elige
-@fb:cmp #12
-    bne @fc
-    jmp @recibe
-@fc:cmp #13
-    bne @fd
-    jmp @vence
-@fd:cmp #14
-    bne @fe
-    jmp @tira
-@fe:rts
+    lda g_e                 ; el estado: salta a su rutina
+    asl
+    tax
+    lda @tab+1,x
+    pha
+    lda @tab,x
+    pha
+@nada:
+    rts
+@tab:
+    .word @descansa-1, @estocada-1, @patada-1, @barrido-1, @vuelve-1, @espera2-1, @fuerte-1, @choque-1
+    .word @persigue-1, @nada-1, @aturdido-1, @elige-1, @recibe-1, @vence-1, @tira-1, @acerca-1
 
 ; --- fase 2: la estocada fuerte (aviso largo). Se desvía con la azagaya de cara a él
 ; (en E_GOLPE cuando le llega); si no, o se rueda, o hiere (y se repite).
 @espera2:
-    inc g_t
+    lda g_t                 ; (al empezar) lejos de Yara no ataca: se acerca
+    bne @e2
+    jsr lejos
+    bcc @e2
+    lda #15
+    jmp nuevo
+@e2:inc g_t
     lda g_t
     lsr
     lsr
@@ -751,10 +682,8 @@ fa_x: .byte 20, <252
     lda g_t
     cmp #50
     bcc @r2
-    lda #0
-    sta g_t
     lda #6
-    sta g_e
+    jsr nuevo
 @r2:rts
 
 @fuerte:
@@ -782,6 +711,8 @@ fa_x: .byte 20, <252
     bne @g2
     cpx #80
     bcs @g2
+    jsr en_altura           ; (y a su altura: no desde una plataforma)
+    bcs @g2
     lda #FX_GOLPE
     jsr snd_play
     lda g_x                 ; las chispas y el destello del choque
@@ -793,10 +724,8 @@ fa_x: .byte 20, <252
     sta fl_on
     lda #1
     sta g_ok
-    lda #0
-    sta g_t
     lda #7
-    sta g_e
+    jsr nuevo
     jsr lanza_pon
     rts
 @g2:lda g_t
@@ -822,33 +751,35 @@ fa_x: .byte 20, <252
     bcs @c2
     rts
 @c2:
-    lda #0
-    sta g_t
     lda #8
-    sta g_e
-    rts
+    jmp nuevo
 
 ; la persecución: Yara corre a por la Lanza, saltando los huecos, y él detrás
 @persigue:
+    lda #0                  ; corre hacia la Lanza (a la izquierda), vaya donde vaya Yara
+    sta g_mi
+    sta g_mf
     inc g_t
     lda g_t
     lsr
     lsr
-    and #3                  ; (la carrera: cuatro poses, cuatro frames cada una)
+    lsr
+    and #3                  ; (la carrera: cuatro poses, ocho frames cada una)
     clc
     adc #G_CORRE_1
     sta g_p
-    lda g_t                 ; 1,5 px por frame (tres de cada cuatro frames, 2 px)
-    and #3
-    beq @s0
+    jsr avanza1             ; 2,5 px por frame (Yara corre a 1,75): si ella se retrasa, gana él
     jsr avanza1
+    lda g_t
+    lsr
+    bcc @s0
     jsr avanza1
 @s0:jsr hueco
-    lda y_wx+1              ; ¿ya tiene la Lanza? (en la losa de la izquierda)
-    bne @sh
+    lda y_wx+1              ; ¿ya tiene la Lanza? (sólo si la toca: ocupa las columnas 0-1)
+    bne @sj
     lda y_wx
-    cmp #48
-    bcs @sh
+    cmp #29
+    bcs @sj
     lda y_suelo
     beq @sh
     lda #200
@@ -864,8 +795,61 @@ fa_x: .byte 20, <252
     sta g_t
     sta g_h
     rts
+@sj:lda g_x+1               ; ¿llega él antes? La recoge y Yara tendrá que desviar otra estocada
+    bne @sh
+    lda g_x
+    cmp #44
+    bcs @sh
+    jsr lanza_quita
+    lda #0
+    sta g_ok
+    lda #2                  ; (el destello al empuñarla)
+    sta fl_on
+    lda #4                  ; (vuelve a su sitio y repite la estocada fuerte: g_f sigue en 2)
+    sta g_e
+    lda #0
+    sta g_t
+    rts
 @sh:ldx #1
     jmp zona
+
+; se acerca a Yara corriendo (2 px por frame) hasta estar a su alcance (menos de 52 px), y
+; entonces sigue con lo que iba a hacer: según la fase, la estocada fuerte, otro ataque o el primero
+@acerca:
+    inc g_t
+    lda g_t
+    lsr
+    lsr
+    lsr
+    and #3
+    clc
+    adc #G_CORRE_1
+    sta g_p
+    jsr avanza1
+    jsr avanza1
+    jsr hueco
+    jsr dist_y
+    bmi @ll                 ; (ya la pasó)
+    bne @ar
+    cpx #52
+    bcc @ll
+@ar:rts
+@ll:lda #200
+    sta g_y
+    lda g_f
+    cmp #2
+    bne @l3
+    lda #5
+    jmp nuevo
+@l3:cmp #3
+    bne @l1
+    lda #11
+    jmp nuevo
+@l1:lda #0                  ; (fase 1: a descansar y atacar ya)
+    jsr nuevo
+    lda #44
+    sta g_t
+    rts
 
 @descansa:
     inc g_t
@@ -901,7 +885,11 @@ fa_x: .byte 20, <252
     sta g_e
     rts
 @cerca:
-    ldx g_n
+    jsr lejos               ; (entre 70 y 150 px: se acerca antes de atacar)
+    bcc @cer
+    lda #15
+    jmp nuevo
+@cer:ldx g_n
     cpx #9
     bcc @ax
     ldx #0
@@ -932,10 +920,8 @@ ldx #2
     lda g_f                 ; (fase 3: el ataque fallado lo deja aturdido, y se le puede herir)
     cmp #3
     bne @fn
-    lda #0
-    sta g_t
     lda #10
-    sta g_e
+    jsr nuevo
 @fn:rts
 
 @patada:
@@ -1037,10 +1023,7 @@ ldx #4
     sta g_t
     bcc @tz                 ; (hasta el final de la sala: pasa de 255)
     lda #4
-    sta g_e
-    lda #0
-    sta g_t
-    rts
+    jmp nuevo
 @tz:sta h_zl
     sec
     sbc #14
@@ -1067,6 +1050,8 @@ ldx #4
     bne @a1
     cpx #48
     bcs @a1
+    jsr en_altura
+    bcs @a1
 @herido:
     dec g_vida              ; herido: un segmento de la barra (la estocada; el lanzazo, medio)
     ldx g_vida
@@ -1085,11 +1070,8 @@ ldx #4
     bcc @fl
     lda #3
 @fl:sta fl_on
-    lda #0
-    sta g_t
     lda #12
-    sta g_e
-    rts
+    jmp nuevo
 @a1:lda l_est               ; la lanza arrojada que le da (en vuelo, a su altura y delante): medio golpe
     cmp #1
     bne @a4
@@ -1147,7 +1129,11 @@ ldx #4
     rts
 
 @elige:                     ; (el siguiente ataque, por turnos: estocada, patada, barrido)
-    lda g_n
+    jsr lejos               ; (si Yara está lejos, antes se acerca)
+    bcc @el
+    lda #15
+    jmp nuevo
+@el:lda g_n
     clc
     adc #1
     cmp #3
@@ -1209,6 +1195,39 @@ ldx #4
     bcc @r
     inc g_x+1
 @r: rts
+.endproc
+
+; C = 1: Yara está a más de 70 px (en el lado al que mira); con menos, o ya pasada, C = 0.
+.proc lejos
+    jsr dist_y
+    bmi @n
+    bne @s
+    cpx #70
+    rts
+@s: sec
+    rts
+@n: clc
+    rts
+.endproc
+
+; C = 0: Yara está a la altura del General (el pecho entre las líneas 128 y 204: en el
+; suelo o en la losa baja, no en las plataformas de arriba), para herirlo o desviarlo.
+.proc en_altura             ; (C = 1: no)
+    lda y_wy
+    cmp #114
+    bcc @n
+    cmp #190
+    rts
+@n: sec
+    rts
+.endproc
+
+; Estado nuevo (A), desde cero frames.
+.proc nuevo
+    sta g_e
+    lda #0
+    sta g_t
+    rts
 .endproc
 
 .proc hueco
@@ -1386,61 +1405,33 @@ est_dy: .byte 0, 3, 4, 3, 0, <-3, <-4, <-3
 ; ¿Toca la zona de golpe (h_zl, h_zr: a la izquierda de g_x; h_y0, h_y1: líneas del
 ; mundo) a Yara? Entonces jug_dano.
 .proc golpe
-    lda g_mi
+    jsr dist_y              ; d = distancia (A: alta, X: baja) hacia donde mira; sus bordes (+3 a su
+    ldy g_mi                ; izquierda, +12 a su derecha) en [zr, zl]: e = d - 3 (o d + 12) en [zr, zl + 9]
     bne @mir
-    lda g_x
-    sec
-    sbc h_zl
-    sta gt0                 ; xl
-    lda g_x+1
-    sbc #0
-    sta gt1
-    lda g_x
-    sec
-    sbc h_zr
-    sta gt2                 ; xr
-    lda g_x+1
-    sbc #0
-    sta gt3
-    jmp @t0
-@mir:                       ; (de cara a la derecha: la zona, al otro lado)
-    lda g_x
-    clc
-    adc h_zr
     sta gt0
-    lda g_x+1
-    adc #0
+    txa
+    sec
+    sbc #3
     sta gt1
-    lda g_x
-    clc
-    adc h_zl
-    sta gt2
-    lda g_x+1
-    adc #0
-    sta gt3
-@t0:    lda y_wx                ; su borde derecho (x + 12) a la derecha de xl
+    lda gt0
+    sbc #0
+    jmp @e
+@mir:
+    sta gt0
+    txa
     clc
     adc #12
-    sta gt4
-    lda y_wx+1
+    sta gt1
+    lda gt0
     adc #0
-    sta gt5
-    lda gt4
-    cmp gt0
-    lda gt5
-    sbc gt1
+@e: bne @no
+    lda gt1
+    cmp h_zr
     bcc @no
-    lda y_wx                ; y su borde izquierdo (x + 3) a la izquierda de xr
+    lda h_zl
     clc
-    adc #3
-    sta gt4
-    lda y_wx+1
-    adc #0
-    sta gt5
-    lda gt2
-    cmp gt4
-    lda gt3
-    sbc gt5
+    adc #9
+    cmp gt1
     bcc @no
     lda y_wy                ; sus pies (y + 31) por debajo de y0
     clc
@@ -1525,6 +1516,7 @@ pares_col: .byte 4, 8, 12
 
 n_spr:     .byte "W3L5S.CHR", 0
 n_gen:     .byte "W3L5E.DAT", 0
+avisos:    .byte 0, 32, 24, 28, 0, 0, 56      ; (estados 0-6)
 ef_lo:     EF_LO
 ef_hi:     EF_HI
 ef_t:      EF_T

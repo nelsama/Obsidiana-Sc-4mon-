@@ -246,7 +246,7 @@ def construye(ruta, idx):
 
 TEMPLO = "build/templo.json"                # el mundo 2 (tools/templo.py datos)
 BASE_W2 = 72                               # sus metatiles propios, tras los troncos del río
-COMUNES = ("JADE", "FRUTA", "ALTAR", "ALTAR_ON", "SELLO_", "PUERTA_")
+COMUNES = ("MATA", "JADE", "FRUTA", "ALTAR", "ALTAR_ON", "SELLO_", "PUERTA_")
 
 
 def tabla_w2(mts):
@@ -347,6 +347,10 @@ def construye_w2(ruta, idx):
                 assert ch == ".", "%s: carácter %r en fila %d col %d" % (ruta, ch, r, c)
                 continue
             m[r][c] = idx[n]
+    for t, c, r in [x for x in trampas if x[0] == T_TRAMPA_PLACA]:  # cada losa, con su gemela
+        # (a ras del suelo como su gemela, o sobresaliendo un escalón)
+        assert g[r - 1][c + 2] == "." and (g[r][c + 2] in "SC" or g[r][c + 2] == "." and g[r + 1][c + 2] in "SC"),             "%s: no cabe la segunda losa (col %d)" % (ruta, c + 2)
+        m[r][c + 2] = m[r][c]
     for t, c, r in [x for x in trampas if x[0] == T_TRAMPA_BOCA]:   # cada boca, con su losa
         antes = [x for x in trampas if x[0] == T_TRAMPA_PLACA and x[1] < c]
         assert antes and max(antes, key=lambda x: x[1])[2] == r + 3 and             2 <= c - max(antes, key=lambda x: x[1])[1] <= 24,             "%s: la boca (col %d, fila %d) no tiene su losa (3 filas más abajo, a 2-24 columnas a la izquierda)" % (ruta, c, r)
@@ -397,7 +401,7 @@ def tabla_w3(mts, ruta=VOLCAN):
         if n.startswith("SELLO_"):          # las 3 cuentas del cordón
             tabla.append((n, t["CUENTA"][0], 0xAA, prop))
         elif n.startswith(COMUNES):
-            tabla.append((n, tiles, (0x55 if n == "FRUTA" else 0xAA), prop))
+            tabla.append((n, tiles, (0x55 if n in ("FRUTA", "MATA") else 0xAA), prop))
         else:
             tabla.append(vacio)
         idx.setdefault(n, len(tabla) - 1)

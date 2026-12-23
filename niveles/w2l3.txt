@@ -4,7 +4,7 @@
 ; (col 7); portador de antorcha (t, col 18); 31-48 canal de cuatro losas que se hunden
 ; (HH) con dos pirañas (cols 40 y 46); 49-110 sala con una estalactita (K, col 56), el
 ; arquero de la plataforma (a, col 67), colmillos (WW, cols 72, 88) y un murciélago bajo
-; la cornisa rota (m, col 95); 111-127 piedras sueltas (huecos de 2); 128-149 la última
+; la cornisa rota (m, col 95), otro murciélago entre los colmillos (col 87); 111-127 piedras sueltas (huecos de 2); 128-149 la última
 ; sala (colmillos, otro portador en la col 138) y la puerta de salida (E, cols 143-145).
 ; Escolta a 28 columnas o más entre sí y a 20 o más de las bestias (lo comprueba nivel.py).
 ......................................................................................................................................................
@@ -14,7 +14,7 @@
 ......................................................................................................................................................
 ......................................................................................................................................................
 ........BBC.........j......................j...........SS.....j................................SS....................SSj.......................EEE...C
-........BBC.............................................K..........a...........................m...................f..m........................EEE...C
+........BBC.............................................K..........a...................m.......m...................f..m........................EEE...C
 P......S..C..M.f..t.....M.........................x.........SSSSSSSS................M...............f.....x......SSS..SSS..SSS........M...t....EEE...C
 SSZSSSSSSSSSSSSSSSSSSSSSSSSSSSS..HH..HH..HH..HH..SSSSSSSSSSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSWWSSSSSSSSSSSSSSSSSSSSS.................SSSWWSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.........p.....p..SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS..p..............SSSSSSSSSSSSSSSSSSSSSS

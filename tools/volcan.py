@@ -42,7 +42,8 @@ T_BRASA = 125                               # patrón de sprite
 T_LOSA_S = 245                              # la losa que cae: 8 patrones (4 x 2)
 T_CARRO = 53                                # el carro de mineral: 9 patrones
 T_TIRO = 126                                # el tiro por donde salen: la mitad izquierda
-HUECOS = [n for n in list(range(128, 150)) + list(range(154, 164)) + list(range(178, 234))
+HUECOS = [n for n in list(range(128, 150)) + [154, 155, 156, 157, 160, 161, 162, 163]   # (158-159: la mata)
+                                  + list(range(178, 234))
           if not T_LAVA <= n < T_LLAMA + 16]
 
 

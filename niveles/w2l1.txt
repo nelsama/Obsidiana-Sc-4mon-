@@ -24,8 +24,8 @@
 ......................................................................................................................................................
 ......................................................................................................................................................
 .........BBC...........................................j..............................................SS..............j...................C...EEE...C.
-.........BBC.............j.......M..f.a..................C............j...................f...........mK.....SS..........M.a...........f..C...EEE...C.
-P........M.C.........r.......C.SSSSSSSS...C.......C...C..C.....r....M..t...........C...M...................SSSS..C.SSSSSSSSSS........M....C...EEE.M.C.
+.........BBC.............j.......M..f.a..................C............j...............................mK.....SS..........M.a..............C...EEE...C.
+P........M.C.........r.......C.SSSSSSSS...C.......C...C..C.....r....M..t...........C...M..f................SSSS..C.SSSSSSSSSS........M.f..C...EEE.M.C.
 SSSSSZSSSSSS.....M...r.SWWS..C.SSSSSSSS.C.C.......C...C..C.M...r.SSSSSSSS........C.C.SSSWWSSS..r....M....SSSSSSHHC.SSSSSSSSSS.r..SWWSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSS.pSSSSSS.r.SSSS..C.SSSSSSSS.C.C.SSSS..C.SSSSSSSSS..r.SSSSSSSS...SSSS.C.C.SSSSSSSS.pr.SSSSSSSSSSSSSS..C.SSSSSSSSSS.r..SSSSSSSSSSSSSSSSSSSSS
 SSSSSSSSSSSS~~SSSSSS~~~SSSS~~S~SSSSSSSS~S~S~SSSS~~S~SSSSSSSSS~~~~SSSSSSSS~~~SSSS~S~S~SSSSSSSS~~~~SSSSSSSSSSSSSS~~S~SSSSSSSSSS~~~~SSSSSSSSSSSSSSSSSSSSS

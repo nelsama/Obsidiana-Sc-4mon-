@@ -2569,3 +2569,41 @@ Cada jefe vencido da algo que ver y algo que ganar:
 `python tools/probar_finales.py` (Cazador) o `python tools/probar_finales.py output/inmortal 2`
 (Serpiente). El General: `make INMORTAL=1 SALTA3=1` (entra en su fase 3 y a un golpe) y
 `python tools/probar_finales.py output/salta3inmortal 3`.
+
+## Retoques pedidos (2026-12-21)
+
+- **Pirañas**: saltan más alto (`PIR_VY` en `mundo2.s`: de unos 54 px a unos 79).
+- **Bayas (mundos 2 y 3)**: al coger la fruta queda la mata, como en la selva. La mata
+  usa los patrones 158-159 (reservados también en los mundos 2 y 3) y el pie de la
+  fruta (170-171). Las 6 frutas que colgaban en el aire (2-1 y 3-4) están en el suelo.
+- **Jade**: flota (±2 px) en todos los niveles: `tools/jade.py` → `JADE.ANM`, hueco 3
+  de `vid_anim` (`N_ANIM` = 4).
+- **Losa de dardos (mundo 2)**: son dos, a una baldosa de separación (la gemela, a la
+  derecha); cualquiera dispara y sólo se hunde la pisada.
+  El aviso de la boca antes del dardo baja de 30 a 16 frames.
+- **2-3**: segundo murciélago (col 87), entre los colmillos.
+- **2-4**: la losa estaba sin boca; la trampa (dos losas y boca en su pilar) pasa a la
+  antecámara (Z col 4, BB cols 8-9) y se quitan los bloques de la meseta.
+- **3-2**: fuera el yunque de las cols 20-21.
+
+## Yara del título, dibujada a mano (2026-12-21)
+
+- `gfx/titulo/yara.txt` (80x128 desde (48,64)) es la figura del título; se dibuja con
+  `python tools/editor_titulo.py` (guarda `graficos/yara_titulo/mio.txt`; se copia a
+  `yara.txt` cuando se aprueba). `tools/titulo.py` pone en el fondo la gama mayoritaria
+  de cada celda y las demás en sprites (patrones 32+, paletas 0-2), listados al final
+  de TITULO.PAN; `menu.s` (`figura`) los coloca.
+
+## El General, retoques del 2026-12-22 (`src/sala.s`, OVL9 al límite: 1-2 bytes libres)
+
+- **La Lanza del suelo**: Yara la coge sólo si la toca (`y_wx` < 29; antes < 48 y la cogía a 16 px).
+- **Carrera por la Lanza (fase 2)**: el General corre a 2,5 px/frame (Yara, 1,75) hacia la Lanza,
+  sin ir tras Yara; si llega antes (`g_x` < 44) la recoge y repite la estocada fuerte (`g_f` sigue
+  en 2). Piernas más lentas: 8 frames por pose (antes 4).
+- **Se acerca antes de atacar** (estado 15, `@acerca`): si Yara está a más de 70 px (`lejos`) corre
+  hacia ella hasta 52 px; en las tres fases (en la 1, entre 70 y 150 px; más lejos tira la lanza).
+- **Altura** (`en_altura`: `y_wy` entre 114 y 189): sólo se le hiere (fase 3) o se desvía la estocada
+  (fase 2) desde el suelo o la losa baja, no desde las plataformas de arriba.
+- Para caber: despacho de estados por tabla, `golpe` con una sola cuenta de distancia, ojos de la
+  máscara por tabla (`avisos`) y `nuevo` (estado + g_t = 0). Pruebas: `make SALTA2=1 INMORTAL=1` y
+  `python tools/probar_general.py output/salta2inmortal B|C` (B: gana él; C: gana Yara).
